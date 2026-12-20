@@ -83,7 +83,12 @@ public class ModifyPreset {
         /**
          * 用当前 UI 的 ModifyOptions 填充 PresetInfo（除 apkPath）。
          */
+        @Deprecated
         public static PresetInfo fromModifyOptions(ModifierActivity.ModifyOptions options, String presetName) {
+            return fromModifyOptions((ApkModificationOptions) options, presetName);
+        }
+
+        public static PresetInfo fromModifyOptions(ApkModificationOptions options, String presetName) {
             PresetInfo info = new PresetInfo();
             info.name = presetName;
             info.timestamp = System.currentTimeMillis();

@@ -49,7 +49,7 @@ public class ApkModifier {
     private Context mContext;
     private File mApkFile;
     private File mOutputFile;
-    private ModifierActivity.ModifyOptions mOptions;
+    private ApkModificationOptions mOptions;
 
     // 临时工作目录
     private File mWorkDir;
@@ -79,8 +79,14 @@ public class ApkModifier {
     /**
      * 开始修改APK
      */
+    @Deprecated
     @RequiresApi(api = Build.VERSION_CODES.KITKAT)
     public void modify(ModifierActivity.ModifyOptions options, final ModifyCallback callback) {
+        modify((ApkModificationOptions) options, callback);
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.KITKAT)
+    public void modify(ApkModificationOptions options, final ModifyCallback callback) {
         this.mOptions = options;
         this.mApkFile = new File(options.apkPath);
 
