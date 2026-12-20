@@ -60,6 +60,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolve
 import io.github.rosemoe.sora.widget.CodeEditor;
 import mituran.gglua.tool.luaTool.LuaFormatterWrapper;
 import mituran.gglua.tool.luaTool.LuaSyntaxChecker;
+import mituran.gglua.tool.editor.LuaCompletionLanguage;
 import mituran.gglua.tool.util.LoadingDialog;
 
 
@@ -159,7 +160,8 @@ public class CodeEditorLua extends AppCompatActivity {
             var language = TextMateLanguage.create(
                     languageScopeName, true
             );
-            codeEditor.setEditorLanguage(language);
+            codeEditor.setEditorLanguage(new LuaCompletionLanguage(language));
+            LuaCompletionLanguage.attachMemberTrigger(codeEditor);
 
         } catch (Exception e) {
             throw new RuntimeException(e);
