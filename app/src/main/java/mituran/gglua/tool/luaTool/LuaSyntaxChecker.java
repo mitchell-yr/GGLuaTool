@@ -66,7 +66,7 @@ public class LuaSyntaxChecker {
 
     public LuaSyntaxChecker() {
         globals = JsePlatform.standardGlobals();
-        LuaC.install(globals);
+        LuaC.installGG(globals);
     }
 
     /**

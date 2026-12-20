@@ -6,6 +6,15 @@ android {
     namespace 'mituran.gglua.tool'
     compileSdk 35
 
+    sourceSets {
+        main {
+            java.srcDir "$projectDir/../third_party/luaj-jse-3.0.1/src"
+            java.exclude 'org/luaj/vm2/luajc/**'
+            java.exclude 'org/luaj/vm2/script/**'
+            java.exclude 'org/luaj/vm2/server/**'
+        }
+    }
+
     defaultConfig {
         applicationId "mituran.gglua.tool"
         minSdk 28
@@ -98,8 +107,6 @@ dependencies {
     implementation 'io.noties.markwon:image:4.6.2'
     implementation 'io.noties.markwon:html:4.6.2'
     implementation 'io.noties.markwon:linkify:4.6.2'
-
-    implementation 'org.luaj:luaj-jse:3.0.1'//luaj用于语法检查和编译
 
 }
 
