@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="34dp"
+    android:paddingTop="56dp"
+    android:gravity="center_horizontal">
+    <mituran.gglua.tool.BlueprintView
+        android:layout_width="180dp"
+        android:layout_height="66dp" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="还没有项目"
+        android:textSize="21sp"
+        android:textColor="@color/ink"
+        android:textStyle="bold"
+        android:layout_marginTop="22dp"
+        android:layout_marginBottom="26dp"
+        android:id="@+id/empty_title" />
+    <Button
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="新建项目"
+        android:id="@+id/empty_action"
+        style="@style/BpPrimary" />
+    <Button
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="导入已有项目"
+        android:id="@+id/empty_import"
+        style="@style/BpLink" />
+</LinearLayout>

@@ -1,5 +1,7 @@
 package mituran.gglua.tool.template;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -58,6 +60,8 @@ public class TemplateManagerActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_template_manager);
+        findViewById(R.id.template_add).setOnClickListener(v -> createNewTemplate());
+        findViewById(R.id.template_back).setOnClickListener(v -> finish());
 
         initViews();
         checkPermissions();
@@ -114,16 +118,16 @@ public class TemplateManagerActivity extends AppCompatActivity {
 
     private void updateTabStyles() {
         tabAll.setBackgroundResource("all".equals(currentFilter)
-                ? R.drawable.tab_background_selected : R.drawable.tab_background_unselected);
-        tabAll.setTextColor("all".equals(currentFilter) ? Color.WHITE : Color.parseColor("#666666"));
+                ? R.drawable.bp_tab : R.color.white);
+        tabAll.setTextColor("all".equals(currentFilter) ? getColor(R.color.accent_blue) : getColor(R.color.muted));
 
         tabLua.setBackgroundResource("lua".equals(currentFilter)
-                ? R.drawable.tab_background_selected : R.drawable.tab_background_unselected);
-        tabLua.setTextColor("lua".equals(currentFilter) ? Color.WHITE : Color.parseColor("#666666"));
+                ? R.drawable.bp_tab : R.color.white);
+        tabLua.setTextColor("lua".equals(currentFilter) ? getColor(R.color.accent_blue) : getColor(R.color.muted));
 
         tabCpp.setBackgroundResource("cpp".equals(currentFilter)
-                ? R.drawable.tab_background_selected : R.drawable.tab_background_unselected);
-        tabCpp.setTextColor("cpp".equals(currentFilter) ? Color.WHITE : Color.parseColor("#666666"));
+                ? R.drawable.bp_tab : R.color.white);
+        tabCpp.setTextColor("cpp".equals(currentFilter) ? getColor(R.color.accent_blue) : getColor(R.color.muted));
     }
 
     private void checkPermissions() {
@@ -132,7 +136,12 @@ public class TemplateManagerActivity extends AppCompatActivity {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
                 Uri uri = Uri.fromParts("package", getPackageName(), null);
                 intent.setData(uri);
-                startActivity(intent);
+                new mituran.gglua.tool.SheetBuilder(this)
+                        .setTitle("访问本地模板")
+                        .setMessage("读取和保存模板需要访问 GGtool 目录。请在系统设置中允许文件访问，返回后会自动加载模板。")
+                        .setNegativeButton("暂不授权", null)
+                        .setPositiveButton("前往设置", (dialog, which) -> startActivity(intent))
+                        .show();
             } else {
                 loadTemplates();
             }
@@ -229,13 +238,7 @@ public class TemplateManagerActivity extends AppCompatActivity {
     }
 
     private void applyFilterAndSearch() {
-        filteredList.clear();
-        for (Template t : templateList) {
-            if ("all".equals(currentFilter) || currentFilter.equals(t.language)) {
-                filteredList.add(t);
-            }
-        }
-        adapter.notifyDataSetChanged();
+        filterTemplates(searchEditText.getText().toString().trim());
     }
 
     private void filterTemplates(String query) {
@@ -251,11 +254,14 @@ public class TemplateManagerActivity extends AppCompatActivity {
             }
             filteredList.add(template);
         }
+        android.widget.TextView empty = findViewById(R.id.template_empty);
+        empty.setText(query.isEmpty() ? "暂无可用模板" : "没有匹配的模板");
+        empty.setVisibility(filteredList.isEmpty() ? View.VISIBLE : View.GONE);
         adapter.notifyDataSetChanged();
     }
 
     private void showMoreMenu(View view) {
-        PopupMenu popup = new PopupMenu(this, view);
+        PopupMenu popup = new SheetBuilder.MenuSheet(this, view, "模板管理");
         popup.getMenuInflater().inflate(R.menu.menu_more, popup.getMenu());
 
         popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {

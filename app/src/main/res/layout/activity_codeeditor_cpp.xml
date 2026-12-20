@@ -1,222 +1,206 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
-
     <!-- 主内容区域 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="#1E1E1E">
-
-        <!-- 顶部工具栏 -->
-        <HorizontalScrollView
+        android:background="@color/white">
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/purple_500"
-            android:scrollbars="none">
-
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp">
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_arrowleft"
+                android:contentDescription="返回"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/editor_back" />
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="8dp">
-
-                <!-- 撤销按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_undo"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_undo"
-                    android:tint="#FFFFFF" />
-
-                <!-- 重做按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_redo"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_redo"
-                    android:tint="#FFFFFF" />
-
-                <!-- 分隔线 -->
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="8dp"
-                    android:background="#404040" />
-
-                <!-- 复制按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_copy"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_copy"
-                    android:tint="#FFFFFF" />
-
-                <!-- 粘贴按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_paste"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_paste"
-                    android:tint="#FFFFFF" />
-
-                <!-- 分隔线 -->
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="8dp"
-                    android:background="#404040" />
-
-                <!-- 查找按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_find"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_search"
-                    android:tint="#FFFFFF" />
-
-                <!-- 函数导航按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_tutorial"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_book"
-                    android:tint="#FFFFFF" />
-
-                <!-- 分隔线 -->
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="8dp"
-                    android:background="#404040" />
-
-                <!-- 编译按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_compile"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_build"
-                    android:tint="#FFFFFF" />
-
-                <!-- 日志按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_log"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_console"
-                    android:tint="#FFFFFF" />
-
-                <!-- 分隔线 -->
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="8dp"
-                    android:background="#404040" />
-
-                <!-- 弹性空间 -->
-                <Space
-                    android:layout_width="10dp"
+                android:orientation="vertical"
+                android:layout_weight="1"
+                android:paddingStart="6dp">
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <!-- 编辑按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_edit"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="0dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_edit"
-                    android:tint="#FFFFFF" />
-
-                <!-- 管理按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_manage"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="0dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_settings"
-                    android:tint="#FFFFFF" />
-
-                <!-- 保存按钮 -->
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_save"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/save_button_background"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_save"
-                    android:tint="#FFFFFF" />
-
+                    android:text="code.cpp"
+                    android:textSize="17sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold"
+                    android:typeface="monospace" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="12sp"
+                    android:textColor="@color/muted"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:id="@+id/editor_project" />
             </LinearLayout>
-        </HorizontalScrollView>
-
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_save"
+                android:contentDescription="保存"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_save" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_play"
+                android:contentDescription="编译"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_compile" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_ellipsis"
+                android:contentDescription="管理"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_manage" />
+        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp">
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_undo2"
+                android:contentDescription="撤销"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_undo"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_redo2"
+                android:contentDescription="重做"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_redo"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_copy"
+                android:contentDescription="复制"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_copy"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_clipboard"
+                android:contentDescription="粘贴"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_paste"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_search"
+                android:contentDescription="查找"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_find"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_bookopen"
+                android:contentDescription="文档"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_tutorial"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_pencil"
+                android:contentDescription="编辑"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_edit"
+                android:layout_weight="1" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_squareterminal"
+                android:contentDescription="日志"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_log"
+                android:layout_weight="1" />
+        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
+        <!-- 顶部工具栏 -->
         <!-- 编辑器主体 -->
+        <include
+            layout="@layout/bp_editor_find" />
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1">
-
+            android:layout_weight="1"
+            android:paddingTop="6dp">
             <io.github.rosemoe.sora.widget.CodeEditor
                 android:id="@+id/editor"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"/>
-
+                android:layout_height="match_parent" />
         </FrameLayout>
-
         <!-- 符号快捷输入栏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="18dp"
+            android:background="@drawable/bp_bar">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="C++"
+                android:textSize="12sp"
+                android:textColor="@color/accent_blue"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="UTF-8"
+                android:textSize="12sp"
+                android:textColor="@color/muted"
+                android:layout_weight="1"
+                android:paddingStart="20dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="行 1   列 1"
+                android:textSize="12sp"
+                android:textColor="@color/muted"
+                android:id="@+id/editor_position" />
+        </LinearLayout>
         <HorizontalScrollView
             android:id="@+id/symbol_bar"
             android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:background="@color/purple_500"
+            android:layout_height="44dp"
+            android:background="@drawable/bp_bar"
             android:scrollbars="none">
-
             <LinearLayout
                 android:id="@+id/symbol_container"
                 android:layout_width="wrap_content"
@@ -225,78 +209,85 @@
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
                 android:paddingStart="4dp"
-                android:paddingEnd="4dp"/>
+                android:paddingEnd="4dp" />
         </HorizontalScrollView>
-
     </LinearLayout>
-
     <!-- 侧滑日志面板 -->
     <LinearLayout
         android:id="@+id/log_drawer"
-        android:layout_width="320dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="end"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#ffffff">
-
+        android:background="@drawable/bp_sheet"
+        android:visibility="gone">
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:background="@drawable/bp_grip"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:id="@+id/sheet_grip" />
         <!-- 日志标题栏 -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="12dp"
-            android:background="@color/purple_500">
-
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="6dp"
+            android:minHeight="54dp">
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="输出日志"
-                android:textColor="#ffffff"
-                android:textSize="18sp"
-                android:textStyle="bold"/>
-
+                android:text="运行日志"
+                android:textColor="@color/ink"
+                android:textSize="20sp"
+                android:textStyle="bold" />
             <ImageButton
-                android:id="@+id/btn_clear_log"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:src="@android:drawable/ic_menu_delete"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_trash2"
                 android:contentDescription="清空"
-                android:layout_marginEnd="8dp"
-                android:tint="#ffffff"/>
-
-            <ImageButton
-                android:id="@+id/btn_copy_log"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:src="@android:drawable/ic_menu_save"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_clear_log" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_copy"
                 android:contentDescription="复制"
-                android:tint="#ffffff"/>
-
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/btn_copy_log" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_x"
+                android:contentDescription="关闭"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/sheet_close" />
         </LinearLayout>
-
         <!-- 日志内容 -->
         <ScrollView
             android:id="@+id/log_scroll_view"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:padding="8dp"
-            android:background="#f5f5f5">
-
+            android:layout_height="250dp"
+            android:padding="16dp"
+            android:background="@color/white">
             <TextView
                 android:id="@+id/log_text_view"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textIsSelectable="true"
                 android:fontFamily="monospace"
-                android:textSize="12sp"
-                android:lineSpacingMultiplier="1.2"/>
-
+                android:textSize="14sp"
+                android:lineSpacingMultiplier="1.2"
+                android:hint="等待输出…"
+                android:textColorHint="@color/muted"
+                android:textColor="@color/ink" />
         </ScrollView>
-
     </LinearLayout>
-
-</androidx.drawerlayout.widget.DrawerLayout>
+</FrameLayout>

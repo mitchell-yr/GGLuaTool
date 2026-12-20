@@ -1,9 +1,11 @@
 package mituran.gglua.tool.plugin;
 
+import mituran.gglua.tool.SheetBuilder;
+
 // 插件管理界面
 
 import android.Manifest;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -47,6 +49,7 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
         getSupportActionBar().setTitle("插件管理");
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
+        findViewById(R.id.plugin_help).setOnClickListener(v -> showPluginFunctionDoc());
         pluginManager = new PluginManager(this);
 
         recyclerView = findViewById(R.id.recycler_view);
@@ -90,6 +93,8 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_plugin_manager, menu);
+        menu.add("导入插件").setOnMenuItemClickListener(item -> { importPlugin(); return true; })
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         return true;
     }
 
@@ -109,7 +114,7 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
     }
 
     private void showMoreMenu() {
-        PopupMenu popup = new PopupMenu(this, findViewById(R.id.action_more));
+        PopupMenu popup = new SheetBuilder.MenuSheet(this, findViewById(R.id.action_more), "插件管理");
         popup.getMenuInflater().inflate(R.menu.menu_plugin_more_options, popup.getMenu());
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
@@ -152,7 +157,7 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
     }
 
     private void showPluginFunctionDoc() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("插件功能文档");
         builder.setMessage("插件系统说明：\n\n" +
                 "1. 插件存储在 /sdcard/GGtool/plugins/ 目录\n" +
@@ -171,6 +176,8 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
         if (pluginManager.savePluginInfo(plugin)) {
             Toast.makeText(this, plugin.getName() + " 已" + (enabled ? "启用" : "禁用"), Toast.LENGTH_SHORT).show();
         } else {
+            plugin.setEnable(!enabled);
+            adapter.notifyDataSetChanged();
             Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
         }
     }
@@ -182,7 +189,7 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
 
     @Override
     public void onActionClick(Plugin plugin, View view) {
-        PopupMenu popup = new PopupMenu(this, view);
+        PopupMenu popup = new SheetBuilder.MenuSheet(this, view, "插件操作");
         popup.getMenu().add(0, 1, 0, "删除");
         popup.getMenu().add(0, 2, 1, "导出");
 
@@ -201,7 +208,7 @@ public class PluginManagerActivity extends AppCompatActivity implements PluginAd
     }
 
     private void deletePlugin(Plugin plugin) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this).destructive()
                 .setTitle("确认删除")
                 .setMessage("确定要删除插件 \"" + plugin.getName() + "\" 吗？")
                 .setPositiveButton("删除", (dialog, which) -> {

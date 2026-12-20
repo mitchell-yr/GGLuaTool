@@ -1,155 +1,205 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_gray"
-    tools:context=".apktools.ModifierActivity">
-
-    <!-- 顶部标题栏 -->
+    android:orientation="vertical"
+    android:fitsSystemWindows="true"
+    android:background="@color/white">
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar">
-
+        android:background="@color/white"
+        app:elevation="0dp">
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="@color/purple_700"
-            app:title="GG APK Modifier"
-            app:titleTextColor="@color/white" />
+            android:layout_height="54dp"
+            android:background="@color/white"
+            app:title="定制 APK"
+            app:titleTextColor="@color/ink"
+            app:subtitleTextColor="@color/muted"
+            app:navigationIconTint="@color/ink"
+            android:elevation="0dp"
+            app:navigationIcon="@drawable/bp_arrowleft" />
     </com.google.android.material.appbar.AppBarLayout>
-
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="20dp"
+        android:minHeight="60dp">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="尚未选择安装包"
+            android:textSize="15sp"
+            android:textColor="@color/ink"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="middle"
+            android:drawableStart="@drawable/bp_box"
+            android:drawablePadding="12dp"
+            android:gravity="center_vertical"
+            android:textStyle="bold"
+            android:id="@+id/apk_label" />
+        <TextView
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:text="更换"
+            android:textSize="15sp"
+            android:textColor="@color/accent_blue"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:id="@+id/apk_change" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="基础信息"
+            android:textSize="15sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:id="@+id/modify_tab0" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="高级选项"
+            android:textSize="15sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:id="@+id/modify_tab1" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="界面外观"
+            android:textSize="15sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:id="@+id/modify_tab2" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:id="@+id/modify_content">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
-
-            <!-- 1. 基础信息修改卡片 -->
-            <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.MaterialComponents.CardView"
+            android:paddingHorizontal="20dp">
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                android:orientation="vertical"
+                android:id="@+id/modify_step0">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="基础信息修改"
-                        android:textColor="@color/purple_700"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp"/>
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
                         android:layout_marginBottom="10dp">
-
                         <ImageView
                             android:id="@+id/img_app_icon"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:src="@android:drawable/sym_def_app_icon"
                             android:background="@color/bg_gray"
-                            android:padding="4dp"/>
-
+                            android:padding="4dp" />
                         <Button
                             android:id="@+id/btn_change_icon"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/BpSecondary"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="修改图标"
+                            android:text="更换应用图标"
                             android:textColor="@color/purple_700"
-                            android:layout_marginStart="12dp"/>
+                            android:layout_marginStart="12dp" />
                     </LinearLayout>
-
                     <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="修改软件名"
-                        app:boxStrokeColor="@color/purple_700">
-
+                        android:hint="应用名称"
+                        app:boxStrokeColor="@color/purple_700"
+                        app:boxBackgroundColor="@color/white">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/et_app_name"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="text" />
                     </com.google.android.material.textfield.TextInputLayout>
-
                     <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="修改包名"
-                        app:boxStrokeColor="@color/purple_700">
-
+                        android:hint="包名"
+                        app:boxStrokeColor="@color/purple_700"
+                        app:boxBackgroundColor="@color/white">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/et_package_name"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="text" />
                     </com.google.android.material.textfield.TextInputLayout>
-
                     <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:hint="修改版本号 (Version Name)"
-                        app:boxStrokeColor="@color/purple_700">
-
+                        android:hint="版本号"
+                        app:boxStrokeColor="@color/purple_700"
+                        app:boxBackgroundColor="@color/white">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/et_version_name"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="text" />
                     </com.google.android.material.textfield.TextInputLayout>
-
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 2. 启动入口管理 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/cb_delete_entry"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="删除多余启动入口"
-                        android:buttonTint="@color/purple_700"/>
-
+                        android:buttonTint="@color/purple_700"
+                        android:minHeight="46dp"
+                        android:textColor="@color/ink" />
                     <RadioGroup
                         android:id="@+id/rg_entry_type"
                         android:layout_width="match_parent"
@@ -157,72 +207,68 @@
                         android:orientation="vertical"
                         android:layout_marginStart="32dp"
                         android:visibility="gone">
-
                         <RadioButton
                             android:id="@+id/rb_hw_accel"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="保留：硬件加速入口"
-                            android:buttonTint="@color/purple_700"/>
-
+                            android:buttonTint="@color/purple_700" />
                         <RadioButton
                             android:id="@+id/rb_sw_accel"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="保留：软件加速入口"
-                            android:buttonTint="@color/purple_700"/>
+                            android:buttonTint="@color/purple_700" />
                     </RadioGroup>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 3. 内置脚本与精简 -->
-            <com.google.android.material.card.MaterialCardView
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
+            </LinearLayout>
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                android:orientation="vertical"
+                android:id="@+id/modify_step1">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="高级选项"
-                        android:textColor="@color/purple_700"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="8dp"/>
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/cb_script"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="内置脚本"
-                        android:buttonTint="@color/purple_700"/>
-
+                        android:buttonTint="@color/purple_700"
+                        android:minHeight="55dp"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:background="@drawable/bp_underline"
+                        android:textStyle="normal" />
                     <Button
                         android:id="@+id/btn_select_script"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/BpSecondary"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="选择脚本文件 (.lua)"
                         android:textColor="@color/purple_700"
                         app:strokeColor="@color/purple_700"
                         android:layout_marginStart="32dp"
-                        android:visibility="gone"/>
-
+                        android:visibility="gone" />
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/cb_slim"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="安装包精简"
-                        android:buttonTint="@color/purple_700"/>
-
+                        android:buttonTint="@color/purple_700"
+                        android:minHeight="55dp"
+                        android:textColor="@color/ink"
+                        android:textSize="16sp"
+                        android:background="@drawable/bp_underline"
+                        android:textStyle="normal" />
                     <LinearLayout
                         android:id="@+id/layout_slim_options"
                         android:layout_width="match_parent"
@@ -230,38 +276,55 @@
                         android:orientation="horizontal"
                         android:layout_marginStart="32dp"
                         android:visibility="gone">
-
-                        <CheckBox android:text="Arsc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:buttonTint="@color/purple_700" android:id="@+id/cb_slim_arsc"/>
-                        <CheckBox android:text="Res" android:layout_width="wrap_content" android:layout_height="wrap_content" android:buttonTint="@color/purple_700" android:id="@+id/cb_slim_res" android:layout_marginStart="8dp"/>
-                        <CheckBox android:text="Dex" android:layout_width="wrap_content" android:layout_height="wrap_content" android:buttonTint="@color/purple_700" android:id="@+id/cb_slim_dex" android:layout_marginStart="8dp"/>
+                        <CheckBox
+                            android:text="Arsc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/purple_700"
+                            android:id="@+id/cb_slim_arsc"
+                            android:minHeight="46dp"
+                            android:textColor="@color/ink" />
+                        <CheckBox
+                            android:text="Res"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/purple_700"
+                            android:id="@+id/cb_slim_res"
+                            android:layout_marginStart="8dp"
+                            android:minHeight="46dp"
+                            android:textColor="@color/ink" />
+                        <CheckBox
+                            android:text="Dex"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/purple_700"
+                            android:id="@+id/cb_slim_dex"
+                            android:layout_marginStart="8dp"
+                            android:minHeight="46dp"
+                            android:textColor="@color/ink" />
                     </LinearLayout>
-
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 4. 函数添加（重新设计） -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/cb_add_functions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="函数添加 (Hook/Patch)"
+                        android:text="添加函数"
                         android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:buttonTint="@color/purple_700"/>
-
+                        android:textStyle="normal"
+                        android:buttonTint="@color/purple_700"
+                        android:minHeight="55dp"
+                        android:textColor="@color/ink"
+                        android:background="@drawable/bp_underline" />
                     <!-- 展开区域 -->
                     <LinearLayout
                         android:id="@+id/layout_function_list"
@@ -271,130 +334,130 @@
                         android:layout_marginStart="16dp"
                         android:layout_marginTop="4dp"
                         android:visibility="gone">
-
                         <!-- 添加按钮 -->
                         <Button
                             android:id="@+id/btn_add_function"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+                            style="@style/BpSecondary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="添加函数"
                             android:textColor="@color/purple_700"
                             app:strokeColor="@color/purple_700"
-                            app:icon="@android:drawable/ic_input_add"
                             app:iconTint="@color/purple_700"
                             app:iconGravity="textStart" />
-
                         <!-- 已选择函数标题 -->
                         <TextView
                             android:id="@+id/tv_selected_functions_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="已选择的函数"
-                            android:textColor="#666666"
+                            android:textColor="@color/muted"
                             android:textSize="13sp"
                             android:layout_marginTop="8dp"
                             android:layout_marginBottom="4dp"
-                            android:visibility="gone"/>
-
+                            android:visibility="gone" />
                         <!-- 无函数提示 -->
                         <TextView
                             android:id="@+id/tv_no_functions_hint"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="暂无已选择的函数\n点击上方按钮添加"
-                            android:textColor="#999999"
+                            android:text="还没有选择函数"
+                            android:textColor="@color/muted"
                             android:textSize="13sp"
                             android:gravity="center"
-                            android:padding="16dp"/>
-
+                            android:padding="12dp" />
                         <!-- 已选择函数列表容器 -->
                         <LinearLayout
                             android:id="@+id/layout_selected_functions"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="vertical" />
-
                     </LinearLayout>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 5. 预设管理 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="预设管理"
-                        android:textColor="@color/purple_700"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="8dp"/>
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="预设管理"
+                            android:textSize="18sp"
+                            android:textColor="@color/ink"
+                            android:textStyle="bold" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:background="@color/hairline"
+                            android:layout_weight="1"
+                            android:layout_marginStart="12dp" />
+                    </LinearLayout>
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal">
-
                         <Button
                             android:id="@+id/btn_save_preset"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/BpSecondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="保存预设"
                             android:textColor="@color/purple_700"
                             app:strokeColor="@color/purple_700"
-                            android:layout_marginEnd="8dp"/>
-
+                            android:layout_marginEnd="8dp" />
                         <Button
                             android:id="@+id/btn_load_preset"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/BpSecondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="导入预设"
+                            android:text="加载预设"
                             android:textColor="@color/purple_700"
-                            app:strokeColor="@color/purple_700"/>
-
+                            app:strokeColor="@color/purple_700" />
                     </LinearLayout>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 6. UI美化 -->
-            <com.google.android.material.card.MaterialCardView
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
+            </LinearLayout>
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="80dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
+                android:orientation="vertical"
+                android:id="@+id/modify_step2">
+                <mituran.gglua.tool.BlueprintView
+                    android:layout_width="match_parent"
+                    android:layout_height="142dp"
+                    android:layout_marginTop="14dp" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
+                    android:padding="0dp"
+                    android:paddingVertical="12dp">
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/cb_ui_beautify"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="UI美化"
+                        android:text="启用界面美化"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:buttonTint="@color/purple_700"/>
-
+                        android:buttonTint="@color/purple_700"
+                        android:minHeight="46dp"
+                        android:textColor="@color/ink" />
                     <LinearLayout
                         android:id="@+id/layout_uiBeautify_list"
                         android:layout_width="match_parent"
@@ -402,25 +465,65 @@
                         android:orientation="vertical"
                         android:layout_marginStart="32dp"
                         android:visibility="gone">
-                        <CheckBox android:text="主页美化" android:layout_width="match_parent" android:layout_height="wrap_content" android:buttonTint="@color/purple_700"/>
-                        <CheckBox android:text="悬浮窗美化" android:layout_width="match_parent" android:layout_height="wrap_content" android:buttonTint="@color/purple_700"/>
+                        <CheckBox
+                            android:text="主页美化"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/purple_700"
+                            android:minHeight="46dp"
+                            android:textColor="@color/ink" />
+                        <CheckBox
+                            android:text="悬浮窗美化"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="@color/purple_700"
+                            android:minHeight="46dp"
+                            android:textColor="@color/ink" />
                     </LinearLayout>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
-
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/fab_start"
-        android:layout_width="wrap_content"
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
-        android:text="开始修改"
-        android:textColor="@color/white"
-        android:backgroundTint="@color/purple_700"
-        app:icon="@android:drawable/ic_menu_edit"
-        app:iconTint="@color/white"/>
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:gravity="center_vertical">
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="上一步"
+            android:id="@+id/modify_back"
+            android:layout_weight="1"
+            style="@style/BpSecondary" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="下一步"
+            android:id="@+id/modify_next"
+            android:layout_weight="1"
+            style="@style/BpPrimary" />
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fab_start"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:text="开始修改"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="4dp"
+            app:cornerRadius="5dp"
+            app:backgroundTint="@color/accent_blue"
+            app:elevation="0dp"
+            android:gravity="center"
+            android:textColor="@color/white" />
+    </LinearLayout>
+</LinearLayout>

@@ -47,7 +47,7 @@ public class TabAdapter extends RecyclerView.Adapter<TabAdapter.ViewHolder> {
 
         // 设置选中状态
         if (position == selectedPosition) {
-            holder.tabContainer.setBackgroundColor(ContextCompat.getColor(context, R.color.visual_editor_tab_selected_bg));
+            holder.tabContainer.setBackgroundResource(R.drawable.bp_tab);
             holder.tabName.setTextColor(ContextCompat.getColor(context, R.color.visual_editor_tab_text_selected));
         } else {
             holder.tabContainer.setBackgroundColor(ContextCompat.getColor(context, R.color.visual_editor_tab_bg));
@@ -56,20 +56,17 @@ public class TabAdapter extends RecyclerView.Adapter<TabAdapter.ViewHolder> {
 
         // 点击事件
         holder.itemView.setOnClickListener(v -> {
-            int oldPosition = selectedPosition;
-            selectedPosition = position;
-            notifyItemChanged(oldPosition);
-            notifyItemChanged(selectedPosition);
-
             if (listener != null) {
-                listener.onTabClick(position);
+                int i = holder.getBindingAdapterPosition();
+                if (i != RecyclerView.NO_POSITION) listener.onTabClick(i);
             }
         });
 
         // 长按事件（用于删除或重命名）
         holder.itemView.setOnLongClickListener(v -> {
             if (listener != null) {
-                listener.onTabLongClick(position);
+                int i = holder.getBindingAdapterPosition();
+                if (i != RecyclerView.NO_POSITION) listener.onTabLongClick(i);
             }
             return true;
         });
@@ -81,9 +78,10 @@ public class TabAdapter extends RecyclerView.Adapter<TabAdapter.ViewHolder> {
     }
 
     public void setSelectedPosition(int position) {
+        if (position == selectedPosition) return;
         int oldPosition = selectedPosition;
         selectedPosition = position;
-        notifyItemChanged(oldPosition);
+        if (oldPosition >= 0 && oldPosition < tabs.size()) notifyItemChanged(oldPosition);
         notifyItemChanged(selectedPosition);
     }
 

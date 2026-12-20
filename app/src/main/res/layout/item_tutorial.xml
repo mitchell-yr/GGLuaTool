@@ -8,46 +8,44 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="?attr/selectableItemBackground"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp"
+    android:paddingStart="0dp"
+    android:paddingEnd="4dp"
     android:paddingTop="14dp"
-    android:paddingBottom="14dp">
-
+    android:paddingBottom="14dp"
+    android:paddingVertical="12dp">
     <ImageView
         android:id="@+id/tutorial_icon"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:padding="6dp"
-        android:background="@drawable/bg_tutorial_icon"
-        app:tint="#FF6200EE" />
-
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:padding="0dp"
+        android:background="@null"
+        app:tint="@color/accent_blue" />
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:orientation="vertical"
         android:layout_marginStart="12dp">
-
         <TextView
             android:id="@+id/tutorial_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="15sp"
-            android:textColor="#333333"
-            android:textStyle="bold" />
-
+            android:textColor="@color/ink"
+            android:textStyle="normal" />
         <TextView
             android:id="@+id/tutorial_desc"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="12sp"
-            android:textColor="#999999"
-            android:layout_marginTop="2dp" />
+            android:textColor="@color/muted"
+            android:layout_marginTop="2dp"
+            android:visibility="gone" />
     </LinearLayout>
-
     <ImageView
         android:layout_width="16dp"
         android:layout_height="16dp"
         android:src="@drawable/ic_arrow_right"
-        app:tint="#CCCCCC" />
+        app:tint="#CCCCCC"
+        android:visibility="gone" />
 </LinearLayout>

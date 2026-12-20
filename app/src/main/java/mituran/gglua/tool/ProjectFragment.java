@@ -1,6 +1,6 @@
 package mituran.gglua.tool;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -44,16 +44,21 @@ import java.util.Set;
 
 import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.MainActivity;
 import mituran.gglua.tool.plugin.PluginManagerActivity;
+import mituran.gglua.tool.storage.SafeFileWriter;
 import mituran.gglua.tool.template.TemplateManagerActivity;
 
 
 public class ProjectFragment extends Fragment {
 
+    private static final long MAX_PROJECT_ARCHIVE_BYTES = 256L * 1024 * 1024;
+    private static final long MAX_PROJECT_UNPACKED_BYTES = 1024L * 1024 * 1024;
+    private static final int MAX_PROJECT_ARCHIVE_ENTRIES = 10000;
+
     private EditText searchEditText;
-    private Button btnManageTop;
+    private View btnManageTop;
     private LinearLayout cardsContainer;
-    private List<ProjectItem> projectList;
-    private List<ProjectItem> filteredList;
+    private List<ProjectItem> projectList = new ArrayList<>();
+    private List<ProjectItem> filteredList = new ArrayList<>();
 
     //project文件夹
     private JSONArray projectsJsonArray;
@@ -64,17 +69,17 @@ public class ProjectFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_project, container, false);
 
         initViews(view);
-        initData();
         setupListeners();
-        displayCards();
-
-//        View topBar = view.findViewById(R.id.rootLinear);
-//        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-//            int statusBarHeight = getStatusBarHeight(getContext());
-//            topBar.setPadding(0, statusBarHeight, 0, 0);
-//        }
-
+        view.findViewById(R.id.project_add).setOnClickListener(v -> projectAction(0));
+        getParentFragmentManager().setFragmentResultListener("workspace_action", getViewLifecycleOwner(),
+                (key, args) -> projectAction(args.getInt("action")));
         return view;
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        initData();
+        filterProjects(searchEditText.getText().toString());
     }
 
     private void initViews(View view) {
@@ -85,13 +90,8 @@ public class ProjectFragment extends Fragment {
 
     private void initData() {
 
-        if (! isDirExist()){
-            Toast.makeText(getContext(),"必要目录缺失",Toast.LENGTH_SHORT).show();
-            return;
-        }
-        // 初始化项目数据
-        projectList = new ArrayList<>();
-        filteredList = new ArrayList<>();
+        projectList.clear();
+        filteredList.clear();
 
         //加载project目录
         try{
@@ -101,8 +101,10 @@ public class ProjectFragment extends Fragment {
 
                 String name = project.getString("name");
                 String path = project.getString("path");
-                String type = project.optJSONObject("information").getString("type");
-                long lastModified = project.optJSONObject("information").optLong("lastModified", 0);
+                JSONObject info = project.optJSONObject("information");
+                if (info == null || !info.has("type")) continue;
+                String type = info.getString("type");
+                long lastModified = modified(path, info);
 
                 projectList.add(new ProjectItem(name, "项目类型：" +type,path,type,lastModified));
 
@@ -226,70 +228,75 @@ public class ProjectFragment extends Fragment {
         String[] options = {"新建项目", "导入项目", "插件管理", "模板管理"};
 
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        builder.setTitle("管理")
-                .setItems(options, (dialog, which) -> {
-                    switch (which) {
-                        case 0:
-                            // 新建项目
-                            // 显示创建项目对话框
+        AlertDialog.Builder builder = new SheetBuilder(requireContext()).icons(R.drawable.bp_plus, R.drawable.bp_fileinput, R.drawable.bp_puzzle, R.drawable.bp_filecode);
+        builder.setTitle("项目工具")
+                .setItems(options, (dialog, which) -> projectAction(which))
+                .show();
+    }
 
-                            ProjectTypeDialog.showProjectNameDialog(getContext(), new ProjectTypeDialog.OnProjectCreatedListener() {
-                                @Override
-                                public void onProjectCreated(String projectName, ProjectTypeDialog.ProjectType type) {
+    private void projectAction(int which) {
+        switch (which) {
+            case 0:
+                // 新建项目
+                // 显示创建项目对话框
+
+                ProjectTypeDialog.showProjectNameDialog(getContext(), new ProjectTypeDialog.OnProjectCreatedListener() {
+                    @Override
+                    public void onProjectCreated(String projectName, ProjectTypeDialog.ProjectType type) {
 //                                        Toast.makeText(getContext(),
 //                                                "创建项目：" + projectName + "\n类型：" + type.getDisplayName(),
 //                                                Toast.LENGTH_SHORT).show();
-                                    // TODO:在这里处理项目创建逻辑
-                                    File baseDir = new File(Environment.getExternalStorageDirectory(),"/GGtool/project/"+projectName);
-                                    File targetDir1 = new File(Environment.getExternalStorageDirectory(), "/GGtool/project/"+projectName+"/project_info.json");
-                                    File targetDir2 = new File(Environment.getExternalStorageDirectory(), "/GGtool/project/"+projectName+"/code.lua");
-                                    try {
-                                        //Toast.makeText(getContext(), targetDir1.getAbsolutePath(), Toast.LENGTH_LONG).show();
-                                        try {
-                                            baseDir.mkdirs();
-                                            targetDir1.createNewFile();
-                                            targetDir2.createNewFile();
-                                            FileOutputStream fos = new FileOutputStream(targetDir1);
-                                            JSONObject tempJson = new JSONObject();
-                                            tempJson.put("version","");
-                                            tempJson.put("type",type.getDisplayName());
-                                            tempJson.put("lastModified", System.currentTimeMillis());
-                                            fos.write(tempJson.toString().getBytes());
-                                            fos.close();
-                                            addProject(projectName,"项目类型：" + type.getDisplayName(),Environment.getExternalStorageDirectory().getAbsolutePath()+"/GGtool/project/"+projectName,type.getDisplayName(), System.currentTimeMillis());
-                                        } catch (JSONException e) {
-                                            e.printStackTrace();
-                                        }
-                                    } catch (IOException e) {
-                                        e.printStackTrace();
-                                        Toast.makeText(getContext(), "创建异常: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                                    }
+                        // TODO:在这里处理项目创建逻辑
+                        File baseDir = new File(Environment.getExternalStorageDirectory(),"/GGtool/project/"+projectName);
+                        File targetDir1 = new File(Environment.getExternalStorageDirectory(), "/GGtool/project/"+projectName+"/project_info.json");
+                        File targetDir2 = new File(Environment.getExternalStorageDirectory(), "/GGtool/project/"+projectName+"/code.lua");
+                        boolean createdDirectory = false;
+                        try {
+                            if (baseDir.exists()) throw new IOException("同名项目已存在");
+                            if (!baseDir.mkdirs()) {
+                                throw new IOException("无法创建项目目录");
+                            }
+                            createdDirectory = true;
+                            JSONObject tempJson = new JSONObject();
+                            tempJson.put("version","");
+                            tempJson.put("type",type.getDisplayName());
+                            tempJson.put("lastModified", System.currentTimeMillis());
+                            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(targetDir1,
+                                    tempJson.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(targetDir2,
+                                    new byte[0]);
+                            addProject(projectName,"项目类型：" + type.getDisplayName(),Environment.getExternalStorageDirectory().getAbsolutePath()+"/GGtool/project/"+projectName,type.getDisplayName(), System.currentTimeMillis());
+                        } catch (JSONException e) {
+                            if (createdDirectory) deleteFolderRecursively(baseDir);
+                            e.printStackTrace();
+                        } catch (IOException e) {
+                            if (createdDirectory) deleteFolderRecursively(baseDir);
+                            e.printStackTrace();
+                            Toast.makeText(getContext(), "创建异常: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
 
-                                    //Toast.makeText(getContext(),projectName+"项目类型：" + type.getDisplayName()+baseDir.getPath()+type.getDisplayName(),Toast.LENGTH_SHORT).show();
-                                }
-                                @Override
-                                public boolean isProjectNameExists2(String projectName) {
-                                    // 返回 true 表示名称已存在，false 表示名称可用
-                                    return isProjectNameExists(projectName);
-                                }
-                            });
-                            break;
-                        case 1:
-                            // 导入项目
-                            importProject();
-                            break;
-                        case 2:
-                            // 插件管理
-                            managePlugins();
-                            break;
-                        case 3:
-                            // 模板管理
-                            manageTemplates();
-                            break;
+                        //Toast.makeText(getContext(),projectName+"项目类型：" + type.getDisplayName()+baseDir.getPath()+type.getDisplayName(),Toast.LENGTH_SHORT).show();
                     }
-                })
-                .show();
+                    @Override
+                    public boolean isProjectNameExists2(String projectName) {
+                        // 返回 true 表示名称已存在，false 表示名称可用
+                        return isProjectNameExists(projectName);
+                    }
+                });
+                break;
+            case 1:
+                // 导入项目
+                importProject();
+                break;
+            case 2:
+                // 插件管理
+                managePlugins();
+                break;
+            case 3:
+                // 模板管理
+                manageTemplates();
+                break;
+        }
     }
 
     //导入项目
@@ -329,32 +336,20 @@ public class ProjectFragment extends Fragment {
      * @param uri zip文件的URI
      */
     private void importProjectFromZip(android.net.Uri uri) {
+        File tempZipFile = new File(requireContext().getCacheDir(),
+                "temp_import_" + java.util.UUID.randomUUID() + ".zip");
+        File tempExtractDir = new File(requireContext().getCacheDir(),
+                "temp_extract_" + java.util.UUID.randomUUID());
         try {
-            // 获取输入流
-            java.io.InputStream inputStream = getContext().getContentResolver().openInputStream(uri);
-            if (inputStream == null) {
-                Toast.makeText(getContext(), "无法读取文件", Toast.LENGTH_SHORT).show();
-                return;
+            try (java.io.InputStream inputStream = requireContext().getContentResolver().openInputStream(uri)) {
+                if (inputStream == null) throw new IOException("无法读取文件");
+                SafeFileWriter.writeAtomic(tempZipFile, inputStream, MAX_PROJECT_ARCHIVE_BYTES);
             }
-
-            // 创建临时文件
-            File tempZipFile = new File(getContext().getCacheDir(), "temp_import.zip");
-            FileOutputStream fos = new FileOutputStream(tempZipFile);
-
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = inputStream.read(buffer)) > 0) {
-                fos.write(buffer, 0, length);
-            }
-            fos.close();
-            inputStream.close();
 
             // 解压到临时目录
-            File tempExtractDir = new File(getContext().getCacheDir(), "temp_extract");
-            if (tempExtractDir.exists()) {
-                deleteFolderRecursively(tempExtractDir);
+            if (!tempExtractDir.mkdirs() && !tempExtractDir.isDirectory()) {
+                throw new IOException("无法创建导入暂存目录");
             }
-            tempExtractDir.mkdirs();
 
             // 解压zip文件
             unzipFile(tempZipFile, tempExtractDir);
@@ -362,21 +357,18 @@ public class ProjectFragment extends Fragment {
             // 获取解压后的项目文件夹（应该只有一个根文件夹）
             File[] extractedFiles = tempExtractDir.listFiles();
             if (extractedFiles == null || extractedFiles.length == 0) {
-                Toast.makeText(getContext(), "zip文件为空", Toast.LENGTH_SHORT).show();
-                return;
+                throw new IOException("zip文件为空");
             }
 
-            File projectFolder = extractedFiles[0];
-            if (!projectFolder.isDirectory()) {
-                Toast.makeText(getContext(), "zip文件格式不正确", Toast.LENGTH_SHORT).show();
-                return;
+            if (extractedFiles.length != 1 || !extractedFiles[0].isDirectory()) {
+                throw new IOException("zip文件格式不正确");
             }
+            File projectFolder = extractedFiles[0];
 
             // 验证是否是有效的项目（检查project_info.json是否存在）
             File projectInfoFile = new File(projectFolder, "project_info.json");
-            if (!projectInfoFile.exists()) {
-                Toast.makeText(getContext(), "不是有效的项目文件", Toast.LENGTH_SHORT).show();
-                return;
+            if (!projectInfoFile.isFile()) {
+                throw new IOException("不是有效的项目文件");
             }
 
             // 读取项目信息
@@ -401,20 +393,59 @@ public class ProjectFragment extends Fragment {
                 suffix++;
             }
 
-            // 复制项目到projects目录
-            File targetDir = new File(Environment.getExternalStorageDirectory(), "GGtool/project/" + finalProjectName);
-            copyDirectory(projectFolder, targetDir);
-
-            // 添加到项目列表
-            addProject(finalProjectName, "项目类型：" + projectType, targetDir.getAbsolutePath(), projectType, System.currentTimeMillis());
-
-            // 清理临时文件
-            tempZipFile.delete();
-            deleteFolderRecursively(tempExtractDir);
-
-            Toast.makeText(getContext(), "导入成功: " + finalProjectName, Toast.LENGTH_SHORT).show();
+            String name = finalProjectName;
+            String archiveName = projectName + ".zip";
+            try (android.database.Cursor cursor = requireContext().getContentResolver().query(uri,
+                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) archiveName = cursor.getString(0);
+            } catch (RuntimeException ignored) {
+                // Some file providers do not supply a display name.
+            }
+            String type = projectType;
+            File target = new File(Environment.getExternalStorageDirectory(), "GGtool/project/" + name);
+            File stagingTarget = new File(target.getParentFile(),
+                    ".import_" + name + "_" + java.util.UUID.randomUUID());
+            View summary = getLayoutInflater().inflate(R.layout.bp_import_project, null);
+            ((TextView) summary.findViewById(R.id.import_file)).setText(archiveName);
+            ((TextView) summary.findViewById(R.id.import_size)).setText("ZIP  ·  " +
+                    android.text.format.Formatter.formatShortFileSize(requireContext(), tempZipFile.length()));
+            ((TextView) summary.findViewById(R.id.import_type)).setText(type);
+            ((TextView) summary.findViewById(R.id.import_folder)).setText("GGtool/project/" + name);
+            if (tempZipFile.exists() && !tempZipFile.delete()) {
+                Log.w("ProjectFragment", "无法删除项目导入临时压缩包");
+            }
+            new SheetBuilder(requireContext())
+                    .setTitle("导入项目")
+                    .setView(summary)
+                    .setNegativeButton("重新选择", (d, which) -> importProject())
+                    .setPositiveButton("导入项目", (d, which) -> {
+                        if (!isAdded()) return;
+                        try {
+                            File parent = target.getParentFile();
+                            if (target.exists()) throw new IOException("同名项目已存在");
+                            if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
+                                throw new IOException("无法创建项目目录");
+                            }
+                            if (!stagingTarget.mkdirs()) throw new IOException("无法创建导入暂存目录");
+                            copyDirectory(projectFolder, stagingTarget);
+                            java.nio.file.Files.move(stagingTarget.toPath(), target.toPath(),
+                                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                            addProject(name, "项目类型：" + type, target.getAbsolutePath(), type, System.currentTimeMillis());
+                            Toast.makeText(requireContext(), "已导入 " + name, Toast.LENGTH_SHORT).show();
+                        } catch (IOException e) {
+                            deleteFolderRecursively(stagingTarget);
+                            Toast.makeText(requireContext(), "导入失败 " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    })
+                    .setOnDismissListener(d -> {
+                        deleteFolderRecursively(tempExtractDir);
+                        if (tempZipFile.exists()) tempZipFile.delete();
+                    })
+                    .show();
 
         } catch (Exception e) {
+            deleteFolderRecursively(tempExtractDir);
+            if (tempZipFile.exists()) tempZipFile.delete();
             Log.e("ProjectFragment", "导入项目失败", e);
             Toast.makeText(getContext(), "导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -426,29 +457,57 @@ public class ProjectFragment extends Fragment {
      * @param destDir 目标目录
      */
     private void unzipFile(File zipFile, File destDir) throws IOException {
-        java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(new FileInputStream(zipFile));
-        java.util.zip.ZipEntry zipEntry;
-
-        while ((zipEntry = zis.getNextEntry()) != null) {
-            File newFile = new File(destDir, zipEntry.getName());
-
-            if (zipEntry.isDirectory()) {
-                newFile.mkdirs();
-            } else {
-                // 确保父目录存在
-                new File(newFile.getParent()).mkdirs();
-
-                FileOutputStream fos = new FileOutputStream(newFile);
-                byte[] buffer = new byte[1024];
-                int length;
-                while ((length = zis.read(buffer)) > 0) {
-                    fos.write(buffer, 0, length);
+        int entryCount = 0;
+        long unpackedBytes = 0;
+        String destinationRoot = destDir.getCanonicalPath() + File.separator;
+        Set<String> seenEntries = new HashSet<>();
+        try (java.util.zip.ZipInputStream zis =
+                     new java.util.zip.ZipInputStream(new FileInputStream(zipFile))) {
+            java.util.zip.ZipEntry zipEntry;
+            byte[] buffer = new byte[16 * 1024];
+            while ((zipEntry = zis.getNextEntry()) != null) {
+                if (++entryCount > MAX_PROJECT_ARCHIVE_ENTRIES) {
+                    throw new IOException("项目文件数量超过限制");
                 }
-                fos.close();
+                String entryName = zipEntry.getName();
+                if (entryName == null || entryName.isEmpty() || entryName.length() > 4096
+                        || entryName.indexOf('\\') >= 0 || entryName.indexOf('\0') >= 0) {
+                    throw new IOException("压缩包包含无效路径");
+                }
+                File newFile = new File(destDir, entryName);
+                String canonicalPath = newFile.getCanonicalPath();
+                if (!canonicalPath.startsWith(destinationRoot)) {
+                    throw new IOException("无效的压缩包路径");
+                }
+                if (!seenEntries.add(canonicalPath)) {
+                    throw new IOException("压缩包包含重复路径");
+                }
+
+                if (zipEntry.isDirectory()) {
+                    if (!newFile.exists() && !newFile.mkdirs()) {
+                        throw new IOException("无法创建项目目录");
+                    }
+                } else {
+                    File parent = newFile.getParentFile();
+                    if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
+                        throw new IOException("无法创建项目文件目录");
+                    }
+                    try (FileOutputStream fos = new FileOutputStream(newFile)) {
+                        int length;
+                        while ((length = zis.read(buffer)) != -1) {
+                            if (unpackedBytes > MAX_PROJECT_UNPACKED_BYTES - length) {
+                                throw new IOException("项目解压后超过允许大小");
+                            }
+                            fos.write(buffer, 0, length);
+                            unpackedBytes += length;
+                        }
+                        fos.flush();
+                        fos.getFD().sync();
+                    }
+                }
+                zis.closeEntry();
             }
-            zis.closeEntry();
         }
-        zis.close();
     }
 
     /**
@@ -457,19 +516,21 @@ public class ProjectFragment extends Fragment {
      * @param destDir 目标目录
      */
     private void copyDirectory(File sourceDir, File destDir) throws IOException {
-        if (!destDir.exists()) {
-            destDir.mkdirs();
+        if (!sourceDir.isDirectory()) {
+            throw new IOException("项目暂存目录不可用");
+        }
+        if (!destDir.exists() && !destDir.mkdirs()) {
+            throw new IOException("无法创建导入暂存目录");
         }
 
         File[] files = sourceDir.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                File destFile = new File(destDir, file.getName());
-                if (file.isDirectory()) {
-                    copyDirectory(file, destFile);
-                } else {
-                    copyFile(file, destFile);
-                }
+        if (files == null) throw new IOException("无法读取项目暂存目录");
+        for (File file : files) {
+            File destFile = new File(destDir, file.getName());
+            if (file.isDirectory()) {
+                copyDirectory(file, destFile);
+            } else {
+                copyFile(file, destFile);
             }
         }
     }
@@ -480,17 +541,16 @@ public class ProjectFragment extends Fragment {
      * @param destFile 目标文件
      */
     private void copyFile(File sourceFile, File destFile) throws IOException {
-        FileInputStream fis = new FileInputStream(sourceFile);
-        FileOutputStream fos = new FileOutputStream(destFile);
-
-        byte[] buffer = new byte[1024];
-        int length;
-        while ((length = fis.read(buffer)) > 0) {
-            fos.write(buffer, 0, length);
+        try (FileInputStream fis = new FileInputStream(sourceFile);
+             FileOutputStream fos = new FileOutputStream(destFile)) {
+            byte[] buffer = new byte[16 * 1024];
+            int length;
+            while ((length = fis.read(buffer)) != -1) {
+                fos.write(buffer, 0, length);
+            }
+            fos.flush();
+            fos.getFD().sync();
         }
-
-        fis.close();
-        fos.close();
     }
 
     //插件管理
@@ -528,7 +588,7 @@ public class ProjectFragment extends Fragment {
     }
 
     //扫描项目目录
-    private JSONArray scanProjects() {
+    private static JSONArray scanProjects() {
         try {
             // 创建结果JSON数组
             JSONArray projectsArray = new JSONArray();
@@ -580,9 +640,6 @@ public class ProjectFragment extends Fragment {
                 }
             }
 
-            // 输出结果
-            Log.d("TAG", "扫描结果: " + projectsArray.toString(2));
-
             // 使用扫描结果
             return projectsArray;
 
@@ -593,7 +650,7 @@ public class ProjectFragment extends Fragment {
     }
 
     //读取JSON文件内容
-    private String readJsonFile(File file) {
+    private static String readJsonFile(File file) {
         StringBuilder content = new StringBuilder();
         BufferedReader reader = null;
 
@@ -647,65 +704,110 @@ public class ProjectFragment extends Fragment {
     private void displayCards() {
         cardsContainer.removeAllViews();
 
+        boolean pinned = true;
+        boolean first = true;
         for (ProjectItem item : filteredList) {
-            View cardView = createCardView(item);
-            cardsContainer.addView(cardView);
+            if (first || pinned != item.pinned) {
+                pinned = item.pinned;
+                cardsContainer.addView(groupHeader(pinned, first));
+                first = false;
+            }
+            cardsContainer.addView(createCardView(item));
+        }
+        if (first) {
+            boolean searching = searchEditText.length() > 0;
+            View empty = getLayoutInflater().inflate(R.layout.bp_project_empty, cardsContainer, false);
+            TextView title = empty.findViewById(R.id.empty_title);
+            TextView action = empty.findViewById(R.id.empty_action);
+            if (searching) {
+                title.setText("没有匹配的项目");
+                action.setText("清空搜索");
+                empty.findViewById(R.id.empty_import).setVisibility(View.GONE);
+            }
+            action.setOnClickListener(v -> {
+                if (searching) searchEditText.setText("");
+                else projectAction(0);
+            });
+            empty.findViewById(R.id.empty_import).setOnClickListener(v -> importProject());
+            cardsContainer.addView(empty);
         }
     }
 
-    private View createCardView(ProjectItem item) {
-        View cardView = LayoutInflater.from(getContext())
-                .inflate(R.layout.item_project_card, cardsContainer, false);
-
-        TextView tvTitle = cardView.findViewById(R.id.tv_title);
-        TextView tvDescription = cardView.findViewById(R.id.tv_description);
-        Button btnOperate = cardView.findViewById(R.id.btn_operate);
-        Button btnOpen = cardView.findViewById(R.id.btn_open);
-
-        tvTitle.setText(item.getTitle());
-        tvDescription.setText(item.getDescription());
-
-        // 显示/隐藏置顶徽章
-        ImageView ivPinBadge = cardView.findViewById(R.id.iv_pin_badge);
-        if (ivPinBadge != null) {
-            ivPinBadge.setVisibility(item.pinned ? View.VISIBLE : View.GONE);
+    private View groupHeader(boolean pinned, boolean first) {
+        View header = getLayoutInflater().inflate(R.layout.item_project_heading, cardsContainer, false);
+        TextView title = header.findViewById(R.id.project_group);
+        if (pinned) {
+            title.setText("置顶");
+            title.setCompoundDrawablesWithIntrinsicBounds(R.drawable.bp_pin, 0, 0, 0);
         }
-
-        btnOperate.setOnClickListener(v -> {
-            showManageDialog(item);
+        TextView order = header.findViewById(R.id.project_order);
+        if (!first) order.setVisibility(View.GONE);
+        SharedPreferences prefs = requireContext().getSharedPreferences("AppSettings", Context.MODE_PRIVATE);
+        boolean recent = "last_modified".equals(prefs.getString("project_sort_mode", "name"));
+        order.setText(recent ? "最近修改" : "按名称");
+        order.setOnClickListener(v -> {
+            prefs.edit().putString("project_sort_mode", recent ? "name" : "last_modified").apply();
+            sortProjectList();
+            filterProjects(searchEditText.getText().toString());
         });
+        return header;
+    }
 
-        btnOpen.setOnClickListener(v -> {
-            if(Objects.equals(item.type, "可视化lua项目")){
-                // 启动lua可视化脚本编辑器界面
-                Intent intent = new Intent(getContext(), MainActivity.class);
-                Bundle bundle = new Bundle();
-                bundle.putString("path", item.path);
-                intent.putExtras(bundle);
-                startActivity(intent);
-            }else if(Objects.equals(item.type, "标准cpp项目")){
-                // 启动cpp脚本编辑器界面
-                Intent intent = new Intent(getContext(), CodeEditorCpp.class);
-                Bundle bundle = new Bundle();
-                bundle.putString("path", item.path);
-                intent.putExtras(bundle);
-                startActivity(intent);
-            }else {
-                // 启动lua脚本编辑器界面
-                Intent intent = new Intent(getContext(), CodeEditorLua.class);
-                Bundle bundle = new Bundle();
-                bundle.putString("path", item.path);
-                intent.putExtras(bundle);
-                startActivity(intent);
-            }
-        });
+    private View createCardView(ProjectItem item) {
+        View row = getLayoutInflater().inflate(R.layout.item_project_card, cardsContainer, false);
+        ((TextView) row.findViewById(R.id.tv_title)).setText(item.getTitle());
+        ((TextView) row.findViewById(R.id.tv_description)).setText(summary(item.type, item.lastModified));
+        ImageView icon = row.findViewById(R.id.project_icon);
+        icon.setImageResource("可视化lua项目".equals(item.type) ? R.drawable.bp_network : R.drawable.bp_filecode);
+        row.findViewById(R.id.btn_operate).setOnClickListener(v -> showManageDialog(item));
+        row.setOnClickListener(v -> open(requireContext(), item.path, item.type));
+        row.setOnLongClickListener(v -> { showManageDialog(item); return true; });
+        return row;
+    }
 
-        return cardView;
+    static void open(Context context, String path, String type) {
+        Class<?> editor = "可视化lua项目".equals(type) ? MainActivity.class :
+                "标准cpp项目".equals(type) ? CodeEditorCpp.class : CodeEditorLua.class;
+        context.startActivity(new Intent(context, editor).putExtra("path", path));
+    }
+
+    static String summary(String type, long time) {
+        String language = "可视化lua项目".equals(type) ? "可视化 Lua" :
+                "标准cpp项目".equals(type) ? "C++" : "Lua";
+        if (time <= 0) return language;
+        long min = Math.max(0, (System.currentTimeMillis() - time) / 60000);
+        String ago = min < 1 ? "刚刚" : min < 60 ? min + " 分钟前" : min < 1440 ?
+                min / 60 + " 小时前" : android.text.format.DateFormat.format("MM月dd日", time).toString();
+        return language + "    ·    " + ago;
+    }
+
+    private static long modified(String path, JSONObject info) {
+        String type = info.optString("type");
+        String code = "可视化lua项目".equals(type) ? "code.json" :
+                "标准cpp项目".equals(type) ? "code.cpp" : "code.lua";
+        return Math.max(info.optLong("lastModified"), new File(path, code).lastModified());
+    }
+
+    static ProjectItem latest() {
+        ProjectItem latest = null;
+        JSONArray all = scanProjects();
+        if (all == null) return null;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject project = all.optJSONObject(i);
+            JSONObject info = project.optJSONObject("information");
+            if (info == null || !info.has("type")) continue;
+            String path = project.optString("path");
+            long modified = modified(path, info);
+            if (latest == null || modified > latest.lastModified)
+                latest = new ProjectItem(project.optString("name"), "", path, info.optString("type"), modified);
+        }
+        return latest;
     }
 
     private void showManageDialog(ProjectItem item) {
         // 使用 BottomSheetDialog 创建底部弹窗
-        BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(getContext());
+        android.app.Dialog bottomSheetDialog = new android.app.Dialog(requireContext(), R.style.BlueprintDialog);
+        bottomSheetDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         View bottomSheetView = LayoutInflater.from(getContext())
                 .inflate(R.layout.dialog_project_manage, null);
 
@@ -725,10 +827,10 @@ public class ProjectFragment extends Fragment {
         // 根据置顶状态更新文字和图标
         if (item.pinned) {
             tvPinText.setText("取消置顶");
-            ivPinIcon.setColorFilter(Color.parseColor("#F44336"));
+            ivPinIcon.setColorFilter(requireContext().getColor(R.color.accent_blue));
         } else {
             tvPinText.setText("置顶");
-            ivPinIcon.setColorFilter(Color.parseColor("#6200EE"));
+            ivPinIcon.setColorFilter(requireContext().getColor(R.color.accent_blue));
         }
 
         // 设置各选项的点击事件
@@ -759,28 +861,40 @@ public class ProjectFragment extends Fragment {
 
         bottomSheetDialog.setContentView(bottomSheetView);
         bottomSheetDialog.show();
+        SheetBuilder.position(bottomSheetDialog, false);
     }
 
     //添加重名检测
     private void showRenameDialog(ProjectItem item) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
+        AlertDialog.Builder builder = new SheetBuilder(getContext());
         View dialogView = LayoutInflater.from(getContext())
                 .inflate(R.layout.dialog_rename_project, null);
 
         EditText editTextName = dialogView.findViewById(R.id.edit_text_project_name);
+        ((TextView) dialogView.findViewById(R.id.original_name)).setText("原名称为 “" + item.getTitle() + "”");
         editTextName.setText(item.getTitle());
         editTextName.setSelection(item.getTitle().length());
 
         builder.setView(dialogView)
                 .setTitle("重命名项目")
-                .setPositiveButton("确定", (dialog, which) -> {
+                .setPositiveButton("保存名称", (dialog, which) -> {
                     String newName = editTextName.getText().toString().trim();
                     if (!newName.isEmpty()) {
                         // 检查新名称是否与其他项目重复
                         if (isProjectNameExists(newName, item)) {
                             Toast.makeText(getContext(), "项目名称已存在，请使用其他名称", Toast.LENGTH_SHORT).show();
                         } else {
+                            File folder = new File(item.getPath());
+                            File renamed = new File(folder.getParentFile(), newName);
+                            if (newName.equals(item.getTitle())) return;
+                            if (newName.contains("/") || newName.contains("\\") || newName.equals(".")
+                                    || newName.equals("..") || renamed.exists() || !folder.renameTo(renamed)) {
+                                Toast.makeText(requireContext(), "无法重命名，请检查名称和目录权限", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            item.path = renamed.getAbsolutePath();
                             item.setTitle(newName);
+                            savePinnedPaths();
                             displayCards();
                             Toast.makeText(getContext(), "项目已重命名", Toast.LENGTH_SHORT).show();
                         }
@@ -793,24 +907,28 @@ public class ProjectFragment extends Fragment {
     }
 
     private void shareProject(ProjectItem item) {
-//        Toast.makeText(getContext(), "分享项目: " + item.getTitle(), Toast.LENGTH_SHORT).show();
-//        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-//        shareIntent.setType("text/plain");
-//        shareIntent.putExtra(Intent.EXTRA_TEXT, "分享项目: " + item.getTitle());
-//        startActivity(Intent.createChooser(shareIntent, "分享项目"));
+        exportProject(item, true);
     }
 
     private void exportProject(ProjectItem item) {
+        exportProject(item, false);
+    }
+
+    private void exportProject(ProjectItem item, boolean share) {
         try {
             // 创建导出目录
             File exportDir = new File(Environment.getExternalStorageDirectory(), "GGtool/export");
-            if (!exportDir.exists()) {
-                exportDir.mkdirs();
+            if (!exportDir.exists() && !exportDir.mkdirs() && !exportDir.isDirectory()) {
+                throw new IOException("无法创建导出目录");
             }
 
             // 设置导出文件路径
             String timestamp = String.valueOf(System.currentTimeMillis());
             File zipFile = new File(exportDir, item.getTitle() + "_" + timestamp + ".zip");
+            int suffix = 1;
+            while (zipFile.exists()) {
+                zipFile = new File(exportDir, item.getTitle() + "_" + timestamp + "_" + suffix++ + ".zip");
+            }
 
             // 获取项目目录
             File projectDir = new File(item.getPath());
@@ -826,7 +944,7 @@ public class ProjectFragment extends Fragment {
                 Toast.makeText(getContext(), "导出成功: " + zipFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
 
                 // 可选：分享导出的文件
-                shareExportedFile(zipFile);
+                if (share) shareExportedFile(zipFile);
             } else {
                 Toast.makeText(getContext(), "导出失败", Toast.LENGTH_SHORT).show();
             }
@@ -843,14 +961,25 @@ public class ProjectFragment extends Fragment {
      * @return 是否成功
      */
     private boolean zipDirectory(File sourceDir, File zipFile) {
+        File tempZip = new File(zipFile.getParentFile(), "." + zipFile.getName() + "."
+                + java.util.UUID.randomUUID() + ".pending");
         try {
-            java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new FileOutputStream(zipFile));
-            zipDirectoryHelper(sourceDir, sourceDir.getName(), zos);
-            zos.close();
+            if (!sourceDir.isDirectory()) throw new IOException("项目目录不存在");
+            try (FileOutputStream output = new FileOutputStream(tempZip);
+                 java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(output)) {
+                zipDirectoryHelper(sourceDir, sourceDir.getName(), zos);
+                zos.finish();
+                zos.flush();
+                output.getFD().sync();
+            }
+            java.nio.file.Files.move(tempZip.toPath(), zipFile.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             return true;
         } catch (IOException e) {
             Log.e("ProjectFragment", "压缩文件失败", e);
             return false;
+        } finally {
+            if (tempZip.exists()) tempZip.delete();
         }
     }
 
@@ -874,10 +1003,9 @@ public class ProjectFragment extends Fragment {
             zos.closeEntry();
 
             File[] children = fileToZip.listFiles();
-            if (children != null) {
-                for (File childFile : children) {
-                    zipDirectoryHelper(childFile, fileName + "/" + childFile.getName(), zos);
-                }
+            if (children == null) throw new IOException("无法读取项目目录: " + fileToZip.getName());
+            for (File childFile : children) {
+                zipDirectoryHelper(childFile, fileName + "/" + childFile.getName(), zos);
             }
         } else {
             FileInputStream fis = new FileInputStream(fileToZip);
@@ -925,18 +1053,18 @@ public class ProjectFragment extends Fragment {
     }
 
     private void showDeleteConfirmDialog(ProjectItem item) {
-        new AlertDialog.Builder(getContext())
-                .setTitle("删除项目")
-                .setMessage("确定要删除项目 \"" + item.getTitle() + "\" 吗？此操作不可恢复。")
-                .setPositiveButton("删除", (dialog, which) -> {
+        new SheetBuilder(getContext()).destructive()
+                .setTitle("删除“" + item.getTitle() + "”？")
+                .setMessage("项目文件夹中的代码和备份将一起删除。此操作无法撤销。")
+                .setNeutralButton("先导出一份副本", (d, which) -> exportProject(item))
+                .setPositiveButton("删除项目", (dialog, which) -> {
                     boolean result = deleteFolderRecursively(new File(item.getPath()));
                     if (result) {
                         Toast.makeText(getContext(), "删除成功", Toast.LENGTH_SHORT).show();
                     } else {
                         Toast.makeText(getContext(), "删除失败", Toast.LENGTH_SHORT).show();
                     }
-                    //在项目列表中删除
-                    deleteProject(item);
+                    if (result) deleteProject(item);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -998,26 +1126,6 @@ public class ProjectFragment extends Fragment {
     }
 
     //检查必要目录是否存在
-    private boolean isDirExist(){
-        File sdCard = Environment.getExternalStorageDirectory();
-        File baseDir = new File(sdCard, "GGtool");
-
-        // 基础目录
-        if (!baseDir.exists()) {
-            return false;
-        }else{
-            // 子目录
-            String[] subDirs = {"project", "templates", "plugins"};
-            for (String dirName : subDirs) {
-                File subDir = new File(baseDir, dirName);
-                if (!subDir.exists()) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
     //获取系统自带状态栏高度
     public static int getStatusBarHeight(Context context) {
         int result = 0;
@@ -1029,7 +1137,10 @@ public class ProjectFragment extends Fragment {
     }
 
     // 内部类：项目数据模型
-    private static class ProjectItem {
+    static class ProjectItem {
+        void openIn(Context context) { open(context, path, type); }
+        String subtitle() { return summary(type, lastModified); }
+
         private String title;
         private String description;
 

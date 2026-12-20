@@ -1,99 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:fitsSystemWindows="true"
-    android:orientation="vertical">
-
-    <!-- 顶部栏 -->
+    android:background="@color/white">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/purple_500"
-        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp">
-
-        <!-- 搜索框 -->
-        <EditText
-            android:id="@+id/searchEditText"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:background="@drawable/search_background"
-            android:hint="搜索模板"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:textColor="@android:color/black"
-            android:textColorHint="@android:color/darker_gray"
-            android:textSize="14sp" />
-
-        <!-- 更多按钮 -->
+        android:gravity="center_vertical">
         <ImageButton
-            android:id="@+id/moreButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginLeft="8dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_arrowleft"
+            android:contentDescription="返回"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_more"
-            android:tint="@android:color/white" />
+            android:id="@+id/template_back" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="模板管理"
+            android:textSize="19sp"
+            android:textColor="@color/ink"
+            android:layout_weight="1"
+            android:textStyle="bold" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_plus"
+            android:contentDescription="新建模板"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/template_add" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_ellipsis"
+            android:contentDescription="管理模板"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/moreButton" />
     </LinearLayout>
-
-    <!-- 语言过滤标签 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <EditText
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="搜索模板"
+        android:textSize="17sp"
+        android:minHeight="48dp"
+        android:singleLine="true"
+        android:textColor="@color/ink"
+        android:textColorHint="@color/muted"
+        android:background="@drawable/bp_underline"
+        android:paddingVertical="10dp"
+        android:id="@+id/searchEditText"
+        android:drawableStart="@drawable/bp_search"
+        android:drawablePadding="12dp"
+        android:layout_marginHorizontal="20dp" />
     <LinearLayout
         android:id="@+id/filterTabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@android:color/white"
-        android:elevation="2dp"
+        android:elevation="0dp"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingVertical="8dp">
-
+        android:paddingVertical="0dp">
         <TextView
             android:id="@+id/tab_all"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="44dp"
             android:layout_marginHorizontal="4dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_background_selected"
+            android:background="@drawable/bp_tab"
             android:gravity="center"
             android:text="全部"
-            android:textColor="@android:color/white"
+            android:textColor="@color/accent_blue"
             android:textSize="14sp" />
-
         <TextView
             android:id="@+id/tab_lua"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="44dp"
             android:layout_marginHorizontal="4dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_background_unselected"
+            android:background="@color/white"
             android:gravity="center"
             android:text="Lua"
-            android:textColor="#666666"
+            android:textColor="@color/muted"
             android:textSize="14sp" />
-
         <TextView
             android:id="@+id/tab_cpp"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="44dp"
             android:layout_marginHorizontal="4dp"
             android:layout_weight="1"
-            android:background="@drawable/tab_background_unselected"
+            android:background="@color/white"
             android:gravity="center"
             android:text="C++"
-            android:textColor="#666666"
+            android:textColor="@color/muted"
             android:textSize="14sp" />
     </LinearLayout>
-
-    <!-- 模板列表 -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerView"
+    <View
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:padding="8dp" />
-
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="还没有模板"
+        android:textSize="16sp"
+        android:textColor="@color/muted"
+        android:gravity="center"
+        android:paddingTop="64dp"
+        android:drawableTop="@drawable/bp_filecode"
+        android:drawablePadding="14dp"
+        android:id="@+id/template_empty" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingHorizontal="20dp"
+        android:id="@+id/recyclerView" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="点按模板编辑，更多操作中可以导出。"
+        android:textSize="13sp"
+        android:textColor="@color/muted"
+        android:drawableStart="@drawable/bp_info"
+        android:drawablePadding="10dp"
+        android:gravity="center_vertical"
+        android:paddingVertical="14dp"
+        android:lineSpacingExtra="3dp"
+        android:paddingHorizontal="20dp" />
 </LinearLayout>

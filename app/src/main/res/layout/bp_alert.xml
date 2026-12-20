@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.AlertDialogLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="start|top"
+    android:id="@+id/parentPanel">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:id="@+id/topPanel">
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:background="@drawable/bp_grip"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:id="@+id/sheet_grip" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="8dp"
+            android:minHeight="58dp"
+            android:id="@+id/title_template">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:visibility="gone"
+                android:id="@android:id/icon" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="21sp"
+                android:textColor="@color/ink"
+                android:textStyle="bold"
+                android:layout_weight="1"
+                android:paddingVertical="8dp"
+                android:id="@+id/alertTitle" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_x"
+                android:contentDescription="关闭"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/sheet_close" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/contentPanel">
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:id="@+id/scrollView">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="16sp"
+                android:textColor="@color/ink"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="12dp"
+                android:lineSpacingExtra="5dp"
+                android:id="@android:id/message" />
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/customPanel">
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:id="@+id/custom" />
+    </FrameLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp"
+        android:gravity="center_vertical"
+        android:id="@+id/buttonPanel"
+        android:minHeight="76dp">
+        <androidx.appcompat.widget.AppCompatButton
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:id="@android:id/button2"
+            android:layout_weight="1"
+            style="@style/BpSecondary" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:id="@android:id/button3"
+            android:layout_weight="1"
+            style="@style/BpLink" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:id="@android:id/button1"
+            android:layout_weight="1.5"
+            style="@style/BpPrimary" />
+    </LinearLayout>
+</androidx.appcompat.widget.AlertDialogLayout>

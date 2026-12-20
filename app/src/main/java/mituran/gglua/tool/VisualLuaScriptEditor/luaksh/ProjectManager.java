@@ -6,11 +6,12 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import mituran.gglua.tool.storage.SafeFileWriter;
 
 /**
  * 项目保存和加载管理器
@@ -59,8 +60,8 @@ public class ProjectManager {
     public static boolean saveProject(String path, List<CodeTab> tabs) {
         try {
             File dir = new File(path);
-            if (!dir.exists()) {
-                dir.mkdirs();
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                return false;
             }
 
             File file = new File(path, FILE_NAME);
@@ -75,9 +76,7 @@ public class ProjectManager {
             }
             root.put("tabs", tabsArray);
 
-            FileWriter writer = new FileWriter(file);
-            writer.write(root.toString(2));
-            writer.close();
+            SafeFileWriter.writeAtomic(file, root.toString(2).getBytes(StandardCharsets.UTF_8));
 
             // 更新 project_info.json 的 lastModified
             updateLastModified(path);
@@ -107,18 +106,19 @@ public class ProjectManager {
                 JSONObject json = new JSONObject(content.toString());
                 json.put("lastModified", System.currentTimeMillis());
 
-                FileWriter writer = new FileWriter(infoFile);
-                writer.write(json.toString());
-                writer.close();
+                SafeFileWriter.writeAtomic(infoFile,
+                        json.toString().getBytes(StandardCharsets.UTF_8));
             }
         } catch (Exception ignored) {}
     }
 
     public static ProjectLoadResult loadProject(String path) {
-        ProjectLoadResult result = new ProjectLoadResult();
+        return loadFile(new File(path, FILE_NAME));
+    }
 
+    static ProjectLoadResult loadFile(File file) {
+        ProjectLoadResult result = new ProjectLoadResult();
         try {
-            File file = new File(path, FILE_NAME);
 
             if (!file.exists()) {
                 result.errorType = "NO_FILE";

@@ -1,5 +1,7 @@
 package mituran.gglua.tool.VisualLuaScriptEditor.luaksh;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -38,7 +40,7 @@ import mituran.gglua.tool.R;
 public class MainActivity extends Activity {
     private CustomActionBar customActionBar;
     private RecyclerView tabRecyclerView;
-    private FixedWidthRecyclerView codeBlockRecyclerView;
+    private RecyclerView codeBlockRecyclerView;
 
     private TabAdapter tabAdapter;
     private CodeBlockAdapter codeBlockAdapter;
@@ -46,10 +48,11 @@ public class MainActivity extends Activity {
     private List<CodeTab> tabs;
     private CodeTab currentTab;
     private CodeBlock clipboardBlock;
-    private int selectedBlockPosition = -1;
+    private boolean parsePending;
 
     private String projectPath;
     private boolean hasUnsavedChanges = false;
+    private boolean autoSaveFailureNotified;
 
     // 运行错误定位
     private int errorTabIndex = -1;
@@ -82,6 +85,13 @@ public class MainActivity extends Activity {
 
         loadSettings();
         initViews();
+        if (BlockStyle.current(this) == null) BlockStyle.choose(this, true, this::startEditing);
+        else startEditing();
+    }
+
+    private void startEditing() {
+        TextView title = findViewById(R.id.visual_title);
+        if (projectPath != null) title.setText(new File(projectPath).getName());
         initData();
         setupListeners();
         applyAutoSaveState();
@@ -111,7 +121,7 @@ public class MainActivity extends Activity {
 
     private void applyAutoSaveState() {
         stopAutoSave();
-        if (autoSaveEnabled) {
+        if (autoSaveEnabled && !parsePending) {
             startAutoSave();
         }
     }
@@ -123,8 +133,19 @@ public class MainActivity extends Activity {
         autoSaveRunnable = new Runnable() {
             @Override
             public void run() {
-                saveProjectSilently();
-                saveProjectBackup();
+                if (!parsePending) {
+                    boolean saved = saveProjectSilently();
+                    if (saved) {
+                        autoSaveFailureNotified = false;
+                        saveProjectBackup();
+                    } else if (projectPath != null && hasUnsavedChanges
+                            && !autoSaveFailureNotified) {
+                        autoSaveFailureNotified = true;
+                        Toast.makeText(MainActivity.this,
+                                "自动保存失败，修改仍未保存，请检查存储空间和权限",
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
                 if (autoSaveHandler != null) {
                     autoSaveHandler.postDelayed(this, autoSaveIntervalSec * 1000L);
                 }
@@ -145,40 +166,28 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault());
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT);
             String timestamp = sdf.format(new Date());
             File backupDir = new File(projectPath);
-            if (!backupDir.exists()) {
-                backupDir.mkdirs();
-            }
             File backupFile = new File(projectPath, "code_backup_" + timestamp + ".json");
-            ProjectManager.saveProject(projectPath, tabs);
-
-            // 复制当前 code.json 为备份文件
             File currentFile = new File(projectPath, "code.json");
-            if (currentFile.exists()) {
-                java.io.FileInputStream fis = new java.io.FileInputStream(currentFile);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(backupFile);
-                byte[] buffer = new byte[1024];
-                int length;
-                while ((length = fis.read(buffer)) > 0) {
-                    fos.write(buffer, 0, length);
-                }
-                fos.close();
-                fis.close();
+            if (!currentFile.isFile()) return;
 
-                // 限制备份数量，最多保留20个
-                File[] backups = backupDir.listFiles((dir, name) ->
-                        name.startsWith("code_backup_") && name.endsWith(".json"));
-                if (backups != null && backups.length > 20) {
-                    // 按文件名排序（时间戳排序），删除最旧的
-                    java.util.Arrays.sort(backups, (a, b) -> a.getName().compareTo(b.getName()));
-                    for (int i = 0; i < backups.length - 20; i++) {
-                        backups[i].delete();
+            mituran.gglua.tool.storage.SafeFileWriter.copyAtomic(currentFile, backupFile);
+
+            // 限制备份数量，最多保留20个
+            File[] backups = backupDir.listFiles((dir, name) ->
+                    name.startsWith("code_backup_") && name.endsWith(".json"));
+            if (backups != null && backups.length > 20) {
+                java.util.Arrays.sort(backups, (a, b) -> a.getName().compareTo(b.getName()));
+                for (int i = 0; i < backups.length - 20; i++) {
+                    if (!backups[i].delete()) {
+                        android.util.Log.w("VisualProject", "无法删除旧备份 " + backups[i].getName());
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            android.util.Log.e("VisualProject", "自动备份失败", error);
         }
     }
 
@@ -202,16 +211,13 @@ public class MainActivity extends Activity {
             if (result.isSuccess()) {
                 tabs = result.tabs;
                 currentTab = tabs.get(0);
-                Toast.makeText(this, "项目加载成功", Toast.LENGTH_SHORT).show();
             } else {
                 createDefaultProject();
+                parsePending = true;
                 showParseErrorDialog(result);
             }
         } else {
             createDefaultProject();
-            if (projectPath != null) {
-                Toast.makeText(this, "已创建新项目", Toast.LENGTH_SHORT).show();
-            }
         }
 
         tabAdapter = new TabAdapter(this, tabs, new TabAdapter.OnTabClickListener() {
@@ -227,48 +233,129 @@ public class MainActivity extends Activity {
         });
         tabRecyclerView.setAdapter(tabAdapter);
 
-        codeBlockAdapter = new CodeBlockAdapter(this, currentTab.getCodeBlocks(),
-                new CodeBlockAdapter.OnCodeBlockClickListener() {
-                    @Override
-                    public void onBlockClick(int position) {
-                        selectedBlockPosition = position;
-                        showBlockActionDialog(position);
-                    }
-
-                    @Override
-                    public void onBlockLongClick(int position) {
-                        selectedBlockPosition = position;
-                        showBlockActionDialog(position);
-                    }
+        codeBlockAdapter = new CodeBlockAdapter(currentTab.getCodeBlocks(), BlockStyle.current(this),
+                new CodeBlockAdapter.Actions() {
+                    @Override public void edit(int source) { editBlock(source); }
+                    @Override public void more(int source) { showBlockActionDialog(source); }
                 });
-        codeBlockAdapter.setOnContentChangedListener(position -> markAsChanged());
+        codeBlockRecyclerView.setItemAnimator(null);
+        codeBlockAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { updateControls(); }
+        });
         codeBlockRecyclerView.setAdapter(codeBlockAdapter);
     }
 
     private void setupListeners() {
+        findViewById(R.id.visual_back).setOnClickListener(v -> onBackPressed());
+        findViewById(R.id.block_up).setOnClickListener(v -> moveSelection(false));
+        findViewById(R.id.block_down).setOnClickListener(v -> moveSelection(true));
+        findViewById(R.id.block_edit).setOnClickListener(v -> editBlock(codeBlockAdapter.rows.index()));
+        findViewById(R.id.block_more).setOnClickListener(v -> showBlockActionDialog(codeBlockAdapter.rows.index()));
+        findViewById(R.id.block_insert).setOnClickListener(v -> {
+            BlockRows rows = codeBlockAdapter.rows;
+            int i = rows.index();
+            if (i >= 0 && rows.folded.contains(rows.selected)) i = rows.endOf(i);
+            showExpandableBlockSelector(i < 0 ? currentTab.getCodeBlocks().size() : i + 1);
+        });
+        updateControls();
         customActionBar.setOnRunClickListener(v -> runCode());
         customActionBar.setOnSaveClickListener(v -> saveProject());
-        customActionBar.setOnDefineFunctionClickListener(v -> createNewFunction());
+        findViewById(R.id.btn_define_function).setOnClickListener(v -> createNewFunction());
         customActionBar.setOnEditClickListener(v -> showEditMenu());
         customActionBar.setOnSettingsClickListener(v -> showSettingsDialog());
+    }
+
+    private void updateControls() {
+        boolean active = codeBlockAdapter.rows.index() >= 0;
+        for (int id : new int[]{R.id.block_up, R.id.block_down, R.id.block_edit, R.id.block_more}) {
+            View control = findViewById(id);
+            control.setEnabled(active);
+            control.setAlpha(active ? 1f : .45f);
+        }
+        findViewById(R.id.block_empty).setVisibility(codeBlockAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void reveal(int source) {
+        int position = codeBlockAdapter.rows.reveal(source);
+        codeBlockAdapter.notifyDataSetChanged();
+        if (position >= 0) codeBlockRecyclerView.scrollToPosition(position);
+    }
+
+    private void moveSelection(boolean down) {
+        if (codeBlockAdapter.rows.move(down)) {
+            markAsChanged();
+            reveal(codeBlockAdapter.rows.index());
+        } else Toast.makeText(this, "只能在同一层级内移动完整语句", Toast.LENGTH_SHORT).show();
+    }
+
+    private void editBlock(int i) {
+        if (i < 0) return;
+        CodeBlock block = codeBlockAdapter.rows.at(i);
+        List<CodeBlockStructure.Part> parts = new ArrayList<>();
+        List<EditText> fields = new ArrayList<>();
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(22 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, pad/2, pad, 0);
+        for (CodeBlockStructure.Part part : block.getParts()) {
+            if (part.type != CodeBlockStructure.PartType.INPUT) continue;
+            TextView label = new TextView(this);
+            label.setText(part.text);
+            form.addView(label);
+            EditText input = new EditText(this);
+            input.setSingleLine();
+            input.setTypeface(android.graphics.Typeface.MONOSPACE);
+            input.setText(part.value);
+            input.setSelectAllOnFocus(true);
+            form.addView(input);
+            fields.add(input);
+            parts.add(part);
+        }
+        if (fields.isEmpty()) {
+            showBlockActionDialog(i);
+            return;
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
+        new SheetBuilder(this).setTitle(block.getType().getDisplayName()).setView(scroll)
+                .setNegativeButton("取消", null).setPositiveButton("完成", (d, w) -> {
+                    for (int k = 0; k < fields.size(); k++) {
+                        String value = fields.get(k).getText().toString();
+                        if (!value.equals(parts.get(k).value)) {
+                            parts.get(k).value = value;
+                            markAsChanged();
+                        }
+                    }
+                    codeBlockAdapter.refresh();
+                }).show();
     }
 
     // ==================== 编辑菜单 ====================
 
     private void showEditMenu() {
-        String[] items = {"保存", "导出代码", "清空代码块"};
-        new AlertDialog.Builder(this)
+        String[] items = {"保存", "导出代码", "清空代码块", "在开头插入", "在开头粘贴", "预览代码"};
+        new SheetBuilder(this)
                 .setTitle("编辑")
                 .setItems(items, (dialog, which) -> {
                     switch (which) {
                         case 0:
                             saveProject();
                             break;
+                        case 5:
+                            showCodeViewDialog(generateLuaCode().getCode());
+                            break;
                         case 1:
                             exportCode();
                             break;
                         case 2:
                             clearAllBlocks();
+                            break;
+                        case 3:
+                        case 4:
+                            List<CodeBlock> blocks = currentTab.getCodeBlocks();
+                            int first = !blocks.isEmpty() && blocks.get(0).getType().isSpecialStartBlock() ? 1 : 0;
+                            if (which == 3) showExpandableBlockSelector(first);
+                            else pasteBlock(first);
                             break;
                     }
                 })
@@ -282,6 +369,12 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(40, 20, 40, 20);
 
+        layout.addView(BlockStyle.setting(this, () -> {
+            CodeBlock selected = codeBlockAdapter.rows.selected;
+            codeBlockAdapter.style(BlockStyle.current(this));
+            if (selected != null) reveal(currentTab.getCodeBlocks().indexOf(selected));
+        }));
+
         // 自动保存开关
         LinearLayout autoSaveRow = new LinearLayout(this);
         autoSaveRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -293,7 +386,7 @@ public class MainActivity extends Activity {
         autoSaveLabel.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        CheckBox autoSaveSwitch = new CheckBox(this);
+        androidx.appcompat.widget.SwitchCompat autoSaveSwitch = new androidx.appcompat.widget.SwitchCompat(this);
         autoSaveSwitch.setChecked(autoSaveEnabled);
         autoSaveRow.addView(autoSaveLabel);
         autoSaveRow.addView(autoSaveSwitch);
@@ -350,7 +443,7 @@ public class MainActivity extends Activity {
         backupLabel.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        CheckBox backupSwitch = new CheckBox(this);
+        androidx.appcompat.widget.SwitchCompat backupSwitch = new androidx.appcompat.widget.SwitchCompat(this);
         backupSwitch.setChecked(autoBackupEnabled);
         backupRow.addView(backupLabel);
         backupRow.addView(backupSwitch);
@@ -363,7 +456,11 @@ public class MainActivity extends Activity {
 
         android.widget.Button restoreBtn = new android.widget.Button(this);
         restoreBtn.setText("恢复备份");
-        restoreBtn.setTextSize(14);
+        restoreBtn.setTextSize(15);
+        restoreBtn.setBackgroundResource(android.R.color.transparent);
+        restoreBtn.setTextColor(getColor(R.color.accent_blue));
+        restoreBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.bp_history, 0, 0, 0);
+        restoreBtn.setCompoundDrawablePadding(Math.round(10 * getResources().getDisplayMetrics().density));
         restoreBtn.setOnClickListener(v -> showRestoreBackupDialog());
         restoreRow.addView(restoreBtn);
         layout.addView(restoreRow);
@@ -404,9 +501,18 @@ public class MainActivity extends Activity {
         runnerRow.setOnClickListener(v -> showRunnerSettingsDialog(runnerValue));
         layout.addView(runnerRow);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("设置");
-        builder.setView(layout);
+        AlertDialog.Builder builder = new SheetBuilder(this);
+        int rowHeight = Math.round(50 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < layout.getChildCount(); i++) {
+            View row = layout.getChildAt(i);
+            if (row instanceof LinearLayout) row.setMinimumHeight(rowHeight);
+        }
+        for (TextView text : new TextView[]{autoSaveLabel, backupLabel, runnerLabel})
+            text.setTextColor(getColor(R.color.ink));
+        builder.setTitle("可视化编辑器");
+        ScrollView settingsScroll = new ScrollView(this);
+        settingsScroll.addView(layout);
+        builder.setView(settingsScroll);
         builder.setPositiveButton("保存", (dialog, which) -> {
             autoSaveEnabled = autoSaveSwitch.isChecked();
             String intervalStr = intervalInput.getText().toString().trim();
@@ -437,7 +543,7 @@ public class MainActivity extends Activity {
         String[] runnerValues = {"builtin", "native_gg"};
         int currentIndex = "native_gg".equals(runnerType) ? 1 : 0;
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("运行器")
                 .setSingleChoiceItems(runnerNames, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -489,7 +595,7 @@ public class MainActivity extends Activity {
         cbDontShow.setLayoutParams(cbParams);
         layout.addView(cbDontShow);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("提示")
                 .setView(layout)
                 .setPositiveButton("前往安装", (dialog, which) -> {
@@ -523,77 +629,71 @@ public class MainActivity extends Activity {
     // ==================== 恢复备份 ====================
 
     private void showRestoreBackupDialog() {
-        if (projectPath == null) {
-            Toast.makeText(this, "无法获取项目路径", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        File dir = new File(projectPath);
-        File[] backups = dir.listFiles((d, name) ->
-                name.startsWith("code_backup_") && name.endsWith(".json"));
-
-        if (backups == null || backups.length == 0) {
-            Toast.makeText(this, "没有可恢复的备份", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // 按时间排序（新的在前）
-        java.util.Arrays.sort(backups, (a, b) -> b.getName().compareTo(a.getName()));
-
-        String[] names = new String[backups.length];
-        for (int i = 0; i < backups.length; i++) {
-            names[i] = backups[i].getName();
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle("选择备份文件")
-                .setItems(names, (dialog, which) -> {
-                    restoreFromBackup(backups[which]);
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        chooseBackup(null);
     }
 
-    private void restoreFromBackup(File backupFile) {
-        new AlertDialog.Builder(this)
-                .setTitle("确认恢复")
-                .setMessage("确定要恢复备份 \"" + backupFile.getName() + "\" 吗？\n当前未保存的更改将丢失。")
-                .setPositiveButton("恢复", (dialog, which) -> {
-                    try {
-                        // 先保存当前状态为临时备份
-                        if (hasUnsavedChanges && projectPath != null) {
-                            saveProjectSilently();
-                        }
+    private void chooseBackup(ProjectManager.ProjectLoadResult failure) {
+        if (projectPath == null) return;
+        File[] backups = new File(projectPath).listFiles(file -> file.isFile()
+                && file.getName().startsWith("code_backup_") && file.getName().endsWith(".json"));
+        if (backups == null || backups.length == 0) {
+            new SheetBuilder(this).setTitle("恢复备份")
+                    .setMessage("此项目还没有可用备份。开启自动备份后，可以在此选择历史版本。")
+                    .setPositiveButton("返回", null)
+                    .setOnDismissListener(d -> resumeRecovery(failure)).show();
+            return;
+        }
 
-                        // 复制备份文件覆盖 code.json
-                        File target = new File(projectPath, "code.json");
-                        java.io.FileInputStream fis = new java.io.FileInputStream(backupFile);
-                        java.io.FileOutputStream fos = new java.io.FileOutputStream(target);
-                        byte[] buffer = new byte[1024];
-                        int length;
-                        while ((length = fis.read(buffer)) > 0) {
-                            fos.write(buffer, 0, length);
-                        }
-                        fos.close();
-                        fis.close();
+        java.util.Arrays.sort(backups, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        String[] names = new String[backups.length];
+        java.text.DateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd  HH:mm", java.util.Locale.ROOT);
+        for (int i = 0; i < backups.length; i++) {
+            File file = backups[i];
+            names[i] = format.format(new java.util.Date(file.lastModified())) + "    " +
+                    android.text.format.Formatter.formatShortFileSize(this, file.length()) + "\n" + file.getName();
+        }
+        new SheetBuilder(this).setTitle("恢复备份")
+                .setItems(names, (dialog, which) -> confirmRestore(backups[which], failure))
+                .setOnCancelListener(d -> resumeRecovery(failure))
+                .setNegativeButton("取消", (d, i) -> resumeRecovery(failure)).show();
+    }
 
-                        // 重新加载项目
-                        ProjectManager.ProjectLoadResult result = ProjectManager.loadProject(projectPath);
-                        if (result.isSuccess()) {
-                            tabs = result.tabs;
-                            currentTab = tabs.get(0);
-                            hasUnsavedChanges = false;
-                            refreshAdapters();
-                            Toast.makeText(this, "备份已恢复", Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(this, "备份文件解析失败", Toast.LENGTH_SHORT).show();
-                        }
-                    } catch (Exception e) {
-                        Toast.makeText(this, "恢复失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+    private void resumeRecovery(ProjectManager.ProjectLoadResult failure) {
+        if (failure != null && parsePending && !isFinishing() && !isDestroyed()) showParseErrorDialog(failure);
+    }
+
+    private void confirmRestore(File backup, ProjectManager.ProjectLoadResult failure) {
+        new SheetBuilder(this).setTitle("确认恢复")
+                .setMessage(backup.getName() + "\n\n恢复会替换当前项目内容，未保存的修改将丢失。")
+                .setPositiveButton("恢复备份", (dialog, which) -> {
+                    ProjectManager.ProjectLoadResult restored = ProjectManager.loadFile(backup);
+                    if (!restored.isSuccess()) {
+                        new SheetBuilder(this).setTitle("备份无法读取")
+                                .setMessage("没有改动当前项目。请尝试其他备份。")
+                                .setPositiveButton("返回", null)
+                                .setOnDismissListener(d -> chooseBackup(failure)).show();
+                        return;
                     }
+                    try {
+                        // Validate first, then fsync and atomically replace the project file.
+                        mituran.gglua.tool.storage.SafeFileWriter.copyAtomic(
+                                backup, new File(projectPath, "code.json"));
+                    } catch (Exception error) {
+                        Toast.makeText(this, "恢复失败，请检查文件权限", Toast.LENGTH_LONG).show();
+                        resumeRecovery(failure);
+                        return;
+                    }
+                    tabs.clear();
+                    tabs.addAll(restored.tabs);
+                    tabAdapter.notifyDataSetChanged();
+                    switchToTab(0);
+                    hasUnsavedChanges = false;
+                    parsePending = false;
+                    applyAutoSaveState();
+                    Toast.makeText(this, "备份已恢复", Toast.LENGTH_SHORT).show();
                 })
-                .setNegativeButton("取消", null)
-                .show();
+                .setNegativeButton("返回", (d, i) -> chooseBackup(failure))
+                .setOnCancelListener(d -> chooseBackup(failure)).show();
     }
 
     // ==================== 标签页操作 ====================
@@ -601,9 +701,9 @@ public class MainActivity extends Activity {
     private void switchToTab(int position) {
         currentTab = tabs.get(position);
         codeBlockAdapter.updateCodeBlocks(currentTab.getCodeBlocks());
-        codeBlockAdapter.notifyDataSetChanged();
-        markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
+        tabAdapter.setSelectedPosition(position);
+        tabRecyclerView.scrollToPosition(position);
+        codeBlockRecyclerView.scrollToPosition(0);
     }
 
     private void showTabOptionsDialog(int position) {
@@ -616,7 +716,7 @@ public class MainActivity extends Activity {
 
         String[] options = {"重命名", "删除"};
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("函数: " + tab.getName())
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -631,7 +731,7 @@ public class MainActivity extends Activity {
     private void renameFunctionTab(int position) {
         CodeTab tab = tabs.get(position);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("重命名函数");
 
         final EditText input = new EditText(this);
@@ -653,7 +753,7 @@ public class MainActivity extends Activity {
     }
 
     private void deleteFunctionTab(int position) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this).destructive()
                 .setTitle("确认删除")
                 .setMessage("确定要删除函数 \"" + tabs.get(position).getName() + "\" 吗？")
                 .setPositiveButton("删除", (dialog, which) -> {
@@ -662,7 +762,8 @@ public class MainActivity extends Activity {
 
                     if (position == tabAdapter.getSelectedPosition()) {
                         switchToTab(0);
-                        tabAdapter.setSelectedPosition(0);
+                    } else {
+                        tabAdapter.setSelectedPosition(tabs.indexOf(currentTab));
                     }
                     markAsChanged();
                 })
@@ -671,7 +772,7 @@ public class MainActivity extends Activity {
     }
 
     private void createNewFunction() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("定义新函数");
 
         final EditText input = new EditText(this);
@@ -697,7 +798,6 @@ public class MainActivity extends Activity {
 
                 int newPosition = tabs.size() - 1;
                 switchToTab(newPosition);
-                tabAdapter.setSelectedPosition(newPosition);
 
                 markAsChanged();
                 Toast.makeText(this, "已创建函数: " + functionName, Toast.LENGTH_SHORT).show();
@@ -723,7 +823,7 @@ public class MainActivity extends Activity {
         String[] actions = {"在后面插入代码块", "复制此代码块",
                 "剪切此代码块", "粘贴代码块", "删除此代码块"};
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("代码块操作")
                 .setItems(actions, (dialog, which) -> {
                     switch (which) {
@@ -782,8 +882,8 @@ public class MainActivity extends Activity {
             categories.add(customFunctions);
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("选择代码块类型");
+        AlertDialog.Builder builder = new SheetBuilder(this);
+        builder.setTitle("插入代码块");
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -792,30 +892,37 @@ public class MainActivity extends Activity {
         RecyclerView recyclerView = new RecyclerView(this);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
+        builder.setView(layout);
+        builder.setNegativeButton("取消", null);
+        AlertDialog dialog = builder.create();
         ExpandableBlockTypeAdapter adapter = new ExpandableBlockTypeAdapter(
                 this, categories, (dynamicBlockType) -> {
+            dialog.dismiss();
             insertCodeBlockFromDynamic(dynamicBlockType, insertPosition);
         }
         );
 
+        View filter = getLayoutInflater().inflate(R.layout.bp_block_filter, layout, false);
+        layout.addView(filter);
+        EditText query = filter.findViewById(R.id.filter_blocks);
+        View empty = filter.findViewById(R.id.filter_empty);
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                adapter.filter(s.toString());
+                empty.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+                recyclerView.scrollToPosition(0);
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         recyclerView.setAdapter(adapter);
         layout.addView(recyclerView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        builder.setView(layout);
-        builder.setNegativeButton("取消", null);
-
-        AlertDialog dialog = builder.create();
         dialog.show();
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (int) (getResources().getDisplayMetrics().heightPixels * 0.7)
-            );
-        }
     }
 
     private void insertCodeBlockFromDynamic(DynamicCodeBlockType dynamicType, int position) {
@@ -843,9 +950,9 @@ public class MainActivity extends Activity {
         }
 
         updateIndentLevels();
-        codeBlockAdapter.notifyDataSetChanged();
+        codeBlockAdapter.rows.rebuild();
+        reveal(position);
         markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
         Toast.makeText(this, "已插入: " + dynamicType.getDisplayName(), Toast.LENGTH_SHORT).show();
     }
 
@@ -871,9 +978,9 @@ public class MainActivity extends Activity {
         }
 
         updateIndentLevels();
-        codeBlockAdapter.notifyDataSetChanged();
+        codeBlockAdapter.rows.rebuild();
+        reveal(position);
         markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
         Toast.makeText(this, "已插入: " + type.getDisplayName(), Toast.LENGTH_SHORT).show();
     }
 
@@ -958,9 +1065,8 @@ public class MainActivity extends Activity {
         clipboardBlock = block.copy();
         currentTab.getCodeBlocks().remove(position);
         updateIndentLevels();
-        codeBlockAdapter.notifyDataSetChanged();
+        codeBlockAdapter.refresh();
         markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
         Toast.makeText(this, "已剪切", Toast.LENGTH_SHORT).show();
     }
 
@@ -985,9 +1091,9 @@ public class MainActivity extends Activity {
         }
 
         updateIndentLevels();
-        codeBlockAdapter.notifyDataSetChanged();
+        codeBlockAdapter.rows.rebuild();
+        reveal(blocks.indexOf(newBlock));
         markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
         Toast.makeText(this, "已粘贴", Toast.LENGTH_SHORT).show();
     }
 
@@ -1001,14 +1107,13 @@ public class MainActivity extends Activity {
 
         currentTab.getCodeBlocks().remove(position);
         updateIndentLevels();
-        codeBlockAdapter.notifyDataSetChanged();
+        codeBlockAdapter.refresh();
         markAsChanged();
-        codeBlockRecyclerView.recalculateWidth();
         Toast.makeText(this, "已删除", Toast.LENGTH_SHORT).show();
     }
 
     private void clearAllBlocks() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("确认")
                 .setMessage("确定要清空当前标签页的所有代码块吗?\n（起始块将保留）")
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -1020,9 +1125,8 @@ public class MainActivity extends Activity {
                             blocks.add(startBlock);
                         }
                     }
-                    codeBlockAdapter.notifyDataSetChanged();
+                    codeBlockAdapter.refresh();
                     markAsChanged();
-                    codeBlockRecyclerView.recalculateWidth();
                     Toast.makeText(MainActivity.this, "已清空", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("取消", null)
@@ -1060,9 +1164,12 @@ public class MainActivity extends Activity {
 
         // 每次执行时创建新的日志TextView，避免重复addView导致的崩溃
         final TextView logView = new TextView(this);
-        logView.setTextSize(12);
+        logView.setTextSize(14);
+        logView.setTextColor(getColor(R.color.ink));
+        logView.setMinLines(3);
         logView.setTypeface(android.graphics.Typeface.MONOSPACE);
-        logView.setPadding(16, 16, 16, 16);
+        int inset = Math.round(getResources().getDisplayMetrics().density * 20);
+        logView.setPadding(inset, inset / 2, inset, inset / 2);
         logView.setTextIsSelectable(true);
 
         // 创建新的LuaEngine绑定到新的logView
@@ -1070,7 +1177,7 @@ public class MainActivity extends Activity {
         engine.initialize();
 
         // 显示执行对话框
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("脚本运行中...（内置Lua虚拟机）");
         builder.setCancelable(false);
 
@@ -1123,7 +1230,8 @@ public class MainActivity extends Activity {
 
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    dialog.setTitle("执行异常");
+                    dialog.setTitle("执行错误");
+                    logView.setTextColor(getColor(R.color.bp_danger));
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("关闭并定位");
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v2 -> dialog.dismiss());
                     logView.append("[错误] " + e.getMessage() + "\n");
@@ -1148,7 +1256,8 @@ public class MainActivity extends Activity {
                         }
                     }
 
-                    Toast.makeText(this, "脚本执行异常，关闭后将定位到出错代码块", Toast.LENGTH_LONG).show();
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(
+                            errorTabIndex >= 0 && errorBlockIndex >= 0 ? "定位到代码块" : "关闭");
                 });
             }
         }).start();
@@ -1159,12 +1268,15 @@ public class MainActivity extends Activity {
         errorBlockIndex = -1;
 
         final TextView logView = new TextView(this);
-        logView.setTextSize(12);
+        logView.setTextSize(14);
+        logView.setTextColor(getColor(R.color.ink));
+        logView.setMinLines(3);
         logView.setTypeface(android.graphics.Typeface.MONOSPACE);
-        logView.setPadding(16, 16, 16, 16);
+        int inset = Math.round(getResources().getDisplayMetrics().density * 20);
+        logView.setPadding(inset, inset / 2, inset, inset / 2);
         logView.setTextIsSelectable(true);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("脚本运行中...（原生GG接口）");
         builder.setCancelable(false);
 
@@ -1314,43 +1426,43 @@ public class MainActivity extends Activity {
         if (errorTabIndex >= tabs.size()) return;
 
         CodeTab targetTab = tabs.get(errorTabIndex);
-        boolean savedUnsavedState = hasUnsavedChanges;
 
         // 切换到对应标签页
         if (currentTab != targetTab) {
             int tabPosition = errorTabIndex;
             switchToTab(tabPosition);
-            tabAdapter.setSelectedPosition(tabPosition);
-            tabRecyclerView.smoothScrollToPosition(tabPosition);
         }
 
-        // 滚动到对应代码块
-        codeBlockRecyclerView.postDelayed(() -> {
-            codeBlockRecyclerView.smoothScrollToPosition(errorBlockIndex);
-            hasUnsavedChanges = savedUnsavedState;
-            errorTabIndex = -1;
-            errorBlockIndex = -1;
-        }, 300);
+        reveal(errorBlockIndex);
+        errorTabIndex = -1;
+        errorBlockIndex = -1;
     }
 
     /**
      * 显示代码查看对话框
      */
     private void showCodeViewDialog(String luaCode) {
-        AlertDialog.Builder codeBuilder = new AlertDialog.Builder(this);
-        codeBuilder.setTitle("生成的Lua代码");
+        AlertDialog.Builder codeBuilder = new SheetBuilder(this);
+        codeBuilder.setTitle("Lua 代码预览");
 
         ScrollView codeScrollView = new ScrollView(this);
         TextView codeView = new TextView(this);
         codeView.setText(luaCode);
-        codeView.setPadding(40, 40, 40, 40);
+        int inset = Math.round(getResources().getDisplayMetrics().density * 20);
+        codeView.setPadding(inset, inset / 2, inset, inset / 2);
+        codeView.setTextColor(getColor(R.color.ink));
         codeView.setTextIsSelectable(true);
         codeView.setTextSize(14);
         codeView.setTypeface(android.graphics.Typeface.MONOSPACE);
         codeScrollView.addView(codeView);
 
         codeBuilder.setView(codeScrollView);
-        codeBuilder.setPositiveButton("关闭", null);
+        codeBuilder.setNegativeButton("关闭", null);
+        codeBuilder.setPositiveButton("复制代码", (d, i) -> {
+            android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Lua", luaCode));
+        });
         codeBuilder.show();
     }
 
@@ -1433,32 +1545,13 @@ public class MainActivity extends Activity {
     }
 
     private void showParseErrorDialog(ProjectManager.ProjectLoadResult result) {
-        String message = "项目文件解析失败，请选择处理方式：\n\n"
-                + "错误原因: " + result.errorMessage;
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("项目解析失败");
-        builder.setMessage(message);
-        builder.setCancelable(false);
-
-        builder.setPositiveButton("覆盖", (dialog, which) -> {
-            if (projectPath != null) {
-                ProjectManager.saveProject(projectPath, tabs);
-            }
-            Toast.makeText(MainActivity.this, "已覆盖并创建新项目", Toast.LENGTH_SHORT).show();
-            refreshAdapters();
-        });
-
-        builder.setNegativeButton("取消并退出", (dialog, which) -> {
-            Toast.makeText(MainActivity.this, "已取消，项目未修改", Toast.LENGTH_SHORT).show();
-            finish();
-        });
-
-        builder.setNeutralButton("尝试修复", (dialog, which) -> {
-            showRepairDialog(result);
-        });
-
-        builder.show();
+        new SheetBuilder(this).setTitle("项目解析失败")
+                .setMessage("无法读取 code.json\n" + result.errorMessage
+                        + "\n\n已暂停自动保存，原文件保持不变。你可以查看错误详情，或选择备份恢复项目。")
+                .setCancelable(false)
+                .setPositiveButton("从备份恢复", (d, i) -> chooseBackup(result))
+                .setNeutralButton("查看错误详情", (d, i) -> showRepairDialog(result))
+                .setNegativeButton("取消并退出", (d, i) -> finish()).show();
     }
 
     private void showRepairDialog(ProjectManager.ProjectLoadResult result) {
@@ -1520,7 +1613,7 @@ public class MainActivity extends Activity {
         }
         info.append(formatted);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("修复建议");
 
         ScrollView scrollView = new ScrollView(this);
@@ -1536,18 +1629,26 @@ public class MainActivity extends Activity {
         builder.setView(scrollView);
         builder.setCancelable(false);
 
-        builder.setPositiveButton("覆盖", (dialog, which) -> {
-            if (projectPath != null) {
-                ProjectManager.saveProject(projectPath, tabs);
-            }
-            Toast.makeText(MainActivity.this, "已覆盖并创建新项目", Toast.LENGTH_SHORT).show();
-            refreshAdapters();
-        });
+        builder.setPositiveButton("覆盖原文件…", (dialog, which) ->
+                new SheetBuilder(this).destructive().setTitle("确认覆盖原文件？")
+                        .setMessage("覆盖后会丢失原项目内容。建议先返回尝试修复。")
+                        .setCancelable(false)
+                        .setNegativeButton("返回", (d, i) -> showParseErrorDialog(result))
+                        .setPositiveButton("确认覆盖", (d, i) -> {
+                            if (projectPath == null || !ProjectManager.saveProject(projectPath, tabs)) {
+                                Toast.makeText(this, "保存失败，请检查目录权限", Toast.LENGTH_LONG).show();
+                                showParseErrorDialog(result);
+                                return;
+                            }
+                            Toast.makeText(MainActivity.this, "已覆盖并创建新项目", Toast.LENGTH_SHORT).show();
+                            refreshAdapters();
+                            hasUnsavedChanges = false;
+                            autoSaveFailureNotified = false;
+                            parsePending = false;
+                            applyAutoSaveState();
+                        }).show());
 
-        builder.setNegativeButton("取消并退出", (dialog, which) -> {
-            Toast.makeText(MainActivity.this, "已取消，项目未修改", Toast.LENGTH_SHORT).show();
-            finish();
-        });
+        builder.setNegativeButton("返回", (d, i) -> showParseErrorDialog(result));
 
         builder.show();
     }
@@ -1556,12 +1657,15 @@ public class MainActivity extends Activity {
         tabAdapter.notifyDataSetChanged();
         codeBlockAdapter.updateCodeBlocks(currentTab.getCodeBlocks());
         codeBlockAdapter.notifyDataSetChanged();
-        codeBlockRecyclerView.recalculateWidth();
     }
 
     // ==================== 保存 ====================
 
     private void saveProject() {
+        if (parsePending) {
+            Toast.makeText(this, "项目解析异常，已暂停保存以保护原文件", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (projectPath == null) {
             Toast.makeText(this, "无法保存：未指定保存路径", Toast.LENGTH_SHORT).show();
             return;
@@ -1570,17 +1674,21 @@ public class MainActivity extends Activity {
         boolean success = ProjectManager.saveProject(projectPath, tabs);
         if (success) {
             hasUnsavedChanges = false;
+            autoSaveFailureNotified = false;
             Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void saveProjectSilently() {
-        if (projectPath != null && hasUnsavedChanges) {
-            ProjectManager.saveProject(projectPath, tabs);
+    private boolean saveProjectSilently() {
+        if (parsePending || projectPath == null) return false;
+        if (!hasUnsavedChanges) return true;
+        if (ProjectManager.saveProject(projectPath, tabs)) {
             hasUnsavedChanges = false;
+            return true;
         }
+        return false;
     }
 
     private void markAsChanged() {
@@ -1593,12 +1701,12 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (hasUnsavedChanges) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("未保存的更改")
                     .setMessage("当前项目有未保存的更改，是否保存后退出？")
                     .setPositiveButton("保存并退出", (dialog, which) -> {
                         saveProject();
-                        finish();
+                        if (!hasUnsavedChanges) finish();
                     })
                     .setNegativeButton("不保存", (dialog, which) -> {
                         hasUnsavedChanges = false;

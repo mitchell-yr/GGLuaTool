@@ -1,7 +1,7 @@
 package mituran.gglua.tool;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.text.InputType;
 import android.util.Log;
 import android.widget.CheckBox;
@@ -137,7 +137,7 @@ public class LuaEngine {
 
                 if (activity != null) {
                     activity.runOnUiThread(() -> {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                        AlertDialog.Builder builder = new SheetBuilder(activity);
                         builder.setMessage(text);
                         builder.setCancelable(true);
 
@@ -205,7 +205,7 @@ public class LuaEngine {
 
                 if (activity != null) {
                     activity.runOnUiThread(() -> {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                        AlertDialog.Builder builder = new SheetBuilder(activity);
                         builder.setTitle(message);
 
                         // 设置单选列表
@@ -266,7 +266,7 @@ public class LuaEngine {
 
                 if (activity != null) {
                     activity.runOnUiThread(() -> {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                        AlertDialog.Builder builder = new SheetBuilder(activity);
                         builder.setTitle(message);
 
                         // 设置多选列表
@@ -328,7 +328,7 @@ public class LuaEngine {
 
                 if (activity != null) {
                     activity.runOnUiThread(() -> {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                        AlertDialog.Builder builder = new SheetBuilder(activity);
                         builder.setTitle("请输入");
 
                         // 创建输入布局

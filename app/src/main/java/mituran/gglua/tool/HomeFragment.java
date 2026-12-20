@@ -56,10 +56,12 @@ import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+
+import mituran.gglua.tool.storage.SafeFileWriter;
 import java.util.List;
 
 import mituran.gglua.tool.apktools.ModifierActivity;
@@ -77,13 +79,13 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
     private Toolbar toolbar;
 
     // 卡片视图
-    private CardView card2, card3, card4;
+    private View card2, card3, card4;
     private LinearLayout homeCardsParent;
     private SharedPreferences appPrefs;
 
-    private Button btn_gg_apk_generate;
+    private View btn_gg_apk_generate;
 
-    private LinearLayout  btn_virtualmachine_decrypt,btn_unluac,btn_tdecompile,btn_gg_decompile,btn_gg_addingfunction;
+    private LinearLayout  btn_virtualmachine_decrypt,btn_gg_decompile,btn_gg_addingfunction;
 
     //TDEcompile下载链接
     private String tdecompileDownloadUrl="https://mit0yr.lanzout.com/iDyVa37jjfji";
@@ -126,6 +128,14 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         card2 = view.findViewById(R.id.card2);
         card3 = view.findViewById(R.id.card3);
         card4 = view.findViewById(R.id.card4);
+        card4.setOnClickListener(v -> {
+            Dialog dialog = new Dialog(requireContext(), R.style.BlueprintDialog);
+            dialog.setContentView(R.layout.bp_framework);
+            dialog.findViewById(R.id.framework_tutorials).setOnClickListener(link ->
+                    mituran.gglua.tool.communityFragment.TutorialDirectory.show(requireContext()));
+            dialog.show();
+            SheetBuilder.position(dialog, true);
+        });
 
         // 卡片父容器（用于动态排序）
         homeCardsParent = (LinearLayout) card2.getParent();
@@ -133,8 +143,6 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
 
         //卡片2
         btn_gg_decompile=view.findViewById(R.id.btn_gg_decompile);
-        btn_tdecompile=view.findViewById(R.id.btn_tdecompile);
-        btn_unluac=view.findViewById(R.id.btn_unluac);
         btn_virtualmachine_decrypt=view.findViewById(R.id.btn_virtualmachine_decrypt);
 
         //卡片3
@@ -145,6 +153,12 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
 
         // 设置导航视图监听器
         navigationView.setNavigationItemSelectedListener(this);
+        View header = navigationView.getHeaderView(0);
+        header.findViewById(R.id.nav_close).setOnClickListener(v -> drawerLayout.closeDrawer(GravityCompat.END));
+        try {
+            String version = requireContext().getPackageManager().getPackageInfo(requireContext().getPackageName(), 0).versionName;
+            ((TextView) header.findViewById(R.id.nav_version)).setText("GGLuaTool   " + version);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
 
         // 使用 MenuProvider 替代已过时的 onCreateOptionsMenu/onOptionsItemSelected
         requireActivity().addMenuProvider(new MenuProvider() {
@@ -168,7 +182,10 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }, getViewLifecycleOwner(), androidx.lifecycle.Lifecycle.State.RESUMED);
 
         // 设置卡片点击事件
-        setupCardClickListeners();
+        ((AppCompatActivity) requireActivity()).getSupportActionBar().setDisplayShowTitleEnabled(false);
+        setupCardClickListeners(view);
+        view.findViewById(R.id.home_new).setOnClickListener(v -> projectAction(0));
+        view.findViewById(R.id.home_import).setOnClickListener(v -> projectAction(1));
 
         // 初始化文件选择器
         initializeFilePicker();
@@ -176,23 +193,17 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         return view;
     }
 
-    private void setupCardClickListeners() {
+    private void projectAction(int action) {
+        Bundle args = new Bundle();
+        args.putInt("action", action);
+        getParentFragmentManager().setFragmentResult("workspace_action", args);
+        com.google.android.material.bottomnavigation.BottomNavigationView nav =
+                requireActivity().findViewById(R.id.bottom_navigation);
+        nav.setSelectedItemId(R.id.navigation_project);
+    }
 
-        // Unluac按钮
-        if (btn_unluac != null) {
-            btn_unluac.setOnClickListener(v -> {
-                currentDecompilerType = DecompilerType.UNLUAC;
-                showUnluacDialog();
-            });
-        }
-
-        // TDECOMPILE按钮
-        if (btn_tdecompile != null) {
-            btn_tdecompile.setOnClickListener(v -> {
-                currentDecompilerType = DecompilerType.TDECOMPILE;
-                showTdecompileDialog();
-            });
-        }
+    private void setupCardClickListeners(View view) {
+        view.findViewById(R.id.home_decompilers).setOnClickListener(v -> showUnluacDialog());
 
         // GG修改器内置反编译按钮
         if (btn_gg_decompile != null) {
@@ -228,23 +239,24 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }
 
 
-        card2.setOnClickListener(v -> {
-            // 在这里处理卡片2的点击事件
-        });
-
-        card3.setOnClickListener(v -> {
-            // 在这里处理卡片3的点击事件
-        });
-
-        card4.setOnClickListener(v -> {
-            // 在这里处理卡片4的点击事件
-        });
     }
 
-    @Override
-    public void onResume() {
+    @Override public void onResume() {
         super.onResume();
         refreshCardLayout();
+        View root = requireView();
+        View recent = root.findViewById(R.id.recent_open);
+        recent.setOnClickListener(v -> projectAction(0));
+        new Thread(() -> {
+            ProjectFragment.ProjectItem last = ProjectFragment.latest();
+            root.post(() -> {
+                if (getView() != root) return;
+                ((TextView) root.findViewById(R.id.recent_label)).setText(last == null ? "开始创作" : "继续编辑");
+                ((TextView) root.findViewById(R.id.recent_name)).setText(last == null ? "新建项目" : last.getTitle());
+                ((TextView) root.findViewById(R.id.recent_info)).setText(last == null ? "Lua  ·  可视化 Lua  ·  C++" : last.subtitle());
+                if (last != null) recent.setOnClickListener(v -> last.openIn(requireContext()));
+            });
+        }, "recent-project").start();
     }
 
     @Override
@@ -287,7 +299,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }
 
         // 默认值
-        if (visibleIds.isEmpty()) {
+        if (visibleIds.isEmpty() && !"[]".equals(visibleJson)) {
             visibleIds.add("card2");
             visibleIds.add("card3");
             visibleIds.add("card4");
@@ -299,9 +311,11 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }
 
         // 移除所有卡片后按配置顺序重新添加
+        ((View) requireView().findViewById(R.id.tools_title).getParent()).setVisibility(
+                visibleIds.isEmpty() ? View.GONE : View.VISIBLE);
         homeCardsParent.removeAllViews();
         for (String cardId : orderIds) {
-            CardView card = null;
+            View card = null;
             switch (cardId) {
                 case "card2": card = card2; break;
                 case "card3": card = card3; break;
@@ -318,19 +332,25 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }
     }
 
+    private void showUnavailable(String title) {
+        new SheetBuilder(requireContext()).setTitle(title)
+                .setMessage("当前版本还没有配置此入口。")
+                .setPositiveButton("知道了", null).show();
+    }
+
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
 
         if (id == R.id.nav_home_donate) {
-            // 处理捐赠
+            showUnavailable("捐赠");
         } else if (id == R.id.nav_home_settings) {
             Intent intent = new Intent(getContext(), SettingsActivity.class);
             startActivity(intent);
         } else if (id == R.id.nav_home_update) {
-            // 处理更新
+            showUnavailable("检查更新");
         } else if (id == R.id.nav_home_openAddress) {
-            // 处理打开地址
+            showUnavailable("项目地址");
         } else if (id == R.id.nav_home_openLicense) {
             // 启动许可证界面
             Intent intent = new Intent(getContext(), OpenSourceActivity.class);
@@ -372,7 +392,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 显示Unluac弹窗
      */
     private void showUnluacDialog() {
-        currentDialog = new Dialog(getContext());
+        currentDialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         currentDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         currentDialog.setContentView(R.layout.dialog_unluac);
 
@@ -387,7 +407,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 显示TDECOMPILE弹窗
      */
     private void showTdecompileDialog() {
-        currentDialog = new Dialog(getContext());
+        currentDialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         currentDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         currentDialog.setContentView(R.layout.dialog_tdecompile);
 
@@ -402,11 +422,19 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 设置弹窗窗口属性
      */
     private void setupDialogWindow(Dialog dialog) {
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.90);
-            dialog.getWindow().setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT);
-        }
+        SheetBuilder.position(dialog, false);
+        boolean external = dialog.findViewById(R.id.btn_tdecompile_auto) != null;
+        currentDecompilerType = external ? DecompilerType.TDECOMPILE : DecompilerType.UNLUAC;
+        dialog.findViewById(R.id.tool_builtin).setOnClickListener(v -> {
+            if (external) { dialog.dismiss(); showUnluacDialog(); }
+        });
+        dialog.findViewById(R.id.tool_external).setOnClickListener(v -> {
+            if (!external) { dialog.dismiss(); showTdecompileDialog(); }
+        });
+        dialog.findViewById(R.id.tool_log).setOnClickListener(v -> {
+            dialog.dismiss();
+            btn_gg_decompile.performClick();
+        });
     }
 
     /**
@@ -739,7 +767,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 显示unluac加载对话框
      */
     private Dialog showLoadingDialog() {
-        Dialog dialog = new Dialog(getContext());
+        Dialog dialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(false);
 
@@ -777,16 +805,11 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      */
     private void showDecompileResultDialog(String decompiled, String fileName,
                                            long fileSize, long elapsedTime, String originalDir) {
-        currentUnluacResultDialog = new Dialog(getContext());
+        currentUnluacResultDialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         currentUnluacResultDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         currentUnluacResultDialog.setContentView(R.layout.dialog_unluac_decompile_result);
 
-        if (currentUnluacResultDialog.getWindow() != null) {
-            currentUnluacResultDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.95);
-            int height = (int) (getResources().getDisplayMetrics().heightPixels * 0.90);
-            currentUnluacResultDialog.getWindow().setLayout(width, height);
-        }
+        SheetBuilder.position(currentUnluacResultDialog, true);
 
         ImageView ivClose = currentUnluacResultDialog.findViewById(R.id.iv_close_dialog);
         TextView tvFileName = currentUnluacResultDialog.findViewById(R.id.tv_file_name);
@@ -833,17 +856,11 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 显示unluac结果保存选项对话框
      */
     private void showSaveOptionsDialog(String code, String originalFileName, String originalDir) {
-        Dialog saveDialog = new Dialog(getContext());
+        Dialog saveDialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         saveDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         saveDialog.setContentView(R.layout.dialog_unluac_decompile_save_options);
 
-        if (saveDialog.getWindow() != null) {
-            saveDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            saveDialog.getWindow().setLayout(
-                    (int) (getResources().getDisplayMetrics().widthPixels * 0.92),
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-        }
+        SheetBuilder.position(saveDialog, false);
 
         // 获取视图
         ImageView ivClose = saveDialog.findViewById(R.id.iv_close_save);
@@ -918,33 +935,8 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         new Thread(() -> {
             try {
                 File outputDir = new File(targetDir);
-
-                if (!outputDir.exists()) {
-                    if (!outputDir.mkdirs()) {
-                        throw new IOException("无法创建目录: " + outputDir.getAbsolutePath());
-                    }
-                }
-
-                File outputFile = new File(outputDir, outputFileName);
-
-                // 如果文件已存在，添加序号
-                int count = 1;
-                String baseName = outputFileName;
-                String extension = "";
-                int dotIndex = outputFileName.lastIndexOf('.');
-                if (dotIndex > 0) {
-                    baseName = outputFileName.substring(0, dotIndex);
-                    extension = outputFileName.substring(dotIndex);
-                }
-
-                while (outputFile.exists()) {
-                    outputFile = new File(outputDir, baseName + "_" + count + extension);
-                    count++;
-                }
-
-                try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-                    fos.write(code.getBytes("UTF-8"));
-                }
+                File outputFile = createUniqueDecompileOutput(outputDir, outputFileName);
+                SafeFileWriter.writeAtomic(outputFile, code.getBytes(StandardCharsets.UTF_8));
 
                 final String savedPath = outputFile.getAbsolutePath();
 
@@ -994,16 +986,12 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
      * 显示unluac错误对话框 (已美化)
      */
     private void showErrorDialog(String title, String message) {
-        Dialog errorDialog = new Dialog(getContext());
+        Dialog errorDialog = new Dialog(requireContext(), R.style.BlueprintDialog);
         errorDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         // 使用新的错误布局 XML
         errorDialog.setContentView(R.layout.dialog_unluac_decompile_error);
 
-        if (errorDialog.getWindow() != null) {
-            errorDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.85);
-            errorDialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        SheetBuilder.position(errorDialog, false);
 
         TextView tvTitle = errorDialog.findViewById(R.id.tv_error_title);
         TextView tvMsg = errorDialog.findViewById(R.id.tv_error_message);
@@ -1017,6 +1005,10 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         ivClose.setOnClickListener(closeListener);
         btnClose.setOnClickListener(closeListener);
 
+        errorDialog.findViewById(R.id.btn_copy_error).setOnClickListener(v -> {
+            new ClipboardHelper(requireContext()).copyText(message);
+            Toast.makeText(requireContext(), "已复制错误信息", Toast.LENGTH_SHORT).show();
+        });
         errorDialog.show();
     }
 
@@ -1035,16 +1027,11 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
                 }
 
                 // 保存到应用私有目录
-                File outputDir = new File(requireContext().getExternalFilesDir(null), "decompiled");
-                if (!outputDir.exists()) {
-                    outputDir.mkdirs();
-                }
-
-                File outputFile = new File(outputDir, outputFileName);
-
-                try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-                    fos.write(code.getBytes("UTF-8"));
-                }
+                File externalFilesDir = requireContext().getExternalFilesDir(null);
+                if (externalFilesDir == null) throw new IOException("无法取得应用保存目录");
+                File outputDir = new File(externalFilesDir, "decompiled");
+                File outputFile = createUniqueDecompileOutput(outputDir, outputFileName);
+                SafeFileWriter.writeAtomic(outputFile, code.getBytes(StandardCharsets.UTF_8));
 
                 requireActivity().runOnUiThread(() -> {
                     String message = "文件已保存到:\n" + outputFile.getAbsolutePath();
@@ -1059,6 +1046,31 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
                 });
             }
         }).start();
+    }
+
+    private File createUniqueDecompileOutput(File outputDir, String suggestedName) throws IOException {
+        if (outputDir == null) throw new IOException("无法取得保存目录");
+        if (!outputDir.exists() && !outputDir.mkdirs()) {
+            throw new IOException("无法创建目录: " + outputDir.getAbsolutePath());
+        }
+        if (!outputDir.isDirectory()) throw new IOException("保存路径不是目录");
+
+        String safeName = suggestedName == null ? "" : suggestedName.replace('\\', '/');
+        int lastSeparator = safeName.lastIndexOf('/');
+        if (lastSeparator >= 0) safeName = safeName.substring(lastSeparator + 1);
+        if (safeName.isEmpty() || ".".equals(safeName) || "..".equals(safeName)) {
+            safeName = "decompiled.lua";
+        }
+
+        int dotIndex = safeName.lastIndexOf('.');
+        String baseName = dotIndex > 0 ? safeName.substring(0, dotIndex) : safeName;
+        String extension = dotIndex > 0 ? safeName.substring(dotIndex) : "";
+        File outputFile = new File(outputDir, safeName);
+        int suffix = 1;
+        while (outputFile.exists()) {
+            outputFile = new File(outputDir, baseName + "_" + suffix++ + extension);
+        }
+        return outputFile;
     }
 
 

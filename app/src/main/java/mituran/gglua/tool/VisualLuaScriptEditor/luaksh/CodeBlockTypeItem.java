@@ -49,24 +49,24 @@ public class CodeBlockTypeItem {
         List<CodeBlockTypeItem> categories = new ArrayList<>();
 
         // 注释
-        CodeBlockTypeItem comments = new CodeBlockTypeItem("💬 注释");
+        CodeBlockTypeItem comments = new CodeBlockTypeItem("注释");
         comments.addBlockType(CodeBlockType.COMMENT);
         categories.add(comments);
 
         // 系统输出（移除了INPUT）
-        CodeBlockTypeItem systemIO = new CodeBlockTypeItem("📤 系统输出");
+        CodeBlockTypeItem systemIO = new CodeBlockTypeItem("系统输出");
         systemIO.addBlockType(CodeBlockType.PRINT);
         categories.add(systemIO);
 
         // 变量操作
-        CodeBlockTypeItem variables = new CodeBlockTypeItem("📊 变量操作");
+        CodeBlockTypeItem variables = new CodeBlockTypeItem("变量操作");
         variables.addBlockType(CodeBlockType.VARIABLE_ASSIGN);
         variables.addBlockType(CodeBlockType.VARIABLE_DECLARE);
         variables.addBlockType(CodeBlockType.LOCAL_VARIABLE);
         categories.add(variables);
 
         // 控制流程
-        CodeBlockTypeItem control = new CodeBlockTypeItem("🔀 控制流程");
+        CodeBlockTypeItem control = new CodeBlockTypeItem("控制流程");
         control.addBlockType(CodeBlockType.IF);
         control.addBlockType(CodeBlockType.ELSEIF);
         control.addBlockType(CodeBlockType.ELSE);
@@ -74,7 +74,7 @@ public class CodeBlockTypeItem {
         categories.add(control);
 
         // 循环语句
-        CodeBlockTypeItem loops = new CodeBlockTypeItem("🔄 循环语句");
+        CodeBlockTypeItem loops = new CodeBlockTypeItem("循环语句");
         loops.addBlockType(CodeBlockType.FOR);
         loops.addBlockType(CodeBlockType.WHILE);
         loops.addBlockType(CodeBlockType.REPEAT);
@@ -83,14 +83,14 @@ public class CodeBlockTypeItem {
         categories.add(loops);
 
         // 函数操作
-        CodeBlockTypeItem functions = new CodeBlockTypeItem("⚙️ 函数操作");
+        CodeBlockTypeItem functions = new CodeBlockTypeItem("函数操作");
         functions.addBlockType(CodeBlockType.FUNCTION);
         functions.addBlockType(CodeBlockType.RETURN);
         functions.addBlockType(CodeBlockType.FUNCTION_CALL);
         categories.add(functions);
 
         // 表操作
-        CodeBlockTypeItem tables = new CodeBlockTypeItem("📋 表操作");
+        CodeBlockTypeItem tables = new CodeBlockTypeItem("表操作");
         tables.addBlockType(CodeBlockType.TABLE_CREATE);
         tables.addBlockType(CodeBlockType.TABLE_INSERT);
         tables.addBlockType(CodeBlockType.TABLE_ACCESS);
@@ -99,7 +99,7 @@ public class CodeBlockTypeItem {
         // ===== GameGuardian 分类 =====
 
         // GG 搜索
-        CodeBlockTypeItem ggSearch = new CodeBlockTypeItem("🔍 GG 搜索");
+        CodeBlockTypeItem ggSearch = new CodeBlockTypeItem("GG 搜索");
         ggSearch.addBlockType(CodeBlockType.GG_SEARCH_NUMBER);
         ggSearch.addBlockType(CodeBlockType.GG_SEARCH_ADDRESS);
         ggSearch.addBlockType(CodeBlockType.GG_START_FUZZY);
@@ -110,7 +110,7 @@ public class CodeBlockTypeItem {
         categories.add(ggSearch);
 
         // GG 搜索结果
-        CodeBlockTypeItem ggResults = new CodeBlockTypeItem("📊 GG 搜索结果");
+        CodeBlockTypeItem ggResults = new CodeBlockTypeItem("GG 搜索结果");
         ggResults.addBlockType(CodeBlockType.GG_GET_RESULTS);
         ggResults.addBlockType(CodeBlockType.GG_GET_RESULTS_COUNT);
         ggResults.addBlockType(CodeBlockType.GG_CLEAR_RESULTS);
@@ -121,7 +121,7 @@ public class CodeBlockTypeItem {
         categories.add(ggResults);
 
         // GG 内存读写
-        CodeBlockTypeItem ggMemory = new CodeBlockTypeItem("💾 GG 内存读写");
+        CodeBlockTypeItem ggMemory = new CodeBlockTypeItem("GG 内存读写");
         ggMemory.addBlockType(CodeBlockType.GG_GET_VALUES);
         ggMemory.addBlockType(CodeBlockType.GG_SET_VALUES);
         ggMemory.addBlockType(CodeBlockType.GG_COPY_MEMORY);
@@ -131,7 +131,7 @@ public class CodeBlockTypeItem {
         categories.add(ggMemory);
 
         // GG 保存列表
-        CodeBlockTypeItem ggList = new CodeBlockTypeItem("📋 GG 保存列表");
+        CodeBlockTypeItem ggList = new CodeBlockTypeItem("GG 保存列表");
         ggList.addBlockType(CodeBlockType.GG_ADD_LIST_ITEMS);
         ggList.addBlockType(CodeBlockType.GG_GET_LIST_ITEMS);
         ggList.addBlockType(CodeBlockType.GG_REMOVE_LIST_ITEMS);
@@ -142,7 +142,7 @@ public class CodeBlockTypeItem {
         categories.add(ggList);
 
         // GG 进程管理
-        CodeBlockTypeItem ggProcess = new CodeBlockTypeItem("⚙️ GG 进程管理");
+        CodeBlockTypeItem ggProcess = new CodeBlockTypeItem("GG 进程管理");
         ggProcess.addBlockType(CodeBlockType.GG_GET_TARGET_INFO);
         ggProcess.addBlockType(CodeBlockType.GG_GET_TARGET_PACKAGE);
         ggProcess.addBlockType(CodeBlockType.GG_PROCESS_PAUSE);
@@ -153,7 +153,7 @@ public class CodeBlockTypeItem {
         categories.add(ggProcess);
 
         // GG UI/对话框
-        CodeBlockTypeItem ggUI = new CodeBlockTypeItem("🖥️ GG UI/对话框");
+        CodeBlockTypeItem ggUI = new CodeBlockTypeItem("GG UI/对话框");
         ggUI.addBlockType(CodeBlockType.GG_ALERT);
         ggUI.addBlockType(CodeBlockType.GG_TOAST);
         ggUI.addBlockType(CodeBlockType.GG_PROMPT);
@@ -167,7 +167,7 @@ public class CodeBlockTypeItem {
         categories.add(ggUI);
 
         // GG 速度/时间
-        CodeBlockTypeItem ggSpeed = new CodeBlockTypeItem("⏱️ GG 速度/时间");
+        CodeBlockTypeItem ggSpeed = new CodeBlockTypeItem("GG 速度/时间");
         ggSpeed.addBlockType(CodeBlockType.GG_SET_SPEED);
         ggSpeed.addBlockType(CodeBlockType.GG_GET_SPEED);
         ggSpeed.addBlockType(CodeBlockType.GG_TIME_JUMP);
@@ -175,14 +175,14 @@ public class CodeBlockTypeItem {
         categories.add(ggSpeed);
 
         // GG 内存区域
-        CodeBlockTypeItem ggRanges = new CodeBlockTypeItem("🗺️ GG 内存区域");
+        CodeBlockTypeItem ggRanges = new CodeBlockTypeItem("GG 内存区域");
         ggRanges.addBlockType(CodeBlockType.GG_SET_RANGES);
         ggRanges.addBlockType(CodeBlockType.GG_GET_RANGES);
         ggRanges.addBlockType(CodeBlockType.GG_GET_RANGES_LIST);
         categories.add(ggRanges);
 
         // GG 工具/其他
-        CodeBlockTypeItem ggTools = new CodeBlockTypeItem("🔧 GG 工具/其他");
+        CodeBlockTypeItem ggTools = new CodeBlockTypeItem("GG 工具/其他");
         ggTools.addBlockType(CodeBlockType.GG_SLEEP);
         ggTools.addBlockType(CodeBlockType.GG_REQUIRE);
         ggTools.addBlockType(CodeBlockType.GG_COPY_TEXT);

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingBottom="6dp"
+    android:background="@color/blue_wash"
+    android:visibility="gone"
+    android:id="@+id/editor_find">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/bp_chevrondown"
+            android:contentDescription="展开替换"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/toggle_replace" />
+        <EditText
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:hint="查找"
+            android:textSize="15sp"
+            android:minHeight="42dp"
+            android:singleLine="true"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:background="@drawable/bp_underline"
+            android:paddingVertical="6dp"
+            android:id="@+id/find_value"
+            android:layout_weight="1"
+            android:imeOptions="actionSearch" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="12sp"
+            android:textColor="@color/muted"
+            android:paddingHorizontal="4dp"
+            android:id="@+id/find_count" />
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/bp_arrowup"
+            android:contentDescription="上一处"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/find_up" />
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/bp_arrowdown"
+            android:contentDescription="下一处"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/find_down" />
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/bp_x"
+            android:contentDescription="关闭查找"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/find_close" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:id="@+id/replace_line"
+        android:visibility="gone"
+        android:paddingStart="40dp">
+        <EditText
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:hint="替换为"
+            android:textSize="15sp"
+            android:minHeight="42dp"
+            android:singleLine="true"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:background="@drawable/bp_underline"
+            android:paddingVertical="6dp"
+            android:id="@+id/replace_value"
+            android:layout_weight="1"
+            android:imeOptions="actionDone" />
+        <Button
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="替换"
+            android:id="@+id/replace_one"
+            style="@style/BpLink"
+            android:minHeight="42dp"
+            android:textSize="14sp" />
+        <Button
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="全部替换"
+            android:id="@+id/replace_all"
+            style="@style/BpLink"
+            android:minHeight="42dp"
+            android:textSize="14sp" />
+    </LinearLayout>
+</LinearLayout>

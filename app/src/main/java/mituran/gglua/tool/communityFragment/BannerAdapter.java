@@ -78,14 +78,10 @@ public class BannerAdapter extends RecyclerView.Adapter<BannerAdapter.ViewHolder
 
         // 尝试加载网络图片缓存
         Bitmap cached = bitmapCache.get(item.getImageUrl());
-        if (cached != null) {
-            holder.imageView.setImageBitmap(cached);
-        } else if (defaultDrawables != null && realPos < defaultDrawables.length) {
-            // 使用本地默认图
-            holder.imageView.setImageResource(defaultDrawables[realPos]);
-        } else if (defaultDrawables != null && defaultDrawables.length > 0) {
-            holder.imageView.setImageResource(defaultDrawables[realPos % defaultDrawables.length]);
-        }
+        holder.itemView.findViewById(R.id.banner_local).setVisibility(cached == null ? View.VISIBLE : View.GONE);
+        ((android.widget.TextView) holder.itemView.findViewById(R.id.banner_title)).setText(item.getTitle());
+        holder.imageView.setVisibility(cached == null ? View.GONE : View.VISIBLE);
+        holder.imageView.setImageBitmap(cached);
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {

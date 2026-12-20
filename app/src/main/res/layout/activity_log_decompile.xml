@@ -1,227 +1,152 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F5"
-    android:orientation="vertical">
-
-    <!-- 工具栏 -->
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="#6200EE"
-        android:elevation="4dp"
-        app:title="GG内置反编译与log"
-        app:titleTextColor="@android:color/white"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="@android:color/white" />
-
-    <!-- 使用教程按钮 -->
+    android:orientation="vertical"
+    android:fitsSystemWindows="true"
+    android:background="@color/white">
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@android:color/white"
-        android:elevation="2dp"
+        android:layout_height="56dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="10dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_tutorial"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:gravity="center_vertical"
+        android:paddingEnd="16dp">
+        <androidx.appcompat.widget.Toolbar
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="使用教程"
-            android:textColor="#6200EE"
-            android:textSize="14sp"
-            app:cornerRadius="8dp"
-            app:icon="@drawable/ic_school"
-            app:iconGravity="textStart"
-            app:iconPadding="8dp"
-            app:iconTint="#6200EE"
-            app:strokeColor="#6200EE" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_refresh"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            app:title="运行日志"
+            app:navigationIcon="@drawable/bp_arrowleft"
+            android:id="@+id/toolbar" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_refreshcw"
+            android:contentDescription="刷新"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/btn_refresh" />
+        <TextView
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:text="刷新"
-            android:textColor="#757575"
-            android:textSize="14sp"
-            app:icon="@drawable/ic_update"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp"
-            app:iconTint="#757575" />
+            android:layout_height="match_parent"
+            android:text="使用教程"
+            android:textSize="15sp"
+            android:textColor="@color/accent_blue"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:id="@+id/btn_tutorial" />
     </LinearLayout>
-
-    <!-- 滚动内容 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
-
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls"
+        android:layout_weight="1">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
-
-            <!-- ==================== log日志列表 ==================== -->
-            <androidx.cardview.widget.CardView
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="日志文件"
+                    android:textSize="18sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold" />
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 个文件"
+                    android:textSize="14sp"
+                    android:textColor="@color/accent_blue"
+                    android:paddingStart="14dp"
+                    android:id="@+id/tv_log_count" />
+            </LinearLayout>
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@android:color/white"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                android:orientation="vertical"
+                android:id="@+id/ll_log_list" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="暂无日志文件"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:paddingVertical="24dp"
+                android:id="@+id/tv_log_empty" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <!-- 区块标题 -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
-                        android:paddingVertical="14dp">
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:src="@drawable/ic_console"
-                            app:tint="#6200EE" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:text="log日志列表"
-                            android:textColor="#212121"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tv_log_count"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0 个文件"
-                            android:textColor="#9E9E9E"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0.5dp"
-                        android:background="#E0E0E0" />
-
-                    <!-- log文件列表容器 -->
-                    <LinearLayout
-                        android:id="@+id/ll_log_list"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-
-                    <!-- 空提示 -->
-                    <TextView
-                        android:id="@+id/tv_log_empty"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:padding="32dp"
-                        android:text="暂无log文件"
-                        android:textColor="#BDBDBD"
-                        android:textSize="14sp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
-            <!-- ==================== 反编译文件列表 ==================== -->
-            <androidx.cardview.widget.CardView
+                    android:text="反编译文件"
+                    android:textSize="18sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold" />
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 个文件"
+                    android:textSize="14sp"
+                    android:textColor="@color/accent_blue"
+                    android:paddingStart="14dp"
+                    android:id="@+id/tv_lasm_count" />
+            </LinearLayout>
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@android:color/white"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <!-- 区块标题 -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
-                        android:paddingVertical="14dp">
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:src="@drawable/ic_code"
-                            app:tint="#6200EE" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:text="反编译文件列表"
-                            android:textColor="#212121"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tv_lasm_count"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0 个文件"
-                            android:textColor="#9E9E9E"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0.5dp"
-                        android:background="#E0E0E0" />
-
-                    <!-- lasm文件列表容器 -->
-                    <LinearLayout
-                        android:id="@+id/ll_lasm_list"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-
-                    <!-- 空提示 -->
-                    <TextView
-                        android:id="@+id/tv_lasm_empty"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:padding="32dp"
-                        android:text="暂无反编译文件"
-                        android:textColor="#BDBDBD"
-                        android:textSize="14sp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
+                android:orientation="vertical"
+                android:id="@+id/ll_lasm_list" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="暂无反编译文件"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:paddingVertical="24dp"
+                android:id="@+id/tv_lasm_empty" />
         </LinearLayout>
     </ScrollView>
-
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="打开文件可查看内容或搜索关键字。"
+        android:textSize="13sp"
+        android:textColor="@color/muted"
+        android:drawableStart="@drawable/bp_info"
+        android:drawablePadding="10dp"
+        android:gravity="center_vertical"
+        android:paddingVertical="14dp"
+        android:lineSpacingExtra="3dp"
+        android:paddingHorizontal="20dp" />
 </LinearLayout>

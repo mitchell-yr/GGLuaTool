@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/white">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp">
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_arrowleft"
+            android:contentDescription="返回"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/sheet_close" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="虚拟框架"
+            android:textSize="20sp"
+            android:textColor="@color/ink"
+            android:textStyle="bold"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp"
+            android:gravity="center_horizontal">
+            <mituran.gglua.tool.BlueprintView
+                android:layout_width="match_parent"
+                android:layout_height="170dp"
+                android:layout_marginTop="20dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="尚未接入虚拟框架"
+                android:textSize="21sp"
+                android:textColor="@color/ink"
+                android:textStyle="bold"
+                android:layout_marginTop="18dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="此版本暂不提供安装和配置。"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="32dp" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:id="@+id/framework_tutorials">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="使用教程"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/bp_bookopen"
+                    android:drawablePadding="14dp"
+                    android:paddingVertical="12dp"
+                    android:gravity="center_vertical" />
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:src="@drawable/bp_chevronright" />
+            </LinearLayout>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:id="@+id/framework_settings"
+                android:alpha="0.45"
+                android:enabled="false">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="配置虚拟框架"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/bp_settings2"
+                    android:drawablePadding="14dp"
+                    android:paddingVertical="12dp"
+                    android:gravity="center_vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

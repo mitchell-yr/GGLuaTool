@@ -1,5 +1,7 @@
 package mituran.gglua.tool.apktools;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -60,13 +62,14 @@ public class FunctionManagerActivity extends AppCompatActivity {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("自定义函数管理");
+            getSupportActionBar().setTitle("自定义函数包");
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
         tvEmpty     = findViewById(R.id.tv_empty);
         rvFunctions = findViewById(R.id.rv_functions);
         fabImport   = findViewById(R.id.fab_import);
+        fabImport.setCornerRadius(Math.round(getResources().getDisplayMetrics().density * 5));
 
         adapter = new FunctionAdapter(packages);
         rvFunctions.setLayoutManager(new LinearLayoutManager(this));
@@ -148,7 +151,7 @@ public class FunctionManagerActivity extends AppCompatActivity {
             }
 
             if (exists) {
-                new AlertDialog.Builder(this)
+                new SheetBuilder(this)
                         .setTitle("函数包已存在")
                         .setMessage("本地已有函数 " + info.name + "，是否覆盖？")
                         .setPositiveButton("覆盖", (d, w) -> doSave(info))
@@ -159,7 +162,7 @@ public class FunctionManagerActivity extends AppCompatActivity {
             }
 
         } catch (Exception e) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("导入失败")
                     .setMessage(e.getMessage())
                     .setPositiveButton("确定", null)
@@ -182,7 +185,7 @@ public class FunctionManagerActivity extends AppCompatActivity {
     // ─────────────────────────────────────────────────────────────────
 
     private void confirmDelete(CustomFunctionPackage.PackageInfo info) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this).destructive()
                 .setTitle("删除函数包")
                 .setMessage("确定要删除 " + info.name + "吗？此操作不可撤销。")
                 .setPositiveButton("删除", (d, w) -> {
@@ -201,7 +204,7 @@ public class FunctionManagerActivity extends AppCompatActivity {
     private void doExport(CustomFunctionPackage.PackageInfo info) {
         try {
             File exported = CustomFunctionPackage.exportToExportDir(info.name);
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("导出成功")
                     .setMessage("已导出到：\n" + exported.getAbsolutePath())
                     .setPositiveButton("确定", null)

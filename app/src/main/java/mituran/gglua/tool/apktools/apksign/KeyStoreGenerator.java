@@ -11,7 +11,9 @@ import org.spongycastle.jce.provider.BouncyCastleProvider;
 import org.spongycastle.operator.ContentSigner;
 import org.spongycastle.operator.jcajce.JcaContentSignerBuilder;
 
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -21,6 +23,8 @@ import java.security.Security;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.Date;
+
+import mituran.gglua.tool.storage.SafeFileWriter;
 
 /**
  * 密钥库生成器
@@ -52,8 +56,14 @@ public class KeyStoreGenerator {
     public boolean generateKeyStore(String keystorePath, String keystorePassword,
                                     String keyAlias, String keyPassword,
                                     String dnName, int validityYears) {
-        FileOutputStream fos = null;
         try {
+            if (keystorePath == null || keystorePath.trim().isEmpty()) {
+                throw new IllegalArgumentException("密钥库路径为空");
+            }
+            File destination = new File(keystorePath);
+            if (destination.exists()) {
+                throw new IOException("密钥库文件已存在，为保留原签名密钥已取消覆盖");
+            }
             Log.d(TAG, "开始生成密钥库...");
             Log.d(TAG, "密钥库路径: " + keystorePath);
             Log.d(TAG, "证书DN: " + dnName);
@@ -91,8 +101,12 @@ public class KeyStoreGenerator {
             Log.d(TAG, "密钥已添加到密钥库");
 
             // 5. 保存密钥库到文件
-            fos = new FileOutputStream(keystorePath);
-            keyStore.store(fos, keystorePassword.toCharArray());
+            ByteArrayOutputStream serializedKeyStore = new ByteArrayOutputStream();
+            keyStore.store(serializedKeyStore, keystorePassword.toCharArray());
+            if (destination.exists()) {
+                throw new IOException("密钥库文件已存在，为保留原签名密钥已取消覆盖");
+            }
+            SafeFileWriter.writeAtomic(destination, serializedKeyStore.toByteArray());
 
             Log.d(TAG, "密钥库已保存: " + keystorePath);
             return true;
@@ -101,14 +115,6 @@ public class KeyStoreGenerator {
             Log.e(TAG, "生成密钥库失败", e);
             e.printStackTrace();
             return false;
-        } finally {
-            if (fos != null) {
-                try {
-                    fos.close();
-                } catch (Exception e) {
-                    // ignore
-                }
-            }
         }
     }
 

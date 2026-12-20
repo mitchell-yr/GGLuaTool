@@ -1,7 +1,9 @@
 package mituran.gglua.tool.apktools.apksign;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
@@ -61,7 +63,7 @@ public class SignatureSelectionActivity extends Activity {
      * 显示签名选择对话框
      */
     private void showSignatureDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("选择签名方式");
 
         String[] options = {"使用默认测试签名", "使用自定义签名", "创建新签名"};
@@ -151,7 +153,7 @@ public class SignatureSelectionActivity extends Activity {
         }
 
         // 显示自定义签名列表
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("选择自定义签名");
 
         ListView listView = new ListView(this);
@@ -201,7 +203,7 @@ public class SignatureSelectionActivity extends Activity {
      * 显示配置选项菜单
      */
     private void showConfigOptions(final SignatureConfig.Config config, final int position) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle(config.name);
 
         String[] options = {"查看详情", "删除"};
@@ -226,7 +228,7 @@ public class SignatureSelectionActivity extends Activity {
      * 显示配置详情
      */
     private void showConfigDetails(SignatureConfig.Config config) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("签名详情");
 
         String details = "名称: " + config.name + "\n" +
@@ -243,7 +245,7 @@ public class SignatureSelectionActivity extends Activity {
      * 删除配置
      */
     private void deleteConfig(final SignatureConfig.Config config, final int position) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("确认删除");
         builder.setMessage("确定要删除签名配置 \"" + config.name + "\" 吗？");
 
@@ -268,7 +270,7 @@ public class SignatureSelectionActivity extends Activity {
      * 创建新签名
      */
     private void createNewSignature() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("创建新签名");
 
         String[] options = {"选择现有密钥库", "生成新密钥库"};
@@ -328,7 +330,7 @@ public class SignatureSelectionActivity extends Activity {
         keyPassEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         layout.addView(keyPassEdit);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("输入密钥库信息");
         builder.setView(layout);
 
@@ -412,7 +414,7 @@ public class SignatureSelectionActivity extends Activity {
         dnEdit.setText("CN=Android,O=MyOrg,C=CN");
         layout.addView(dnEdit);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("生成新密钥库");
         builder.setView(layout);
 
@@ -432,8 +434,22 @@ public class SignatureSelectionActivity extends Activity {
                     return;
                 }
 
+                if (filename.equals(".") || filename.equals("..") || filename.contains("/")
+                        || filename.contains("\\") || filename.contains(":")
+                        || filename.indexOf('\0') >= 0) {
+                    Toast.makeText(SignatureSelectionActivity.this,
+                            "文件名不能包含路径字符", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
                 // 生成密钥库路径
-                String keystorePath = "/sdcard/GGtool/keystore/" + filename;
+                File keystoreFile = new File("/sdcard/GGtool/keystore", filename);
+                if (keystoreFile.exists()) {
+                    Toast.makeText(SignatureSelectionActivity.this,
+                            "同名密钥库已存在，请更换文件名", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String keystorePath = keystoreFile.getAbsolutePath();
 
                 // 异步生成密钥库
                 executeGenerateKeystore(name, keystorePath, keystorePass, alias, keyPass, dn);
@@ -455,7 +471,7 @@ public class SignatureSelectionActivity extends Activity {
      */
     private void executeGenerateKeystore(String name, String path, String keystorePass, String alias, String keyPass, String dn) {
         final AlertDialog[] progressRef = new AlertDialog[1];
-        AlertDialog.Builder progressBuilder = new AlertDialog.Builder(this);
+        AlertDialog.Builder progressBuilder = new SheetBuilder(this);
         LinearLayout progressLayout = new LinearLayout(this);
         progressLayout.setOrientation(LinearLayout.HORIZONTAL);
         progressLayout.setGravity(android.view.Gravity.CENTER_VERTICAL);

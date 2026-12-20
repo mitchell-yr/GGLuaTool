@@ -1,5 +1,7 @@
 package mituran.gglua.tool.template;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.view.LayoutInflater;
@@ -44,20 +46,9 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
         Template template = templates.get(position);
 
         holder.nameText.setText(template.name);
-        holder.versionText.setText("版本: " + template.version);
-
-        // 显示语言标签
-        String lang = template.language != null ? template.language : "lua";
-        if ("cpp".equals(lang)) {
-            holder.languageText.setText("C++");
-            holder.languageText.setBackgroundColor(0x1F4CAF50);
-            holder.languageText.setTextColor(0xFF4CAF50);
-        } else {
-            holder.languageText.setText("Lua");
-            holder.languageText.setBackgroundColor(0x1F2196F3);
-            holder.languageText.setTextColor(0xFF2196F3);
-        }
-
+        holder.versionText.setText("v" + template.version);
+        holder.languageText.setText("cpp".equals(template.language) ? "C++" : "Lua");
+        holder.itemView.setOnClickListener(v -> editTemplate(template));
         holder.manageButton.setOnClickListener(v -> showManageMenu(v, template));
         holder.editButton.setOnClickListener(v -> editTemplate(template));
     }
@@ -70,7 +61,7 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
 
 
     private void showManageMenu(View view, Template template) {
-        PopupMenu popup = new PopupMenu(activity, view);
+        PopupMenu popup = new SheetBuilder.MenuSheet(activity, view, "模板操作");
         popup.getMenuInflater().inflate(R.menu.menu_manage, popup.getMenu());
 
         popup.setOnMenuItemClickListener(item -> {
@@ -95,7 +86,7 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
     }
 
     private void deleteTemplate(Template template) {
-        new AlertDialog.Builder(activity)
+        new SheetBuilder(activity).destructive()
                 .setTitle("删除模板")
                 .setMessage("确定要删除模板 \"" + template.name + "\" 吗？")
                 .setPositiveButton("删除", (dialog, which) -> {
@@ -120,20 +111,34 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
         EditText editText = new EditText(activity);
         editText.setText(template.name);
 
-        new AlertDialog.Builder(activity)
+        new SheetBuilder(activity)
                 .setTitle("重命名模板")
                 .setView(editText)
                 .setPositiveButton("确定", (dialog, which) -> {
                     String newName = editText.getText().toString().trim();
                     if (!newName.isEmpty() && !newName.equals(template.name)) {
                         File newFile = new File(template.file.getParent(), newName + ".json");
-                        if (template.file.renameTo(newFile)) {
+                        if (newFile.exists()) {
+                            Toast.makeText(activity, "同名模板已存在", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        try {
+                            mituran.gglua.tool.storage.SafeFileWriter.copyAtomic(template.file, newFile);
+                        } catch (Exception error) {
+                            Toast.makeText(activity, "重命名失败: " + error.getMessage(), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (template.file.delete()) {
                             template.name = newName;
                             template.file = newFile;
                             notifyDataSetChanged();
                             Toast.makeText(activity, "重命名成功", Toast.LENGTH_SHORT).show();
                         } else {
-                            Toast.makeText(activity, "重命名失败", Toast.LENGTH_SHORT).show();
+                            // The new copy is complete, while the original remains available.
+                            template.name = newName;
+                            template.file = newFile;
+                            notifyDataSetChanged();
+                            Toast.makeText(activity, "已复制为新名称，旧文件仍保留", Toast.LENGTH_LONG).show();
                         }
                     }
                 })
@@ -142,21 +147,17 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
     }
 
     private void copyTemplate(Template template) {
-        String newName = template.name + "_副本";
+        String baseName = template.name + "_副本";
+        String newName = baseName;
         File newFile = new File(template.file.getParent(), newName + ".json");
+        int suffix = 2;
+        while (newFile.exists()) {
+            newName = baseName + suffix++;
+            newFile = new File(template.file.getParent(), newName + ".json");
+        }
 
         try {
-            FileInputStream fis = new FileInputStream(template.file);
-            FileOutputStream fos = new FileOutputStream(newFile);
-
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = fis.read(buffer)) > 0) {
-                fos.write(buffer, 0, length);
-            }
-
-            fis.close();
-            fos.close();
+            mituran.gglua.tool.storage.SafeFileWriter.copyAtomic(template.file, newFile);
 
             ((TemplateManagerActivity) activity).loadTemplates();
             Toast.makeText(activity, "复制成功", Toast.LENGTH_SHORT).show();
@@ -171,6 +172,7 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
         intent.putExtra("template_name", template.name);
         intent.putExtra("template_version", template.version);
         intent.putExtra("template_code", template.code);
+        intent.putExtra("template_language", template.language);
         activity.startActivityForResult(intent, 2002);
     }
 
@@ -178,8 +180,8 @@ public class TemplateAdapter extends RecyclerView.Adapter<TemplateAdapter.ViewHo
         TextView nameText;
         TextView versionText;
         TextView languageText;
-        Button manageButton;
-        Button editButton;
+        View manageButton;
+        View editButton;
 
         ViewHolder(View view) {
             super(view);

@@ -1,62 +1,20 @@
 package mituran.gglua.tool.tutorial;
 
-import android.graphics.Color;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.Spannable;
-import android.text.SpannableString;
-import android.text.TextWatcher;
-import android.text.style.BackgroundColorSpan;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import android.widget.Button;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
-import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.navigation.NavigationView;
 
 import io.noties.markwon.Markwon;
-import mituran.gglua.tool.DraggableScrollBar;
 import mituran.gglua.tool.R;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class GGFunctionDocumentViewActivity extends AppCompatActivity {
 
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
-    private TextView contentTextView;
-    private RecyclerView chapterRecyclerView;
-    private TutorialChapterAdapter chapterAdapter;
     private Markwon markwon;
     private List<TutorialChapter> chapters;
-    private int currentChapterIndex = 0;
-    private ScrollView scrollView;
-    private DraggableScrollBar draggableScrollBar;
-
-    // 搜索相关
-    private MaterialCardView searchBar;
-    private EditText searchInput;
-    private ImageView searchPrev, searchNext, searchClose;
-    private TextView searchCounter;
-    private List<Integer> searchPositions = new ArrayList<>();
-    private int currentSearchIndex = -1;
-    private boolean isSearchingAllChapters = false;
-    private Button searchCurrentChapter, searchAllChapters;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,65 +24,25 @@ public class GGFunctionDocumentViewActivity extends AppCompatActivity {
         // 初始化Markwon
         markwon = Markwon.create(this);
 
-        // 初始化视图
-        initViews();
-
-        // 初始化教程章节
         initChapters();
-
-        // 设置适配器
-        setupRecyclerView();
-
-        // 显示第一章
-        displayChapter(0);
-
-        // 设置搜索功能
-        setupSearch();
+        groupHeadings();
+        new TutorialReader(this, "GG Lua 函数文档", chapters, markwon);
     }
 
-    private void initViews() {
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
-        getSupportActionBar().setTitle("GG修改器教程");
-
-        drawerLayout = findViewById(R.id.drawer_layout);
-        navigationView = findViewById(R.id.nav_view);
-        contentTextView = findViewById(R.id.content_text);
-        chapterRecyclerView = findViewById(R.id.chapter_recycler);
-        scrollView = findViewById(R.id.scroll_view);
-        draggableScrollBar = findViewById(R.id.draggable_scrollbar);
-
-        // 搜索相关视图
-        searchBar = findViewById(R.id.search_bar);
-        searchInput = findViewById(R.id.search_input);
-        searchPrev = findViewById(R.id.search_prev);
-        searchNext = findViewById(R.id.search_next);
-        searchClose = findViewById(R.id.search_close);
-        searchCounter = findViewById(R.id.search_counter);
-        searchCurrentChapter = findViewById(R.id.search_current_chapter);
-        searchAllChapters = findViewById(R.id.search_all_chapters);
-
-        // 工具栏点击打开侧边栏
-        toolbar.setNavigationOnClickListener(v -> drawerLayout.openDrawer(navigationView));
-
-        // 监听滚动，检测是否到达底部
-        scrollView.getViewTreeObserver().addOnScrollChangedListener(() -> {
-            View view = scrollView.getChildAt(scrollView.getChildCount() - 1);
-            int diff = (view.getBottom() - (scrollView.getHeight() + scrollView.getScrollY()));
-
-            // 如果滚动到底部（差值小于10像素）
-            if (diff <= 10 && diff >= 0) {
-                // 如果不是最后一章，显示提示或自动跳转
-                if (currentChapterIndex < chapters.size() - 1) {
-                    showNextChapterHint();
-                }
-            }
-        });
-
-        // 延迟绑定滚动条，确保视图已经测量完成
-        scrollView.post(() -> draggableScrollBar.attachToScrollView(scrollView));
+    /** Use the existing Markdown headings as the document index. */
+    private void groupHeadings() {
+        String document = chapters.get(0).getContent();
+        String[] entries = document.split("(?m)(?=^#### [a-zA-Z]|^## gg 符号常量)");
+        if (entries.length <= 1) return;
+        chapters.clear();
+        chapters.add(new TutorialChapter("前言与概论", entries[0]));
+        for (int i = 1; i < entries.length; i++) {
+            String entry = entries[i];
+            int end = entry.indexOf('\n');
+            String heading = end < 0 ? entry : entry.substring(0, end);
+            String title = heading.startsWith("#### ") ? "gg." + heading.substring(5).trim() : "符号常量";
+            chapters.add(new TutorialChapter(title, "# " + title + (end < 0 ? "" : entry.substring(end))));
+        }
     }
 
     private void initChapters() {
@@ -1497,280 +1415,5 @@ gg.toast('This is toast', true)
 **文档结束**
 """));
 //TODO:文档结束
-    }
-
-    private void setupRecyclerView() {
-        chapterRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        chapterAdapter = new TutorialChapterAdapter(chapters, position -> {
-            displayChapter(position);
-            drawerLayout.closeDrawers();
-        });
-        chapterRecyclerView.setAdapter(chapterAdapter);
-
-        // 设置搜索按钮
-        searchCurrentChapter.setOnClickListener(v -> {
-            isSearchingAllChapters = false;
-            showSearchBar();
-        });
-
-        searchAllChapters.setOnClickListener(v -> {
-            isSearchingAllChapters = true;
-            showSearchBar();
-        });
-    }
-
-    private void displayChapter(int index) {
-        if (index >= 0 && index < chapters.size()) {
-            currentChapterIndex = index;
-            TutorialChapter chapter = chapters.get(index);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            chapterAdapter.setSelectedPosition(index);
-            getSupportActionBar().setTitle(chapter.getTitle());
-
-            // 滚动到顶部
-            scrollView.post(() -> scrollView.smoothScrollTo(0, 0));
-
-            // 更新滚动条（内容渲染后）
-            contentTextView.post(() -> {
-                draggableScrollBar.invalidate();
-                draggableScrollBar.requestLayout();
-            });
-
-            // 如果正在搜索，重新执行搜索
-            if (searchBar.getVisibility() == View.VISIBLE) {
-                performSearch(searchInput.getText().toString());
-            }
-        }
-    }
-
-    private void showNextChapterHint() {
-        // 使用 Snackbar 显示提示
-        com.google.android.material.snackbar.Snackbar snackbar =
-                com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content),
-                        "已到达本章末尾",
-                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                );
-
-        snackbar.setAction("下一章", v -> {
-            displayChapter(currentChapterIndex + 1);
-        });
-
-        snackbar.setActionTextColor(getColor(R.color.purple_500));
-        snackbar.show();
-    }
-
-    private void setupSearch() {
-        // 搜索输入监听
-        searchInput.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                performSearch(s.toString());
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
-
-        // 上一个结果
-        searchPrev.setOnClickListener(v -> navigateSearch(-1));
-
-        // 下一个结果
-        searchNext.setOnClickListener(v -> navigateSearch(1));
-
-        // 关闭搜索
-        searchClose.setOnClickListener(v -> hideSearchBar());
-    }
-
-    private void showSearchBar() {
-        searchBar.setVisibility(View.VISIBLE);
-        searchInput.requestFocus();
-        // 显示软键盘
-        searchInput.postDelayed(() -> {
-            android.view.inputmethod.InputMethodManager imm =
-                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.showSoftInput(searchInput, 0);
-            }
-        }, 100);
-    }
-
-    private void hideSearchBar() {
-        searchBar.setVisibility(View.GONE);
-        searchInput.setText("");
-        searchPositions.clear();
-        currentSearchIndex = -1;
-
-        // 清除高亮 - 重新渲染markdown
-        TutorialChapter chapter = chapters.get(currentChapterIndex);
-        markwon.setMarkdown(contentTextView, chapter.getContent());
-
-        // 隐藏软键盘
-        android.view.inputmethod.InputMethodManager imm =
-                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
-        }
-    }
-
-    private void performSearch(String query) {
-        searchPositions.clear();
-        currentSearchIndex = -1;
-
-        if (query.isEmpty()) {
-            // 清除高亮 - 重新渲染markdown
-            TutorialChapter chapter = chapters.get(currentChapterIndex);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            searchPrev.setVisibility(View.GONE);
-            searchNext.setVisibility(View.GONE);
-            searchCounter.setVisibility(View.GONE);
-            return;
-        }
-
-        String content;
-        if (isSearchingAllChapters) {
-            // 全文搜索：搜索所有章节
-            StringBuilder allContent = new StringBuilder();
-            for (TutorialChapter chapter : chapters) {
-                allContent.append(chapter.getContent()).append("\n\n");
-            }
-            content = allContent.toString();
-        } else {
-            // 当前章节搜索
-            content = chapters.get(currentChapterIndex).getContent();
-        }
-
-        // 查找所有匹配位置
-        Pattern pattern = Pattern.compile(Pattern.quote(query), Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(content);
-
-        while (matcher.find()) {
-            searchPositions.add(matcher.start());
-        }
-
-        // 显示搜索结果
-        if (!searchPositions.isEmpty()) {
-            currentSearchIndex = 0;
-            highlightSearchResults(query);
-            updateSearchCounter();
-            searchPrev.setVisibility(View.VISIBLE);
-            searchNext.setVisibility(View.VISIBLE);
-            searchCounter.setVisibility(View.VISIBLE);
-        } else {
-            // 重新渲染markdown
-            TutorialChapter chapter = chapters.get(currentChapterIndex);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            searchPrev.setVisibility(View.GONE);
-            searchNext.setVisibility(View.GONE);
-            searchCounter.setVisibility(View.GONE);
-            Toast.makeText(this, "未找到匹配内容", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void highlightSearchResults(String query) {
-        TutorialChapter chapter = chapters.get(currentChapterIndex);
-        String content = contentTextView.getText().toString();
-        SpannableString spannableString = new SpannableString(content);
-
-        Pattern pattern = Pattern.compile(Pattern.quote(query), Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(content);
-
-        int index = 0;
-        while (matcher.find()) {
-            int start = matcher.start();
-            int end = matcher.end();
-
-            // 当前高亮项使用不同颜色
-            int color = (index == currentSearchIndex) ?
-                    Color.parseColor("#FF6200EE") : Color.parseColor("#FFBB86FC");
-
-            spannableString.setSpan(
-                    new BackgroundColorSpan(color),
-                    start,
-                    end,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            );
-            index++;
-        }
-
-        contentTextView.setText(spannableString);
-
-        // 滚动到当前高亮位置
-        if (currentSearchIndex >= 0 && currentSearchIndex < searchPositions.size()) {
-            scrollToPosition(searchPositions.get(currentSearchIndex));
-        }
-    }
-
-    private void navigateSearch(int direction) {
-        if (searchPositions.isEmpty()) return;
-
-        currentSearchIndex += direction;
-
-        // 循环导航
-        if (currentSearchIndex < 0) {
-            currentSearchIndex = searchPositions.size() - 1;
-        } else if (currentSearchIndex >= searchPositions.size()) {
-            currentSearchIndex = 0;
-        }
-
-        highlightSearchResults(searchInput.getText().toString());
-        updateSearchCounter();
-    }
-
-    private void updateSearchCounter() {
-        if (!searchPositions.isEmpty()) {
-            String counterText = String.format("%d/%d",
-                    currentSearchIndex + 1, searchPositions.size());
-            searchCounter.setText(counterText);
-        }
-    }
-
-    private void scrollToPosition(int position) {
-        // 计算字符位置对应的像素位置（近似）
-        float charHeight = contentTextView.getLineHeight();
-        int line = contentTextView.getLayout().getLineForOffset(position);
-        int scrollY = (int) (line * charHeight);
-
-        // 滚动到该位置（居中显示）
-        scrollView.smoothScrollTo(0, Math.max(0, scrollY - scrollView.getHeight() / 2));
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_tutorial, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-
-        if (id == R.id.action_search) {
-            // 显示搜索栏
-            isSearchingAllChapters = false;
-            showSearchBar();
-            return true;
-        } else if (id == R.id.action_exit) {
-            // 退出按钮
-            finish();
-            return true;
-        }
-
-        return super.onOptionsItemSelected(item);
-    }
-
-    @SuppressWarnings("deprecation")
-    @Override
-    public void onBackPressed() {
-        if (drawerLayout.isDrawerOpen(navigationView)) {
-            drawerLayout.closeDrawer(navigationView);
-        } else if (searchBar.getVisibility() == View.VISIBLE) {
-            hideSearchBar();
-        } else {
-            getOnBackPressedDispatcher().onBackPressed();
-        }
     }
 }

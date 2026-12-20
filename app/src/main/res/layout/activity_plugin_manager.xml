@@ -1,31 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical">
-
-    <com.google.android.material.appbar.AppBarLayout
+    android:orientation="vertical"
+    android:fitsSystemWindows="true">
+    <androidx.appcompat.widget.Toolbar
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar">
-
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
-            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
-            app:title="插件管理" />
-
-    </com.google.android.material.appbar.AppBarLayout>
-
+        android:layout_height="54dp"
+        android:id="@+id/toolbar" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="76dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="20dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="已安装"
+            android:textSize="23sp"
+            android:textColor="@color/ink"
+            android:textStyle="bold" />
+        <mituran.gglua.tool.BlueprintView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:layout_marginStart="22dp" />
+    </LinearLayout>
     <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler_view"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:padding="8dp"
-        android:clipToPadding="false" />
-
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:id="@+id/recycler_view" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="52dp"
+        android:text="插件功能文档"
+        android:textSize="15sp"
+        android:textColor="@color/accent_blue"
+        android:drawableStart="@drawable/bp_circlehelp"
+        android:drawablePadding="10dp"
+        android:paddingStart="20dp"
+        android:gravity="center_vertical"
+        android:id="@+id/plugin_help" />
 </LinearLayout>

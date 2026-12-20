@@ -58,6 +58,25 @@ public class ExpandableBlockTypeAdapter extends RecyclerView.Adapter<RecyclerVie
         }
     }
 
+    void filter(String query) {
+        String key = query.trim().toLowerCase(java.util.Locale.ROOT);
+        expandableItems.clear();
+        for (CodeBlockTypeItem category : categories) {
+            if (key.isEmpty()) {
+                category.setExpanded(false);
+                expandableItems.add(new ExpandableItem(category));
+                continue;
+            }
+            boolean group = category.getCategoryName().toLowerCase(java.util.Locale.ROOT).contains(key);
+            for (DynamicCodeBlockType block : category.getBlockTypes()) {
+                if (group || block.getDisplayName().toLowerCase(java.util.Locale.ROOT).contains(key)) {
+                    expandableItems.add(new ExpandableItem(category, block));
+                }
+            }
+        }
+        notifyDataSetChanged();
+    }
+
     @Override
     public int getItemViewType(int position) {
         return expandableItems.get(position).isCategory ? TYPE_CATEGORY : TYPE_BLOCK;
@@ -86,10 +105,11 @@ public class ExpandableBlockTypeAdapter extends RecyclerView.Adapter<RecyclerVie
             CodeBlockTypeItem category = item.category;
 
             categoryHolder.categoryName.setText(category.getCategoryName());
-            categoryHolder.expandIcon.setText(category.isExpanded() ? "▼" : "▶");
+            categoryHolder.expandIcon.setText(category.isExpanded() ? "−" : "+");
 
             categoryHolder.itemView.setOnClickListener(v -> {
-                toggleCategory(position);
+                int current = holder.getBindingAdapterPosition();
+                if (current != RecyclerView.NO_POSITION) toggleCategory(current);
             });
 
         } else if (holder instanceof BlockTypeViewHolder) {
@@ -97,7 +117,7 @@ public class ExpandableBlockTypeAdapter extends RecyclerView.Adapter<RecyclerVie
             DynamicCodeBlockType blockType = item.blockType;
 
             blockHolder.blockName.setText(blockType.getDisplayName());
-            blockHolder.blockContainer.setBackgroundColor(Color.parseColor(blockType.getColor()));
+            blockHolder.blockContainer.setBackgroundColor(BlockRowView.tint(blockType.toCodeBlockType()));
 
             blockHolder.itemView.setOnClickListener(v -> {
                 if (listener != null) {

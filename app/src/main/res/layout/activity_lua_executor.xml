@@ -1,165 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F5F5F5">
-
-    <!-- 标题栏 -->
+    android:fitsSystemWindows="true"
+    android:background="@color/white">
     <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="#FF6200EE"
-        android:elevation="4dp"
-        app:title="Lua 脚本执行器"
-        app:titleTextColor="@android:color/white" />
-
-    <!-- 脚本信息卡片 -->
-    <com.google.android.material.card.MaterialCardView
+        android:layout_height="56dp"
+        app:title="Lua 虚拟机"
+        app:navigationIcon="@drawable/bp_arrowleft"
+        android:id="@+id/toolbar" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="12dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="2dp">
-
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="10dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="当前脚本"
+            android:textSize="14sp"
+            android:textColor="@color/muted"
+            android:paddingTop="22dp" />
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
+            android:layout_height="64dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="未选择脚本"
+                android:textSize="17sp"
+                android:textColor="@color/ink"
+                android:layout_weight="1"
+                android:typeface="monospace"
+                android:drawableStart="@drawable/bp_filecode"
+                android:drawablePadding="10dp"
+                android:ellipsize="middle"
+                android:maxLines="1"
+                android:id="@+id/tv_script_name" />
+            <com.google.android.material.button.MaterialButton
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="选择脚本"
+                android:id="@+id/btn_select_script"
+                style="@style/BpLink" />
+        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="当前脚本"
-                android:textColor="#666666"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tv_script_name"
-                android:layout_width="match_parent"
+                android:text="执行日志"
+                android:textSize="18sp"
+                android:textColor="@color/ink"
+                android:textStyle="bold" />
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:background="@color/hairline"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp" />
+            <com.google.android.material.button.MaterialButton
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="未选择脚本"
-                android:textColor="#333333"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:ellipsize="end"
-                android:maxLines="1" />
-
+                android:text="清空"
+                android:id="@+id/btn_clear_log"
+                style="@style/BpLink" />
         </LinearLayout>
-
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- 控制按钮 -->
+    </LinearLayout>
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls"
+        android:id="@+id/scroll_log"
+        android:layout_weight="1">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="14sp"
+            android:textColor="@color/ink"
+            android:textIsSelectable="true"
+            android:typeface="monospace"
+            android:lineSpacingExtra="6dp"
+            android:paddingHorizontal="20dp"
+            android:id="@+id/tv_log_output" />
+    </ScrollView>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingBottom="8dp">
-
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="14dp"
+        android:gravity="center_vertical">
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_select_script"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="6dp"
-            android:text="选择脚本"
-            android:textColor="@android:color/white"
-            app:backgroundTint="#FF6200EE"
-            app:cornerRadius="8dp"
-            app:icon="@android:drawable/ic_menu_upload"
-            app:iconTint="@android:color/white" />
-
-        <com.google.android.material.button.MaterialButton
+            android:text="运行脚本"
             android:id="@+id/btn_run_script"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="6dp"
-            android:text="运行"
-            android:textColor="@android:color/white"
-            android:enabled="false"
-            app:backgroundTint="#4CAF50"
-            app:cornerRadius="8dp"
-            app:icon="@android:drawable/ic_media_play"
-            app:iconTint="@android:color/white" />
-
+            android:layout_weight="1.65"
+            style="@style/BpPrimary" />
     </LinearLayout>
-
-    <!-- 日志窗口卡片 -->
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginBottom="12dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="2dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
-
-            <!-- 日志标题栏 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="#F0F0F0"
-                android:orientation="horizontal"
-                android:padding="12dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="执行日志"
-                    android:textColor="#333333"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_clear_log"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:minWidth="0dp"
-                    android:text="清空"
-                    android:textColor="#FF6200EE"
-                    android:textSize="12sp"
-                    app:icon="@android:drawable/ic_menu_delete"
-                    app:iconSize="16dp"
-                    app:iconTint="#FF6200EE" />
-
-            </LinearLayout>
-
-            <!-- 日志内容 -->
-            <ScrollView
-                android:id="@+id/scroll_log"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@android:color/white">
-
-                <TextView
-                    android:id="@+id/tv_log_output"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:padding="12dp"
-                    android:text=""
-                    android:textColor="#333333"
-                    android:textIsSelectable="true"
-                    android:textSize="12sp" />
-
-            </ScrollView>
-
-        </LinearLayout>
-
-    </com.google.android.material.card.MaterialCardView>
-
 </LinearLayout>

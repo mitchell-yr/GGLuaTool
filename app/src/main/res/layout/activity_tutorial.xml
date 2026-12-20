@@ -1,130 +1,211 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/drawer_layout"
-    android:fitsSystemWindows="true"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <!-- 主内容区 -->
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:fitsSystemWindows="true"
+    android:background="@color/white">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
-
+        android:orientation="vertical"
+        android:id="@+id/nav_view">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="18dp">
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_arrowleft"
+                android:contentDescription="返回"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/index_back" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="19sp"
+                android:textColor="@color/ink"
+                android:layout_weight="1"
+                android:textStyle="bold"
+                android:layout_marginStart="8dp"
+                android:id="@+id/index_title" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="13sp"
+                android:textColor="@color/muted"
+                android:id="@+id/chapter_total" />
+        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp">
+            <EditText
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="搜索章节或正文"
+                android:textSize="15sp"
+                android:minHeight="48dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/muted"
+                android:background="@drawable/bp_underline"
+                android:paddingVertical="10dp"
+                android:id="@+id/directory_query"
+                android:drawableStart="@drawable/bp_search"
+                android:drawablePadding="12dp"
+                android:layout_marginTop="12dp" />
+            <mituran.gglua.tool.BlueprintView
+                android:layout_width="match_parent"
+                android:layout_height="132dp"
+                android:visibility="gone"
+                android:layout_marginTop="12dp"
+                android:id="@+id/tutorial_art" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="章节目录"
+                    android:textSize="18sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold" />
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="没有找到匹配的章节"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:gravity="center"
+                android:paddingVertical="28dp"
+                android:visibility="gone"
+                android:id="@+id/no_chapter" />
+        </LinearLayout>
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/chapter_recycler"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:paddingHorizontal="20dp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:id="@+id/reader_body"
+        android:visibility="gone">
         <com.google.android.material.appbar.AppBarLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar">
-
+            android:background="@color/white"
+            app:elevation="0dp">
             <androidx.appcompat.widget.Toolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                android:background="@color/purple_500"
-                app:popupTheme="@style/ThemeOverlay.AppCompat.Light"/>
+                android:layout_height="54dp"
+                android:background="@color/white"
+                app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+                app:titleTextColor="@color/ink"
+                app:subtitleTextColor="@color/muted"
+                app:navigationIconTint="@color/ink"
+                android:elevation="0dp" />
         </com.google.android.material.appbar.AppBarLayout>
-
         <!-- 搜索栏 -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/search_bar"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="8dp"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="4dp"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:visibility="gone"
+            android:id="@+id/search_bar">
+            <EditText
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="4dp"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_search"
-                    android:padding="8dp"
-                    app:tint="@color/purple_500"/>
-
-                <EditText
-                    android:id="@+id/search_input"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="搜索内容..."
-                    android:background="@android:color/transparent"
-                    android:textSize="14sp"
-                    android:maxLines="1"
-                    android:imeOptions="actionSearch"/>
-
-                <ImageView
-                    android:id="@+id/search_prev"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_arrow_up"
-                    android:padding="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="@color/purple_500"
-                    android:visibility="gone"/>
-
-                <ImageView
-                    android:id="@+id/search_next"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_arrow_down"
-                    android:padding="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="@color/purple_500"
-                    android:visibility="gone"/>
-
-                <TextView
-                    android:id="@+id/search_counter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary"
-                    android:visibility="gone"/>
-
-                <ImageView
-                    android:id="@+id/search_close"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/ic_close"
-                    android:padding="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:tint="@color/text_secondary"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
+                android:hint="在本章中查找"
+                android:textSize="15sp"
+                android:minHeight="48dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/muted"
+                android:background="@drawable/bp_underline"
+                android:paddingVertical="10dp"
+                android:id="@+id/search_input"
+                android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="13sp"
+                android:textColor="@color/muted"
+                android:id="@+id/search_counter" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_arrowup"
+                android:contentDescription="上一处"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/search_prev" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_arrowdown"
+                android:contentDescription="下一处"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/search_next" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_x"
+                android:contentDescription="关闭搜索"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/search_close" />
+        </LinearLayout>
         <!-- 主浏览区域 - 添加可拖动滚动条 -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
+            android:layout_height="0dp"
+            android:layout_weight="1">
             <ScrollView
                 android:id="@+id/scroll_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="#FAFAFA"
+                android:background="@color/white"
                 android:scrollbars="none"
                 android:paddingEnd="20dp">
-
                 <TextView
                     android:id="@+id/content_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
                     android:textSize="16sp"
-                    android:textColor="#212121"
-                    android:lineSpacingMultiplier="1.5"/>
+                    android:textColor="@color/ink"
+                    android:lineSpacingMultiplier="1.25" />
             </ScrollView>
-
             <!-- 可拖动的滚动条 -->
             <mituran.gglua.tool.DraggableScrollBar
                 android:id="@+id/draggable_scrollbar"
@@ -134,92 +215,33 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp"
                 android:layout_marginEnd="2dp"
-                android:background="@android:color/transparent"/>
+                android:background="@android:color/transparent" />
         </FrameLayout>
-    </LinearLayout>
-
-    <!-- 侧边栏 -->
-    <com.google.android.material.navigation.NavigationView
-        android:id="@+id/nav_view"
-        android:layout_width="280dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:background="#FFFFFF"
-        android:fitsSystemWindows="true">
-
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hairline" />
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
-
-            <!-- 侧边栏头部 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="180dp"
-                android:background="@drawable/nav_header_bg"
-                android:gravity="bottom"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <ImageView
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
-                    android:src="@drawable/ic_gg_logo"
-                    android:layout_marginBottom="8dp"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="GameGuardian"
-                    android:textColor="#FFFFFF"
-                    android:textSize="20sp"
-                    android:textStyle="bold"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="教程目录"
-                    android:textColor="#E0E0E0"
-                    android:textSize="14sp"
-                    android:layout_marginTop="4dp"/>
-            </LinearLayout>
-
-            <!-- 搜索选项 -->
-            <LinearLayout
-                android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="14dp"
+            android:gravity="center_vertical">
+            <Button
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="12dp"
-                android:background="#F5F5F5">
-
-                <Button
-                    android:id="@+id/search_current_chapter"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_weight="1"
-                    android:text="搜索当前"
-                    android:textSize="12sp"
-                    android:layout_marginEnd="4dp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"/>
-
-                <Button
-                    android:id="@+id/search_all_chapters"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_weight="1"
-                    android:text="全文搜索"
-                    android:textSize="12sp"
-                    android:layout_marginStart="4dp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"/>
-            </LinearLayout>
-
-            <!-- 章节列表 -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/chapter_recycler"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"/>
+                android:text="上一章"
+                android:id="@+id/chapter_prev"
+                android:layout_weight="1"
+                style="@style/BpSecondary" />
+            <Button
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="下一章"
+                android:id="@+id/chapter_next"
+                android:layout_weight="1.65"
+                style="@style/BpPrimary" />
         </LinearLayout>
-    </com.google.android.material.navigation.NavigationView>
-</androidx.drawerlayout.widget.DrawerLayout>
+    </LinearLayout>
+</LinearLayout>

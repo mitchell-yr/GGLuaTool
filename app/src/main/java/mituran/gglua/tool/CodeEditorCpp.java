@@ -1,6 +1,6 @@
 package mituran.gglua.tool;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -69,7 +69,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     private CodeEditor codeEditor;
     private LinearLayout symbolContainer;
 
-    private DrawerLayout drawerLayout;
+    private android.app.Dialog logSheet;
     private TextView logTextView;
     private ScrollView logScrollView;
     private StringBuilder logBuilder = new StringBuilder();
@@ -101,7 +101,6 @@ public class CodeEditorCpp extends AppCompatActivity {
         btnLog = findViewById(R.id.btn_log);
 
         symbolContainer = findViewById(R.id.symbol_container);
-        drawerLayout = findViewById(R.id.drawer_layout);
         logTextView = findViewById(R.id.log_text_view);
         logScrollView = findViewById(R.id.log_scroll_view);
 
@@ -110,6 +109,8 @@ public class CodeEditorCpp extends AppCompatActivity {
         Bundle bundle = getIntent().getExtras();
         path = bundle.getString("path") + "/code.cpp";
         dirPath = bundle.getString("path");
+        ((android.widget.TextView) findViewById(R.id.editor_project)).setText(new java.io.File(dirPath).getName());
+        findViewById(R.id.editor_back).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         String codeTextTemp = readFileFromExternalStorage(path);
 
         codeEditor = findViewById(R.id.editor);
@@ -122,7 +123,7 @@ public class CodeEditorCpp extends AppCompatActivity {
                     )
             );
             var themeRegistry = ThemeRegistry.getInstance();
-            var name = "solarized-light";
+            var name = "blueprint";
             var themeAssetsPath = "textmate/" + name + ".json";
             var model = new ThemeModel(
                     IThemeSource.fromInputStream(
@@ -137,6 +138,7 @@ public class CodeEditorCpp extends AppCompatActivity {
             GrammarRegistry.getInstance().loadGrammars("textmate/language.json");
 
             codeEditor.setColorScheme(TextMateColorScheme.create(ThemeRegistry.getInstance()));
+            EditorChrome.theme(codeEditor, name);
 
             var languageScopeName = "source.cpp";
             var language = TextMateLanguage.create(
@@ -148,14 +150,16 @@ public class CodeEditorCpp extends AppCompatActivity {
             throw new RuntimeException(e);
         }
         codeEditor.setPinLineNumber(true);
+        EditorChrome.attach(this, codeEditor);
 
         loadEditorSettings();
         initSymbolBar();
         initTemplates();
 
         btnSave.setOnClickListener(v -> {
-            saveData(codeEditor.getText().toString(), dirPath, "/code.cpp");
-            Toast.makeText(CodeEditorCpp.this, "保存成功", Toast.LENGTH_SHORT).show();
+            if (saveData(codeEditor.getText().toString(), dirPath, "/code.cpp")) {
+                Toast.makeText(CodeEditorCpp.this, "保存成功", Toast.LENGTH_SHORT).show();
+            } else showSaveFailure(false);
         });
 
         btnTutorial.setOnClickListener(v -> {
@@ -164,7 +168,7 @@ public class CodeEditorCpp extends AppCompatActivity {
 
         btnUndo.setOnClickListener(v -> codeEditor.undo());
 
-        btnFind.setOnClickListener(v -> codeEditor.beginSearchMode());
+        btnFind.setOnClickListener(v -> EditorFind.show(CodeEditorCpp.this, codeEditor, true));
 
         btnRedo.setOnClickListener(v -> codeEditor.redo());
 
@@ -178,7 +182,7 @@ public class CodeEditorCpp extends AppCompatActivity {
 
         btnCompile.setOnClickListener(v -> startCompile());
 
-        btnLog.setOnClickListener(v -> openLogDrawer());
+        btnLog.setOnClickListener(v -> openLogSheet());
 
         findViewById(R.id.btn_clear_log).setOnClickListener(v -> {
             logBuilder.setLength(0);
@@ -227,8 +231,8 @@ public class CodeEditorCpp extends AppCompatActivity {
         boolean wordWrap = prefs.getBoolean(PREF_WORD_WRAP, false);
         codeEditor.setWordwrap(wordWrap);
 
-        String theme = prefs.getString(PREF_THEME, "solarized-light");
-        if (!theme.equals("solarized-light")) {
+        String theme = prefs.getString(PREF_THEME, "blueprint");
+        if (!theme.equals("blueprint")) {
             applyTheme(theme);
         }
     }
@@ -246,10 +250,11 @@ public class CodeEditorCpp extends AppCompatActivity {
         for (String symbol : symbols) {
             Button btn = new Button(this);
             btn.setText(symbol);
-            btn.setTextColor(Color.WHITE);
+            btn.setTextColor(getColor(R.color.ink));
             btn.setBackgroundColor(Color.TRANSPARENT);
             btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            btn.setPadding(35, 4, 35, 4);
+            int pad = Math.round(14 * getResources().getDisplayMetrics().density);
+            btn.setPadding(pad, 0, pad, 0);
             btn.setAllCaps(false);
             btn.setMinHeight(0);
             btn.setMinWidth(0);
@@ -301,7 +306,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showEditMenu(View anchor) {
-        PopupMenu popupMenu = new PopupMenu(this, anchor);
+        PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑");
         popupMenu.getMenu().add(0, 1, 0, "全选");
         popupMenu.getMenu().add(0, 2, 0, "跳转到行");
 
@@ -320,7 +325,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showManageMenu(View anchor) {
-        PopupMenu popupMenu = new PopupMenu(this, anchor);
+        PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑器菜单");
 
         popupMenu.getMenu().add(0, 2, 0, "另存为");
         popupMenu.getMenu().add(0, 3, 0, "导入模板");
@@ -399,7 +404,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showGotoLineDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("行号跳转");
 
         final EditText input = new EditText(this);
@@ -438,17 +443,17 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showThemeSettings() {
-        String[] themeNames = {"Solarized Light", "Quiet light", "Monokai"};
-        String[] themeAssets = {"solarized-light", "quietlight", "Monokai"};
+        String[] themeNames = {"工程蓝图", "Solarized Light", "Quiet light", "Monokai"};
+        String[] themeAssets = {"blueprint", "solarized-light", "quietlight", "Monokai"};
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String currentTheme = prefs.getString(PREF_THEME, "solarized-light");
+        String currentTheme = prefs.getString(PREF_THEME, "blueprint");
         int currentIndex = 0;
         for (int i = 0; i < themeAssets.length; i++) {
             if (themeAssets[i].equals(currentTheme)) { currentIndex = i; break; }
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择主题")
                 .setSingleChoiceItems(themeNames, currentIndex, null)
                 .setPositiveButton("应用", (dialog, which) -> {
@@ -476,6 +481,7 @@ public class CodeEditorCpp extends AppCompatActivity {
             themeRegistry.loadTheme(model);
             ThemeRegistry.getInstance().setTheme(themeName);
             codeEditor.setColorScheme(TextMateColorScheme.create(ThemeRegistry.getInstance()));
+            EditorChrome.theme(codeEditor, themeName);
         } catch (Exception e) {
             Toast.makeText(this, "主题切换失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
             Log.e("ThemeSwitch", "切换主题失败", e);
@@ -484,7 +490,7 @@ public class CodeEditorCpp extends AppCompatActivity {
 
     private void showFontSizeDialog() {
         String[] sizes = {"12", "14", "16", "18", "20", "22", "24"};
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择字体大小")
                 .setItems(sizes, (dialog, which) -> {
                     float size = Float.parseFloat(sizes[which]);
@@ -512,7 +518,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showAboutDialog() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("关于")
                 .setMessage("C++代码编辑器")
                 .setPositiveButton("确定", null)
@@ -520,25 +526,54 @@ public class CodeEditorCpp extends AppCompatActivity {
     }
 
     private void showExitDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("退出应用");
-        builder.setMessage("退出后未保存的内容改动将无效，您确定要退出吗?");
+        AlertDialog.Builder builder = new SheetBuilder(this);
+        builder.setTitle("退出编辑器？");
+        builder.setMessage("是否在退出前保存本次修改？");
 
         builder.setPositiveButton("保存并退出", (dialog, which) ->
                 saveDataAndExit(codeEditor.getText().toString(), dirPath, "/code.cpp"));
-        builder.setNegativeButton("直接退出", (dialog, which) -> finish());
+        builder.setNegativeButton("放弃更改", (dialog, which) -> finish());
         builder.setNeutralButton("取消", (dialog, which) -> dialog.dismiss());
         builder.show();
     }
 
     private void saveDataAndExit(String textToWrite, String folderName, String fileName) {
-        saveData(textToWrite, folderName, fileName);
-        finish();
+        if (saveData(textToWrite, folderName, fileName)) finish();
+        else showSaveFailure(true);
     }
 
-    private void saveData(String textToWrite, String folderName, String fileName) {
-        writeToFile(textToWrite, folderName, fileName);
+    private void showSaveFailure(boolean exitAfterSave) {
+        if (isFinishing() || isDestroyed()) return;
+        new SheetBuilder(this).setTitle("文件未能保存")
+                .setMessage("当前编辑内容还在，请检查存储权限和剩余空间。也可以先复制代码，再返回编辑。")
+                .setNegativeButton("返回编辑", null)
+                .setNeutralButton("复制代码", (dialog, which) -> {
+                    android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("code", codeEditor.getText().toString()));
+                })
+                .setPositiveButton("重试保存", (dialog, which) -> {
+                    if (saveData(codeEditor.getText().toString(), dirPath, "/code.cpp")) {
+                        if (exitAfterSave) finish();
+                        else Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
+                    } else showSaveFailure(exitAfterSave);
+                }).show();
+    }
+
+    private boolean saveData(String textToWrite, String folderName, String fileName) {
+        try {
+            String relativeName = fileName;
+            while (relativeName.startsWith("/") || relativeName.startsWith("\\")) {
+                relativeName = relativeName.substring(1);
+            }
+            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(
+                    new File(folderName, relativeName),
+                    textToWrite.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException | SecurityException error) {
+            Toast.makeText(this, "保存失败，请检查存储权限和剩余空间", Toast.LENGTH_LONG).show();
+            return false;
+        }
         updateProjectLastModified(folderName);
+        return true;
     }
 
     private void updateProjectLastModified(String projectPath) {
@@ -549,9 +584,8 @@ public class CodeEditorCpp extends AppCompatActivity {
                 if (content != null) {
                     JSONObject json = new JSONObject(content);
                     json.put("lastModified", System.currentTimeMillis());
-                    FileOutputStream fos = new FileOutputStream(infoFile);
-                    fos.write(json.toString().getBytes());
-                    fos.close();
+                    mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(infoFile,
+                            json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
         } catch (Exception e) {
@@ -589,27 +623,15 @@ public class CodeEditorCpp extends AppCompatActivity {
         return stringBuilder.toString();
     }
 
-    private void writeToFile(String textToWrite, String folderName, String fileName) {
-        try {
-            File file = new File(folderName, fileName);
-            FileOutputStream fos = new FileOutputStream(file);
-            fos.write(textToWrite.getBytes());
-            fos.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
     private void performBackup(boolean showToast) {
         try {
             String timestamp = new java.text.SimpleDateFormat(
-                    "yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(new java.util.Date());
+                    "yyyyMMdd_HHmmss_SSS", java.util.Locale.ROOT).format(new java.util.Date());
             String backupFileName = "code_backup_" + timestamp + ".cpp";
             File backupFile = new File(dirPath, backupFileName);
             String content = codeEditor.getText().toString();
-            FileOutputStream fos = new FileOutputStream(backupFile);
-            fos.write(content.getBytes("UTF-8"));
-            fos.close();
+            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(backupFile,
+                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (showToast) {
                 Toast.makeText(this, "备份成功：" + backupFileName, Toast.LENGTH_SHORT).show();
             }
@@ -722,7 +744,7 @@ public class CodeEditorCpp extends AppCompatActivity {
     private void startCompile() {
         // 检查 C4droid 是否已安装
         if (!CppCompiler.isC4droidInstalled(this)) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("C4droid 未安装")
                     .setMessage("编译 C++ 代码需要安装 C4droid 应用。\n\n请先安装 C4droid 后再使用此功能。")
                     .setPositiveButton("确定", null)
@@ -749,7 +771,7 @@ public class CodeEditorCpp extends AppCompatActivity {
         appendLog("输出路径: " + outputPath);
         appendLog("MemoryTools.h: " + CppCompiler.getMemoryToolsPath());
         appendLog("-------------------------------");
-        openLogDrawer();
+        openLogSheet();
 
         // 禁用编译按钮
         btnCompile.setEnabled(false);
@@ -764,7 +786,7 @@ public class CodeEditorCpp extends AppCompatActivity {
                 appendLog("输出文件: " + outputPath);
 
                 // 询问是否导出
-                new AlertDialog.Builder(CodeEditorCpp.this)
+                new SheetBuilder(CodeEditorCpp.this)
                         .setTitle("编译成功")
                         .setMessage("输出文件:\n" + outputPath + "\n\n是否查看文件？")
                         .setPositiveButton("查看", (dialog, which) -> {
@@ -808,8 +830,20 @@ public class CodeEditorCpp extends AppCompatActivity {
         });
     }
 
-    private void openLogDrawer() {
-        drawerLayout.openDrawer(GravityCompat.END);
+    private void openLogSheet() {
+        if (isFinishing() || isDestroyed()) return;
+        if (logSheet == null) {
+            View panel = findViewById(R.id.log_drawer);
+            ((android.view.ViewGroup) panel.getParent()).removeView(panel);
+            panel.setVisibility(View.VISIBLE);
+            View scroll = panel.findViewById(R.id.log_scroll_view);
+            scroll.getLayoutParams().height = Math.round(getResources().getDisplayMetrics().heightPixels * .36f);
+            logSheet = new android.app.Dialog(this, R.style.BlueprintDialog);
+            logSheet.setContentView(panel);
+        }
+        if (logSheet.isShowing()) return;
+        logSheet.show();
+        SheetBuilder.position(logSheet, false);
     }
 
     private void copyLogToClipboard() {
@@ -823,6 +857,7 @@ public class CodeEditorCpp extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (logSheet != null) logSheet.dismiss();
         super.onDestroy();
         if (autoSaveHandler != null && autoSaveRunnable != null) {
             autoSaveHandler.removeCallbacks(autoSaveRunnable);
@@ -892,33 +927,10 @@ public class CodeEditorCpp extends AppCompatActivity {
                 templateNames[i] = templates.get(i).toString();
             }
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle("选择模板");
-            builder.setItems(templateNames, (dialog, which) -> {
-                Template selectedTemplate = templates.get(which);
-                showPositionDialog(selectedTemplate);
+            SheetBuilder.chooseTemplate(context, "C++", templateNames, (index, atCursor) -> {
+                if (listener != null) listener.onTemplateSelected(templates.get(index),
+                        atCursor ? InsertPosition.CURSOR : InsertPosition.HEAD);
             });
-            builder.setNegativeButton("取消", null);
-            builder.show();
-        }
-
-        private void showPositionDialog(final Template template) {
-            String[] positions = {
-                    InsertPosition.CURSOR.getDisplayName(),
-                    InsertPosition.HEAD.getDisplayName()
-            };
-
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle("选择插入位置");
-            builder.setItems(positions, (dialog, which) -> {
-                InsertPosition position = (which == 0) ?
-                        InsertPosition.CURSOR : InsertPosition.HEAD;
-                if (listener != null) {
-                    listener.onTemplateSelected(template, position);
-                }
-            });
-            builder.setNegativeButton("取消", null);
-            builder.show();
         }
     }
 }

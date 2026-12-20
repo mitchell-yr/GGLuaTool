@@ -1,52 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/visual_editor_bg">
-
-    <!-- 自定义ActionBar -->
+    android:background="@color/white"
+    android:fitsSystemWindows="true">
     <mituran.gglua.tool.VisualLuaScriptEditor.luaksh.CustomActionBar
-        android:id="@+id/custom_action_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:elevation="4dp" />
-
-    <!-- 标签页区域（横向滚动） -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/tab_recycler_view"
+        android:id="@+id/custom_action_bar" />
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/visual_editor_surface"
-        android:elevation="2dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:clipToPadding="false" />
-
-    <!-- 分隔线 -->
+        android:layout_height="44dp"
+        android:orientation="horizontal">
+        <androidx.recyclerview.widget.RecyclerView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:id="@+id/tab_recycler_view" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_plus"
+            android:contentDescription="新建函数"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/btn_define_function" />
+    </LinearLayout>
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/visual_editor_divider" />
-
-    <!-- 代码块区域（整体横向+纵向滚动） -->
-    <HorizontalScrollView
+        android:background="@color/hairline" />
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:scrollbars="horizontal"
-        android:fillViewport="false">
-
-        <mituran.gglua.tool.VisualLuaScriptEditor.luaksh.FixedWidthRecyclerView
-            android:id="@+id/code_block_recycler_view"
-            android:layout_width="wrap_content"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="4dp"
+            android:scrollbars="vertical"
+            android:paddingVertical="8dp"
             android:clipToPadding="false"
-            android:scrollbars="vertical" />
-
-    </HorizontalScrollView>
-
+            android:id="@+id/code_block_recycler_view" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="点击下方「＋ 插入」添加第一条语句"
+            android:textSize="15sp"
+            android:textColor="@color/muted"
+            android:layout_gravity="center"
+            android:id="@+id/block_empty" />
+    </FrameLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingEnd="14dp"
+        android:background="@drawable/bp_bar">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="上移"
+            android:textSize="12sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:drawableTop="@drawable/bp_arrowup"
+            android:drawablePadding="3dp"
+            android:paddingVertical="10dp"
+            android:id="@+id/block_up" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="下移"
+            android:textSize="12sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:drawableTop="@drawable/bp_arrowdown"
+            android:drawablePadding="3dp"
+            android:paddingVertical="10dp"
+            android:id="@+id/block_down" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="编辑"
+            android:textSize="12sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:drawableTop="@drawable/bp_pencil"
+            android:drawablePadding="3dp"
+            android:paddingVertical="10dp"
+            android:id="@+id/block_edit" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="更多"
+            android:textSize="12sp"
+            android:textColor="@color/ink"
+            android:gravity="center"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:drawableTop="@drawable/bp_ellipsis"
+            android:drawablePadding="3dp"
+            android:paddingVertical="10dp"
+            android:id="@+id/block_more" />
+        <TextView
+            android:layout_width="96dp"
+            android:layout_height="46dp"
+            android:text="＋  插入"
+            android:textSize="15sp"
+            android:textColor="@color/white"
+            android:gravity="center"
+            android:background="@drawable/bp_button"
+            android:textStyle="bold"
+            android:id="@+id/block_insert" />
+    </LinearLayout>
 </LinearLayout>

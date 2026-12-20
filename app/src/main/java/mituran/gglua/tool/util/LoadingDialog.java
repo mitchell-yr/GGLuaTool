@@ -52,7 +52,7 @@ public class LoadingDialog {
         tvMessage.setLayoutParams(tvParams);
         layout.addView(tvMessage);
 
-        dialog = new MaterialAlertDialogBuilder(activity)
+        dialog = new mituran.gglua.tool.SheetBuilder(activity).setTitle("处理中")
                 .setView(layout)
                 .setCancelable(false)
                 .create();

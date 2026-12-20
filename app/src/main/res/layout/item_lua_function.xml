@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -7,24 +8,24 @@
     android:paddingEnd="16dp"
     android:paddingTop="12dp"
     android:paddingBottom="12dp"
-    android:background="?attr/selectableItemBackground">
-
+    android:background="?attr/selectableItemBackground"
+    android:paddingHorizontal="0dp"
+    android:paddingVertical="14dp">
     <TextView
         android:id="@+id/tv_function_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
-        android:textColor="#333333"
+        android:textSize="17sp"
+        android:textColor="@color/accent_blue"
         android:textStyle="bold"
-        android:text="print()"/>
-
+        android:text="print()"
+        android:typeface="monospace" />
     <TextView
         android:id="@+id/tv_function_desc"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:textSize="13sp"
-        android:textColor="#666666"
-        android:text="输出内容到控制台"/>
-
+        android:textSize="14sp"
+        android:textColor="@color/muted"
+        android:text="输出内容到控制台" />
 </LinearLayout>

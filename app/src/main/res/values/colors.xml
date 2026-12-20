@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="purple_200">#FFBB86FC</color>
-    <color name="home_card_background">#EAD8FFFF</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <color name="home_card_background">@color/white</color>
+    <color name="purple_500">@color/accent_blue</color>
+    <color name="purple_700">@color/accent_blue</color>
+    <color name="teal_200">@color/accent_blue</color>
+    <color name="teal_700">@color/accent_blue</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="primary_color">#2196F3</color>
-    <color name="gray">#757575</color>
+    <color name="primary_color">@color/accent_blue</color>
+    <color name="gray">@color/muted</color>
     <color name="gray_400">#FFBDBDBD</color>
 
-    <color name="text_primary">#212121</color>
-    <color name="text_secondary">#757575</color>
+    <color name="text_primary">@color/ink</color>
+    <color name="text_secondary">@color/muted</color>
 
     <color name="error_red">#F44336</color>
     <color name="error_bg">#FFEBEE</color>
@@ -28,18 +28,24 @@
     <color name="bg_gray">#F5F5F5</color>
 
     <!-- 可视化Lua编辑器颜色 -->
-    <color name="visual_editor_bg">#F5F5F5</color>
+    <color name="visual_editor_bg">@color/white</color>
     <color name="visual_editor_surface">#FFFFFF</color>
-    <color name="visual_editor_divider">#E0E0E0</color>
-    <color name="visual_editor_tab_bg">#E8E0F0</color>
+    <color name="visual_editor_divider">@color/hairline</color>
+    <color name="visual_editor_tab_bg">@color/white</color>
     <color name="visual_editor_tab_selected_bg">#FFFFFF</color>
-    <color name="visual_editor_tab_text">#757575</color>
-    <color name="visual_editor_tab_text_selected">#6200EE</color>
-    <color name="visual_editor_category_text">#333333</color>
+    <color name="visual_editor_tab_text">@color/muted</color>
+    <color name="visual_editor_tab_text_selected">@color/accent_blue</color>
+    <color name="visual_editor_category_text">@color/ink</color>
     <color name="visual_editor_category_icon">#757575</color>
     <color name="visual_editor_block_type_text">#555555</color>
-    <color name="visual_editor_action_bar_bg">#6200EE</color>
+    <color name="visual_editor_action_bar_bg">@color/accent_blue</color>
     <color name="visual_editor_action_bar_text">#FFFFFF</color>
-    <color name="visual_editor_action_btn_normal">#6200EE</color>
+    <color name="visual_editor_action_btn_normal">@color/accent_blue</color>
     <color name="visual_editor_action_btn_pressed">#3700B3</color>
+    <color name="ink">#08152C</color>
+    <color name="accent_blue">#073FFD</color>
+    <color name="muted">#5F697C</color>
+    <color name="hairline">#CED6E4</color>
+    <color name="blue_wash">#EDF3FF</color>
+    <color name="bp_danger">#BF331E</color>
 </resources>

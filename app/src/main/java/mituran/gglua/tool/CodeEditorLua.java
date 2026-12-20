@@ -2,7 +2,7 @@ package mituran.gglua.tool;
 
 import static mituran.gglua.tool.luaTool.LuaFormatterWrapper.formatLuaFile;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -88,7 +88,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private LuaFunctionSearchPopup searchPopup;
     private List<Template> templates;
 
-    private DrawerLayout drawerLayout;
+    private android.app.Dialog logSheet;
     private TextView logTextView;
     private ScrollView logScrollView;
     private ImageButton btnLog;
@@ -124,6 +124,9 @@ public class CodeEditorLua extends AppCompatActivity {
         Bundle bundle = getIntent().getExtras();
         path = bundle.getString("path")+"/code.lua";
         dirPath = bundle.getString("path");
+        ((android.widget.TextView) findViewById(R.id.editor_project)).setText(new java.io.File(dirPath).getName());
+        findViewById(R.id.editor_back).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        findViewById(R.id.editor_run).setOnClickListener(v -> runScript());
         String codeTextTemp=readFileFromExternalStorage(path);
 
         codeEditor = findViewById(R.id.editor);
@@ -136,7 +139,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     )
             );
             var themeRegistry = ThemeRegistry.getInstance();
-            var name = "solarized-light";
+            var name = "blueprint";
             var themeAssetsPath = "textmate/" + name + ".json";
             var model = new ThemeModel(
                     IThemeSource.fromInputStream(
@@ -150,6 +153,7 @@ public class CodeEditorLua extends AppCompatActivity {
             GrammarRegistry.getInstance().loadGrammars("textmate/language.json");
 
             codeEditor.setColorScheme(TextMateColorScheme.create(ThemeRegistry.getInstance()));
+            EditorChrome.theme(codeEditor, name);
 
             var languageScopeName = "source.lua";
             var language = TextMateLanguage.create(
@@ -161,6 +165,7 @@ public class CodeEditorLua extends AppCompatActivity {
             throw new RuntimeException(e);
         }
         codeEditor.setPinLineNumber(true);
+        EditorChrome.attach(this, codeEditor);
 
         // 加载并应用保存的设置
         loadEditorSettings();
@@ -170,7 +175,6 @@ public class CodeEditorLua extends AppCompatActivity {
         luaChecker = new LuaSyntaxChecker();
         searchPopup = new LuaFunctionSearchPopup(this);
 
-        drawerLayout = findViewById(R.id.drawer_layout);
         logTextView = findViewById(R.id.log_text_view);
         logScrollView = findViewById(R.id.log_scroll_view);
         btnLog = findViewById(R.id.btn_log);
@@ -178,7 +182,7 @@ public class CodeEditorLua extends AppCompatActivity {
         initLuaCompiler();
         initLuaEngine();
 
-        btnLog.setOnClickListener(v -> openLogDrawer());
+        btnLog.setOnClickListener(v -> openLogSheet());
 
         findViewById(R.id.btn_clear_log).setOnClickListener(v -> {
             logManager.clear();
@@ -199,8 +203,9 @@ public class CodeEditorLua extends AppCompatActivity {
         btnSave.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                saveData(codeEditor.getText().toString(),dirPath,"/code.lua");
-                Toast.makeText(CodeEditorLua.this,"保存成功",Toast.LENGTH_SHORT).show();
+                if (saveData(codeEditor.getText().toString(),dirPath,"/code.lua")) {
+                    Toast.makeText(CodeEditorLua.this, "保存成功", Toast.LENGTH_SHORT).show();
+                } else showSaveFailure(false);
             }
         });
 
@@ -214,7 +219,7 @@ public class CodeEditorLua extends AppCompatActivity {
         btnFind.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                codeEditor.beginSearchMode();
+                EditorFind.show(CodeEditorLua.this, codeEditor, true);
             }
         });
 
@@ -298,8 +303,8 @@ public class CodeEditorLua extends AppCompatActivity {
         codeEditor.setWordwrap(wordWrap);
 
         // 主题设置：仅当保存的主题与默认不同时才重新应用
-        String theme = prefs.getString(PREF_THEME, "solarized-light");
-        if (!theme.equals("solarized-light")) {
+        String theme = prefs.getString(PREF_THEME, "blueprint");
+        if (!theme.equals("blueprint")) {
             applyTheme(theme);
         }
     }
@@ -320,10 +325,11 @@ public class CodeEditorLua extends AppCompatActivity {
         for (String symbol : symbols) {
             Button btn = new Button(this);
             btn.setText(symbol);
-            btn.setTextColor(Color.WHITE);
+            btn.setTextColor(getColor(R.color.ink));
             btn.setBackgroundColor(Color.TRANSPARENT);
             btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            btn.setPadding(35, 4, 35, 4);
+            int pad = Math.round(14 * getResources().getDisplayMetrics().density);
+            btn.setPadding(pad, 0, pad, 0);
             btn.setAllCaps(false);
             btn.setMinHeight(0);
             btn.setMinWidth(0);
@@ -381,7 +387,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showEditMenu(View anchor) {
-        PopupMenu popupMenu = new PopupMenu(this, anchor);
+        PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑");
 
         popupMenu.getMenu().add(0, 1, 0, "全选");
         popupMenu.getMenu().add(0, 7, 0, "跳转到行");
@@ -413,7 +419,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showManageMenu(View anchor) {
-        PopupMenu popupMenu = new PopupMenu(this, anchor);
+        PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑器菜单");
 
         popupMenu.getMenu().add(0, 2, 0, "另存为");
         popupMenu.getMenu().add(0, 3, 0, "导入模板");
@@ -506,7 +512,7 @@ public class CodeEditorLua extends AppCompatActivity {
         String[] runnerValues = {"builtin", "native_gg"};
         int currentIndex = currentRunner.equals("native_gg") ? 1 : 0;
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("运行器")
                 .setSingleChoiceItems(runnerNames, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -555,7 +561,7 @@ public class CodeEditorLua extends AppCompatActivity {
         cbDontShow.setLayoutParams(cbParams);
         layout.addView(cbDontShow);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("提示")
                 .setView(layout)
                 .setPositiveButton("前往安装", (dialog, which) -> {
@@ -587,13 +593,12 @@ public class CodeEditorLua extends AppCompatActivity {
     private void performBackup(boolean showToast) {
         try {
             String timestamp = new java.text.SimpleDateFormat(
-                    "yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(new java.util.Date());
+                    "yyyyMMdd_HHmmss_SSS", java.util.Locale.ROOT).format(new java.util.Date());
             String backupFileName = "code_backup_" + timestamp + ".lua";
             File backupFile = new File(dirPath, backupFileName);
             String content = codeEditor.getText().toString();
-            FileOutputStream fos = new FileOutputStream(backupFile);
-            fos.write(content.getBytes("UTF-8"));
-            fos.close();
+            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(backupFile,
+                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (showToast) {
                 Toast.makeText(this, "备份成功：" + backupFileName, Toast.LENGTH_SHORT).show();
             }
@@ -610,7 +615,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showGotoLineDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("行号跳转");
 
         final EditText input = new EditText(this);
@@ -678,7 +683,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private void buildOutput() {
         String[] options = {"仅编译检查", "导出字节码(.luac)", "导出完整编译包"};
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择编译输出方式")
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
@@ -702,7 +707,7 @@ public class CodeEditorLua extends AppCompatActivity {
         saveData(code, dirPath, "/code.lua");
 
         boolean success = luaCompiler.compile(code);
-        openLogDrawer();
+        openLogSheet();
 
         if (success) {
             Toast.makeText(this, "编译成功", Toast.LENGTH_SHORT).show();
@@ -731,7 +736,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     boolean success = luaCompiler.saveBytecode(outputPath);
 
                     runOnUiThread(() -> {
-                        openLogDrawer();
+                        openLogSheet();
                         if (success) {
                             showExportSuccessDialog(outputPath);
                         } else {
@@ -740,7 +745,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     });
                 } else {
                     runOnUiThread(() -> {
-                        openLogDrawer();
+                        openLogSheet();
                         Toast.makeText(this, "编译失败，请查看日志", Toast.LENGTH_SHORT).show();
                     });
                 }
@@ -774,7 +779,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     boolean success = luaCompiler.exportAsZip(path, outputPath, encrypt, encryptionOptions);
 
                     runOnUiThread(() -> {
-                        openLogDrawer();
+                        openLogSheet();
                         if (success) {
                             showExportSuccessDialog(outputPath);
                         } else {
@@ -783,7 +788,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     });
                 } else {
                     runOnUiThread(() -> {
-                        openLogDrawer();
+                        openLogSheet();
                         Toast.makeText(this, "编译失败，请查看日志", Toast.LENGTH_SHORT).show();
                     });
                 }
@@ -793,7 +798,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showExportSuccessDialog(String outputPath) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("导出成功")
                 .setMessage("文件已导出到:\n" + outputPath + "\n\n是否打开文件管理器查看？")
                 .setPositiveButton("打开", (dialog, which) -> {
@@ -824,17 +829,17 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showThemeSettings() {
-        String[] themeNames = {"Solarized Light", "Quiet light", "Monokai"};
-        String[] themeAssets = {"solarized-light", "quietlight", "Monokai"};
+        String[] themeNames = {"工程蓝图", "Solarized Light", "Quiet light", "Monokai"};
+        String[] themeAssets = {"blueprint", "solarized-light", "quietlight", "Monokai"};
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String currentTheme = prefs.getString(PREF_THEME, "solarized-light");
+        String currentTheme = prefs.getString(PREF_THEME, "blueprint");
         int currentIndex = 0;
         for (int i = 0; i < themeAssets.length; i++) {
             if (themeAssets[i].equals(currentTheme)) { currentIndex = i; break; }
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择主题")
                 .setSingleChoiceItems(themeNames, currentIndex, null)
                 .setPositiveButton("应用", (dialog, which) -> {
@@ -862,6 +867,7 @@ public class CodeEditorLua extends AppCompatActivity {
             themeRegistry.loadTheme(model);
             ThemeRegistry.getInstance().setTheme(themeName);
             codeEditor.setColorScheme(TextMateColorScheme.create(ThemeRegistry.getInstance()));
+            EditorChrome.theme(codeEditor, themeName);
         } catch (Exception e) {
             Toast.makeText(this, "主题切换失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
             Log.e("ThemeSwitch", "切换主题失败", e);
@@ -870,7 +876,7 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private void showFontSizeDialog() {
         String[] sizes = {"12", "14", "16", "18", "20", "22", "24"};
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择字体大小")
                 .setItems(sizes, (dialog, which) -> {
                     float size = Float.parseFloat(sizes[which]);
@@ -898,7 +904,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void showAboutDialog() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("关于")
                 .setMessage("Lua代码编辑器")
                 .setPositiveButton("确定", null)
@@ -908,9 +914,9 @@ public class CodeEditorLua extends AppCompatActivity {
     // onBackPressed is deprecated; use OnBackPressedDispatcher via onCreate
 
     private void showExitDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("退出应用");
-        builder.setMessage("退出后未保存的内容改动将无效，您确定要退出吗?");
+        AlertDialog.Builder builder = new SheetBuilder(this);
+        builder.setTitle("退出编辑器？");
+        builder.setMessage("是否在退出前保存本次修改？");
 
         builder.setPositiveButton("保存并退出", new DialogInterface.OnClickListener() {
             @Override
@@ -918,7 +924,7 @@ public class CodeEditorLua extends AppCompatActivity {
                 saveDataAndExit(codeEditor.getText().toString(),dirPath,"/code.lua");
             }
         });
-        builder.setNegativeButton("直接退出", new DialogInterface.OnClickListener() {
+        builder.setNegativeButton("放弃更改", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 finish();
@@ -1003,13 +1009,11 @@ public class CodeEditorLua extends AppCompatActivity {
         File templateDir = new File(Environment.getExternalStorageDirectory(),"/GGtool/templates/lua/");
 
         if (!templateDir.exists() || !templateDir.isDirectory()) {
-            Toast.makeText(this, "模板目录不存在", Toast.LENGTH_SHORT).show();
             return;
         }
 
         File[] files = templateDir.listFiles();
         if (files == null || files.length == 0) {
-            Toast.makeText(this, "模板目录为空", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -1095,13 +1099,42 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void saveDataAndExit(String textToWrite,String folderName,String fileName) {
-        saveData(textToWrite, folderName, fileName);
-        finish();
+        if (saveData(textToWrite, folderName, fileName)) finish();
+        else showSaveFailure(true);
     }
 
-    private void saveData(String textToWrite,String folderName,String fileName) {
-        writeToFile( textToWrite, folderName, fileName);
+    private void showSaveFailure(boolean exitAfterSave) {
+        if (isFinishing() || isDestroyed()) return;
+        new SheetBuilder(this).setTitle("文件未能保存")
+                .setMessage("当前编辑内容还在，请检查存储权限和剩余空间。也可以先复制代码，再返回编辑。")
+                .setNegativeButton("返回编辑", null)
+                .setNeutralButton("复制代码", (dialog, which) -> {
+                    android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("code", codeEditor.getText().toString()));
+                })
+                .setPositiveButton("重试保存", (dialog, which) -> {
+                    if (saveData(codeEditor.getText().toString(), dirPath, "/code.lua")) {
+                        if (exitAfterSave) finish();
+                        else Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
+                    } else showSaveFailure(exitAfterSave);
+                }).show();
+    }
+
+    private boolean saveData(String textToWrite, String folderName, String fileName) {
+        try {
+            String relativeName = fileName;
+            while (relativeName.startsWith("/") || relativeName.startsWith("\\")) {
+                relativeName = relativeName.substring(1);
+            }
+            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(
+                    new File(folderName, relativeName),
+                    textToWrite.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException | SecurityException error) {
+            Toast.makeText(this, "保存失败，请检查存储权限和剩余空间", Toast.LENGTH_LONG).show();
+            return false;
+        }
         updateProjectLastModified(folderName);
+        return true;
     }
 
     /**
@@ -1115,9 +1148,8 @@ public class CodeEditorLua extends AppCompatActivity {
                 if (content != null) {
                     JSONObject json = new JSONObject(content);
                     json.put("lastModified", System.currentTimeMillis());
-                    FileOutputStream fos = new FileOutputStream(infoFile);
-                    fos.write(json.toString().getBytes());
-                    fos.close();
+                    mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(infoFile,
+                            json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
         } catch (Exception e) {
@@ -1151,17 +1183,6 @@ public class CodeEditorLua extends AppCompatActivity {
             return null;
         }
         return stringBuilder.toString();
-    }
-
-    private void writeToFile(String textToWrite,String folderName,String fileName) {
-        try {
-            File file = new File(folderName, fileName);
-            FileOutputStream fos = new FileOutputStream(file);
-            fos.write(textToWrite.getBytes());
-            fos.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
     }
 
     public class Template {
@@ -1233,40 +1254,10 @@ public class CodeEditorLua extends AppCompatActivity {
                 templateNames[i] = templates.get(i).toString();
             }
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle("选择模板");
-            builder.setItems(templateNames, new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialog, int which) {
-                    Template selectedTemplate = templates.get(which);
-                    showPositionDialog(selectedTemplate);
-                }
+            SheetBuilder.chooseTemplate(context, "Lua", templateNames, (index, atCursor) -> {
+                if (listener != null) listener.onTemplateSelected(templates.get(index),
+                        atCursor ? InsertPosition.CURSOR : InsertPosition.HEAD);
             });
-            builder.setNegativeButton("取消", null);
-            builder.show();
-        }
-
-        private void showPositionDialog(final Template template) {
-            String[] positions = {
-                    InsertPosition.CURSOR.getDisplayName(),
-                    InsertPosition.HEAD.getDisplayName()
-            };
-
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle("选择插入位置");
-            builder.setItems(positions, new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialog, int which) {
-                    InsertPosition position = (which == 0) ?
-                            InsertPosition.CURSOR : InsertPosition.HEAD;
-
-                    if (listener != null) {
-                        listener.onTemplateSelected(template, position);
-                    }
-                }
-            });
-            builder.setNegativeButton("取消", null);
-            builder.show();
         }
     }
 
@@ -1294,8 +1285,20 @@ public class CodeEditorLua extends AppCompatActivity {
         luaEngine.initialize();
     }
 
-    private void openLogDrawer() {
-        drawerLayout.openDrawer(GravityCompat.END);
+    private void openLogSheet() {
+        if (isFinishing() || isDestroyed()) return;
+        if (logSheet == null) {
+            View panel = findViewById(R.id.log_drawer);
+            ((android.view.ViewGroup) panel.getParent()).removeView(panel);
+            panel.setVisibility(View.VISIBLE);
+            View scroll = panel.findViewById(R.id.log_scroll_view);
+            scroll.getLayoutParams().height = Math.round(getResources().getDisplayMetrics().heightPixels * .36f);
+            logSheet = new android.app.Dialog(this, R.style.BlueprintDialog);
+            logSheet.setContentView(panel);
+        }
+        if (logSheet.isShowing()) return;
+        logSheet.show();
+        SheetBuilder.position(logSheet, false);
     }
 
     private void copyLogToClipboard() {
@@ -1346,7 +1349,7 @@ public class CodeEditorLua extends AppCompatActivity {
      */
     private void executeViaBuiltinLua(String luaCode) {
         // 打开日志抽屉
-        openLogDrawer();
+        openLogSheet();
 
         // 清空之前的日志
         if (luaEngine != null) {
@@ -1386,7 +1389,7 @@ public class CodeEditorLua extends AppCompatActivity {
      * 通过原生GG HTTP接口执行脚本
      */
     private void executeViaNativeGg(String luaCode) {
-        openLogDrawer();
+        openLogSheet();
 
         runOnUiThread(() -> {
             logTextView.setText("");
@@ -1537,6 +1540,7 @@ public class CodeEditorLua extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (logSheet != null) logSheet.dismiss();
         super.onDestroy();
         if (autoSaveHandler != null && autoSaveRunnable != null) {
             autoSaveHandler.removeCallbacks(autoSaveRunnable);

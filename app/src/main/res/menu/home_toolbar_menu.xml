@@ -4,7 +4,7 @@
 
     <item
         android:id="@+id/action_more"
-        android:icon="@drawable/ic_more_vert"
+        android:icon="@drawable/bp_menu"
         android:title="更多"
         app:showAsAction="always" />
 

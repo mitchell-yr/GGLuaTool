@@ -36,7 +36,7 @@ public class EncryptionOptionsDialog extends Dialog {
     }
 
     public EncryptionOptionsDialog(Context context, boolean isPackageExport) {
-        super(context);
+        super(context, R.style.BlueprintDialog);
         this.context = context;
         this.isPackageExport = isPackageExport;
     }
@@ -48,7 +48,7 @@ public class EncryptionOptionsDialog extends Dialog {
         setContentView(R.layout.dialog_encryption_options);
 
         // 设置对话框背景透明
-        getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        SheetBuilder.position(this, false);
 
         initViews();
         setupListeners();
@@ -120,24 +120,13 @@ public class EncryptionOptionsDialog extends Dialog {
     }
 
     private View createOptionView(LuaEncryptionModule.EncryptionOption option, int index) {
-        // 创建卡片容器
-        MaterialCardView card = new MaterialCardView(context);
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        cardParams.setMargins(0, 0, 0, 12);
-        card.setLayoutParams(cardParams);
-        card.setCardElevation(2);
-        card.setRadius(8);
-        card.setStrokeColor(Color.parseColor("#E0E0E0"));
-        card.setStrokeWidth(1);
-        card.setCheckable(true);
-
         // 创建内部布局
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.HORIZONTAL);
-        layout.setPadding(16, 16, 16, 16);
+        int gap = SheetBuilder.px(context, 10);
+        layout.setMinimumHeight(SheetBuilder.px(context, 58));
+        layout.setPadding(0, gap, gap, gap);
+        layout.setBackgroundResource(R.drawable.bp_underline);
         layout.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         // 复选框
@@ -157,14 +146,14 @@ public class EncryptionOptionsDialog extends Dialog {
         // 标题
         TextView title = new TextView(context);
         title.setText(option.getName());
-        title.setTextSize(14);
-        title.setTextColor(Color.parseColor("#333333"));
+        title.setTextSize(16);
+        title.setTextColor(context.getColor(R.color.ink));
 
         // 描述
         TextView description = new TextView(context);
         description.setText(option.getDescription());
-        description.setTextSize(12);
-        description.setTextColor(Color.parseColor("#999999"));
+        description.setTextSize(13);
+        description.setTextColor(context.getColor(R.color.muted));
 
         textLayout.addView(title);
         textLayout.addView(description);
@@ -172,22 +161,12 @@ public class EncryptionOptionsDialog extends Dialog {
         layout.addView(checkBox);
         layout.addView(textLayout);
 
-        card.addView(layout);
-
-        // 点击卡片切换复选框
-        card.setOnClickListener(v -> {
-            checkBox.setChecked(!checkBox.isChecked());
-        });
-
-//        // 根据加密类型设置默认选中
-//        if (index == 0 || index == 1 || index == 2) { // 默认选中前三个
-//            checkBox.setChecked(true);
-//        }
+        layout.setOnClickListener(v -> checkBox.toggle());
         if (index == 1 ) {
             checkBox.setChecked(true);
         }
 
-        return card;
+        return layout;
     }
 
     private void toggleEncryptionOptions(boolean show) {

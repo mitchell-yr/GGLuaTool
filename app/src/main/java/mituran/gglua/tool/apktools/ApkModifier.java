@@ -1,6 +1,8 @@
 package mituran.gglua.tool.apktools;
 
-import android.app.AlertDialog;
+import mituran.gglua.tool.SheetBuilder;
+
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -419,7 +421,7 @@ public class ApkModifier {
                 CountDownLatch latch = new CountDownLatch(1);
 
                 new Handler(Looper.getMainLooper()).post(() -> {
-                    new AlertDialog.Builder(mContext)
+                    new SheetBuilder(mContext)
                             .setTitle("版本不兼容")
                             .setMessage("函数 " + entry.name + " 没有适用于 "
                                     + version + " 版的 smali，\n"

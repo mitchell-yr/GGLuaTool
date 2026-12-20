@@ -1,6 +1,6 @@
 package mituran.gglua.tool;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
@@ -220,7 +220,7 @@ public class LogDecompileActivity extends AppCompatActivity {
     }
 
     private void showAntiLogDialog(File file) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("检测到反log防御")
                 .setMessage("文件 \"" + file.getName() + "\" 中检测到大量重复日志内容。\n\n"
                         + "该脚本加装了反log防御，日志系统已被崩掉，建议关闭log输出后重试。\n\n"
@@ -241,7 +241,7 @@ public class LogDecompileActivity extends AppCompatActivity {
     }
 
     private void showTutorialDialog() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("使用教程")
                 .setMessage("1. 打开 GameGuardian 修改器\n\n"
                         + "2. 在 GG 中执行目标脚本，GG 会自动将脚本的 log 输出和反编译结果保存到 /sdcard/Notes/ 目录\n\n"

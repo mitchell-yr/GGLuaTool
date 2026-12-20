@@ -3,17 +3,17 @@
 
     <item
         android:id="@+id/navigation_home"
-        android:icon="@drawable/ic_home"
+        android:icon="@drawable/bp_house"
         android:title="首页" />
 
     <item
         android:id="@+id/navigation_project"
-        android:icon="@drawable/ic_project"
+        android:icon="@drawable/bp_layers"
         android:title="项目" />
 
     <item
         android:id="@+id/navigation_community"
-        android:icon="@drawable/ic_community"
+        android:icon="@drawable/bp_users"
         android:title="社区" />
 
 </menu>

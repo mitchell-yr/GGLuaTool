@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/white">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp"
+        android:minHeight="58dp">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="21sp"
+            android:textColor="@color/ink"
+            android:textStyle="bold"
+            android:layout_weight="1"
+            android:paddingVertical="8dp"
+            android:id="@+id/browse_title" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_x"
+            android:contentDescription="关闭"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/sheet_close" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingHorizontal="18dp"
+        android:id="@+id/browse_list" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="暂无内容"
+        android:textSize="16sp"
+        android:textColor="@color/muted"
+        android:gravity="center"
+        android:visibility="gone"
+        android:paddingVertical="36dp"
+        android:id="@+id/browse_empty" />
+</LinearLayout>

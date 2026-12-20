@@ -1,5 +1,7 @@
 package mituran.gglua.tool.apktools;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import mituran.gglua.tool.util.LoadingDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -165,10 +167,38 @@ public class ModifierActivity extends AppCompatActivity {
 
         initFunctionData();
         initViews();
+        for (int i = 0; i < tabs.length; i++) {
+            int index = i;
+            findViewById(tabs[i]).setOnClickListener(v -> showStep(index));
+        }
+        findViewById(R.id.modify_next).setOnClickListener(v -> showStep(step + 1));
+        findViewById(R.id.modify_back).setOnClickListener(v -> showStep(step - 1));
+        showStep(0);
+        findViewById(R.id.apk_change).setOnClickListener(v -> showSourceSelectionDialog());
         initLaunchers();
         setupListeners();
 
         showSourceSelectionDialog();
+    }
+
+    private int step;
+    private final int[] tabs = {R.id.modify_tab0, R.id.modify_tab1, R.id.modify_tab2};
+    private final int[] pages = {R.id.modify_step0, R.id.modify_step1, R.id.modify_step2};
+
+    private void showStep(int index) {
+        if (index < 0 || index >= tabs.length) return;
+        step = index;
+        for (int i = 0; i < tabs.length; i++) {
+            TextView tab = findViewById(tabs[i]);
+            tab.setSelected(i == index);
+            tab.setBackgroundResource(i == index ? R.drawable.bp_tab : R.color.white);
+            tab.setTextColor(getColor(i == index ? R.color.accent_blue : R.color.muted));
+            findViewById(pages[i]).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+        findViewById(R.id.modify_back).setVisibility(index == 0 ? View.GONE : View.VISIBLE);
+        findViewById(R.id.modify_next).setVisibility(index == 2 ? View.GONE : View.VISIBLE);
+        fabStart.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
+        findViewById(R.id.modify_content).scrollTo(0, 0);
     }
 
     private void initFunctionData() {
@@ -229,6 +259,7 @@ public class ModifierActivity extends AppCompatActivity {
         btnLoadPreset = findViewById(R.id.btn_load_preset);
 
         fabStart = findViewById(R.id.fab_start);
+        fabStart.setCornerRadius(Math.round(getResources().getDisplayMetrics().density * 5));
     }
 
     private void initLaunchers() {
@@ -402,7 +433,7 @@ public class ModifierActivity extends AppCompatActivity {
 
 
         // 构建弹窗
-        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+        androidx.appcompat.app.AlertDialog dialog = new SheetBuilder(this)
                 .setTitle("选择要添加的函数")
                 .setView(dialogView)
                 .setPositiveButton("确定", (d, which) -> {
@@ -466,7 +497,7 @@ public class ModifierActivity extends AppCompatActivity {
             }
 
             if (exists) {
-                new androidx.appcompat.app.AlertDialog.Builder(this)
+                new SheetBuilder(this)
                         .setTitle("函数包已存在")
                         .setMessage("本地已有函数 " + info.name + "，是否覆盖？")
                         .setPositiveButton("覆盖", (d, w) -> doSaveFuncPack(info))
@@ -477,7 +508,7 @@ public class ModifierActivity extends AppCompatActivity {
             }
 
         } catch (Exception e) {
-            new androidx.appcompat.app.AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("导入失败")
                     .setMessage(e.getMessage())
                     .setPositiveButton("确定", null)
@@ -529,7 +560,8 @@ public class ModifierActivity extends AppCompatActivity {
         cb.setText(displayText);
         cb.setChecked(checked);
         cb.setButtonTintList(getResources().getColorStateList(R.color.purple_700, getTheme()));
-        cb.setTextSize(14);
+        cb.setTextSize(16);
+        cb.setTextColor(getColor(R.color.ink));
         cb.setPadding(4, 4, 4, 4);
 
         return cb;
@@ -556,21 +588,9 @@ public class ModifierActivity extends AppCompatActivity {
                 TextView tvName = itemView.findViewById(R.id.tv_function_name);
                 ImageButton btnRemove = itemView.findViewById(R.id.btn_remove_function);
 
-                // 设置类型标签
-                if (item.isBuiltin) {
-                    tvBadge.setText("内置");
-                    tvBadge.setBackgroundColor(Color.parseColor("#7B1FA2")); // 紫色
-                } else {
-                    tvBadge.setText("自定义");
-                    tvBadge.setBackgroundColor(Color.parseColor("#00897B")); // 青色
-                }
-
-                // 圆角背景
-                GradientDrawable badgeBg = new GradientDrawable();
-                badgeBg.setCornerRadius(6f);
-                badgeBg.setColor(item.isBuiltin ?
-                        Color.parseColor("#7B1FA2") : Color.parseColor("#00897B"));
-                tvBadge.setBackground(badgeBg);
+                tvBadge.setText(item.isBuiltin ? "内置" : "自定义");
+                tvBadge.setBackgroundResource(R.color.blue_wash);
+                tvBadge.setTextColor(getColor(R.color.accent_blue));
 
                 // 函数名
                 String displayName = item.name;
@@ -595,9 +615,9 @@ public class ModifierActivity extends AppCompatActivity {
     private void showSourceSelectionDialog() {
         String[] options = {"选择已安装应用", "选择本地APK文件"};
 
-        new AlertDialog.Builder(this)
-                .setTitle("选择APK来源")
-                .setIcon(R.drawable.ic_launcher_foreground)
+        new SheetBuilder(this)
+                .icons(R.drawable.bp_box, R.drawable.bp_folderopen)
+                .setTitle("安装包来源")
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0:
@@ -609,7 +629,7 @@ public class ModifierActivity extends AppCompatActivity {
                     }
                 })
                 .setCancelable(false)
-                .setNegativeButton("取消", (dialog, which) -> finish())
+                .setNegativeButton("取消", (dialog, which) -> { if (apkPath == null) finish(); })
                 .show();
     }
 
@@ -639,12 +659,13 @@ public class ModifierActivity extends AppCompatActivity {
         InstalledAppAdapter adapter = new InstalledAppAdapter(packages, pm);
         lvApps.setAdapter(adapter);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("选择已安装应用（共" + packages.size() + "个）")
-                .setView(dialogView)
-                .setNegativeButton("返回", (d, w) -> showSourceSelectionDialog())
-                .setCancelable(false)
-                .create();
+        android.app.Dialog dialog = new android.app.Dialog(this, R.style.BlueprintDialog);
+        dialog.setContentView(dialogView);
+        ((android.widget.TextView) dialogView.findViewById(R.id.tv_installed_count))
+                .setText(packages.size() + " 个应用");
+        dialog.setCancelable(true);
+        dialog.setOnCancelListener(d -> showSourceSelectionDialog());
+        dialogView.findViewById(R.id.picker_back).setOnClickListener(v -> dialog.cancel());
 
         lvApps.setOnItemClickListener((parent, view, position, id) -> {
             dialog.dismiss();
@@ -666,6 +687,7 @@ public class ModifierActivity extends AppCompatActivity {
         });
 
         dialog.show();
+        SheetBuilder.position(dialog, true);
     }
 
     /** 已安装应用列表适配器（支持搜索过滤） */
@@ -748,6 +770,7 @@ public class ModifierActivity extends AppCompatActivity {
             PackageInfo packageInfo = pm.getPackageInfo(packageName, 0);
 
             apkPath = packageInfo.applicationInfo.sourceDir;
+            ((TextView) findViewById(R.id.apk_label)).setText(packageInfo.packageName);
             loadApkInfoToUI(packageInfo);
 
             Toast.makeText(this, "已选择: " + packageName, Toast.LENGTH_SHORT).show();
@@ -831,6 +854,7 @@ public class ModifierActivity extends AppCompatActivity {
             imgAppIcon.setImageDrawable(icon);
 
             CharSequence appName = packageInfo.applicationInfo.loadLabel(pm);
+            ((TextView) findViewById(R.id.apk_label)).setText(appName);
             etAppName.setText(appName);
 
             etPackageName.setText(packageInfo.packageName);
@@ -1044,7 +1068,7 @@ public class ModifierActivity extends AppCompatActivity {
         input.setHint("输入预设名称");
         input.setSingleLine(true);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("保存修改预设")
                 .setMessage("将当前所有修改项保存为预设，方便下次快速加载。")
                 .setView(input)
@@ -1069,7 +1093,7 @@ public class ModifierActivity extends AppCompatActivity {
         }
 
         if (exists) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("预设已存在")
                     .setMessage("本地已有预设\"" + name + "\"，是否覆盖？")
                     .setPositiveButton("覆盖", (d, w) -> performSave(name))
@@ -1096,7 +1120,7 @@ public class ModifierActivity extends AppCompatActivity {
         List<ModifyPreset.PresetInfo> presets = ModifyPreset.loadAll();
 
         if (presets.isEmpty()) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("加载预设")
                     .setMessage("暂无已保存的预设。\n\n你可以通过以下方式添加预设：\n1. 配置修改项后点击\"保存预设\"\n2. 点击\"从文件导入\"加载外部预设")
                     .setPositiveButton("从文件导入", (d, w) -> openPresetFilePicker())
@@ -1113,7 +1137,7 @@ public class ModifierActivity extends AppCompatActivity {
             presetNames[i] = p.name + "  (" + sdf.format(new java.util.Date(p.timestamp)) + ")";
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("加载预设 (" + presets.size() + "个)")
                 .setItems(presetNames, (dialog, which) -> {
                     ModifyPreset.PresetInfo selected = presets.get(which);
@@ -1142,7 +1166,7 @@ public class ModifierActivity extends AppCompatActivity {
 
         if (summary.length() == 0) summary.append("（空预设 - 无配置项）\n");
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("预设: " + preset.name)
                 .setMessage(summary.toString())
                 .setPositiveButton("应用", (d, w) -> applyPreset(preset))
@@ -1153,7 +1177,7 @@ public class ModifierActivity extends AppCompatActivity {
 
     /** 删除预设确认 */
     private void confirmDeletePreset(ModifyPreset.PresetInfo preset) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this).destructive()
                 .setTitle("删除预设")
                 .setMessage("确定要删除预设\"" + preset.name + "\"吗？此操作不可撤销。")
                 .setPositiveButton("删除", (d, w) -> {
@@ -1268,7 +1292,7 @@ public class ModifierActivity extends AppCompatActivity {
             }
 
             if (exists) {
-                new AlertDialog.Builder(this)
+                new SheetBuilder(this)
                         .setTitle("预设已存在")
                         .setMessage("本地已有预设\"" + preset.name + "\"，是否覆盖？")
                         .setPositiveButton("覆盖", (d, w) -> {
@@ -1289,7 +1313,7 @@ public class ModifierActivity extends AppCompatActivity {
             }
 
         } catch (Exception e) {
-            new AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("导入失败")
                     .setMessage(e.getMessage())
                     .setPositiveButton("确定", null)
@@ -1438,7 +1462,7 @@ public class ModifierActivity extends AppCompatActivity {
             summary.append("• UI美化: 是\n");
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("确认修改")
                 .setMessage(summary.toString())
                 .setPositiveButton("开始修改", (dialog, which) -> {
@@ -1494,7 +1518,7 @@ public class ModifierActivity extends AppCompatActivity {
     private void showSignatureSelectionDialog(ApkModifier.SignatureSelectionCallback callback) {
         SignatureConfig signatureConfig = new SignatureConfig(this);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("选择签名方式");
         builder.setCancelable(false);
 
@@ -1552,7 +1576,7 @@ public class ModifierActivity extends AppCompatActivity {
             configNames[i] = configs.get(i).name + " (" + configs.get(i).keyAlias + ")";
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("选择自定义签名");
         builder.setItems(configNames, (dialog, which) -> {
             SignatureConfig.Config config = configs.get(which);
@@ -1574,7 +1598,7 @@ public class ModifierActivity extends AppCompatActivity {
 
     private void createNewSignature(SignatureConfig signatureConfig,
                                     ApkModifier.SignatureSelectionCallback callback) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("创建新签名");
 
         String[] options = {"选择现有密钥库", "生成新密钥库"};
@@ -1626,7 +1650,7 @@ public class ModifierActivity extends AppCompatActivity {
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         layout.addView(keyPassEdit);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("输入密钥库信息");
         builder.setView(layout);
 
@@ -1712,7 +1736,7 @@ public class ModifierActivity extends AppCompatActivity {
         dnEdit.setText("CN=Android,O=MyOrg,C=CN");
         layout.addView(dnEdit);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("生成新密钥库");
         builder.setView(layout);
 
@@ -1809,7 +1833,7 @@ public class ModifierActivity extends AppCompatActivity {
     // ==================== 成功/错误对话框 + 安装 + 打开目录 ====================
 
     private void showSuccessDialog(String outputPath) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("修改成功")
                 .setMessage("修改后的APK保存在:\n" + outputPath)
                 .setPositiveButton("打开目录", (dialog, which) -> {
@@ -1834,7 +1858,7 @@ public class ModifierActivity extends AppCompatActivity {
                 if (!getPackageManager().canRequestPackageInstalls()) {
                     pendingInstallPath = apkFilePath;
 
-                    new AlertDialog.Builder(this)
+                    new SheetBuilder(this)
                             .setTitle("需要安装权限")
                             .setMessage("请允许本应用安装未知来源应用，授权后将自动安装。")
                             .setPositiveButton("去设置", (dialog, which) -> {
@@ -1967,7 +1991,7 @@ public class ModifierActivity extends AppCompatActivity {
     }
 
     private void showErrorDialog(String error) {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("修改失败")
                 .setMessage(error)
                 .setPositiveButton("确定", null)

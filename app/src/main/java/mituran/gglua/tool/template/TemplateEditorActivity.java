@@ -1,5 +1,7 @@
 package mituran.gglua.tool.template;
 
+import mituran.gglua.tool.SheetBuilder;
+
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -42,7 +44,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
     private TextView charCountText;
     private TextView lineCountText;
     private TextView errorOverlay;
-    private ExtendedFloatingActionButton fabSave;
+    private TextView fabSave;
     private TextInputLayout nameLayout;
     private TextInputLayout versionLayout;
     private ScrollView lineNumberScrollView;
@@ -63,6 +65,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
         setupToolbar();
         loadTemplateData();
         setupCodeEditor();
+        setupSymbols();
     }
 
     private void initViews() {
@@ -136,12 +139,10 @@ public class TemplateEditorActivity extends AppCompatActivity {
             codeEditText.setText(code);
 
             setTitle("编辑模板");
-            fabSave.setText("保存修改");
-            fabSave.setIconResource(R.drawable.ic_save);
+            fabSave.setText("保存");
         } else {
             setTitle("新建模板");
-            fabSave.setText("创建模板");
-            fabSave.setIconResource(R.drawable.ic_check);
+            fabSave.setText("创建");
             versionEditText.setText("1.0");
         }
 
@@ -153,7 +154,51 @@ public class TemplateEditorActivity extends AppCompatActivity {
         }
     }
 
+    private void setupSymbols() {
+        android.widget.LinearLayout strip = findViewById(R.id.template_symbols);
+        int width = Math.round(40 * getResources().getDisplayMetrics().density);
+        for (String key : new String[]{"⇥", "(", ")", "[", "]", "{", "}", "=", ".", ",", ":", "\"", "'", "+", "-"}) {
+            TextView button = new TextView(this);
+            button.setGravity(android.view.Gravity.CENTER);
+            button.setText(key);
+            button.setTextSize(16);
+            button.setTextColor(getColor(key.equals("⇥") ? R.color.accent_blue : R.color.ink));
+            button.setTypeface(android.graphics.Typeface.MONOSPACE);
+            if (key.equals("⇥")) button.setContentDescription("缩进");
+            button.setOnClickListener(v -> {
+                codeEditText.requestFocus();
+                int start = Math.max(0, codeEditText.getSelectionStart());
+                int end = Math.max(0, codeEditText.getSelectionEnd());
+                codeEditText.getText().replace(Math.min(start, end), Math.max(start, end),
+                        key.equals("⇥") ? "    " : key);
+            });
+            strip.addView(button, width, -1);
+        }
+    }
+
+    private static final java.util.regex.Pattern TOKENS = java.util.regex.Pattern.compile(
+            "(--[^\\n]*|//[^\\n]*)|(\"[^\"\\n]*\"|'[^'\\n]*')|"
+            + "\\b(local|if|then|else|elseif|end|for|while|do|in|return|function|int|void|const|auto|bool|class|true|false)\\b"
+            + "|\\b([a-zA-Z_]\\w*)(?=\\()");
+
+    private static final class SyntaxColor extends android.text.style.ForegroundColorSpan {
+        SyntaxColor(int color) { super(color); }
+    }
+
+    private void colorCode(Editable code) {
+        for (SyntaxColor old : code.getSpans(0, code.length(), SyntaxColor.class)) code.removeSpan(old);
+        if (code.length() > 24000) return;
+        java.util.regex.Matcher match = TOKENS.matcher(code);
+        while (match.find()) {
+            int color = match.group(1) != null ? getColor(R.color.muted)
+                    : match.group(2) != null ? 0xff007760
+                    : match.group(3) != null ? 0xff7134bc : getColor(R.color.accent_blue);
+            code.setSpan(new SyntaxColor(color), match.start(), match.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
     private void setupCodeEditor() {
+        colorCode(codeEditText.getText());
         // 更新行号和统计
         updateLineNumbers();
         updateStatistics();
@@ -171,7 +216,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
             }
 
             @Override
-            public void afterTextChanged(Editable s) {}
+            public void afterTextChanged(Editable s) { colorCode(s); }
         });
 
         // 同步滚动 - 改进的滚动同步机制
@@ -218,6 +263,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
             isCodeValid = true;
             errorOverlay.setVisibility(View.GONE);
             fabSave.setEnabled(true);
+            fabSave.setAlpha(1f);
             return;
         }
 
@@ -226,16 +272,16 @@ public class TemplateEditorActivity extends AppCompatActivity {
         if (Character.isWhitespace(firstChar)) {
             isCodeValid = false;
             errorOverlay.setVisibility(View.VISIBLE);
-            errorOverlay.setText("❌ 模板内容不能以空格、换行或其他空白字符开头");
+            errorOverlay.setText("模板内容不能以空格、换行或其他空白字符开头");
 
             // 禁用保存按钮并改变颜色
             fabSave.setEnabled(false);
-            fabSave.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.GRAY));
+            fabSave.setAlpha(.45f);
         } else {
             isCodeValid = true;
             errorOverlay.setVisibility(View.GONE);
             fabSave.setEnabled(true);
-            fabSave.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FF6200EE")));
+            fabSave.setAlpha(1f);
         }
     }
 
@@ -284,7 +330,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
 
         // 二次确认代码内容（防止某些边缘情况）
         if (!code.isEmpty() && Character.isWhitespace(code.charAt(0))) {
-            new androidx.appcompat.app.AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("警告")
                     .setMessage("模板内容以空白字符开头，这可能导致模板无法正常使用。是否移除开头的空白字符？")
                     .setPositiveButton("移除并保存", (dialog, which) -> {
@@ -316,15 +362,11 @@ public class TemplateEditorActivity extends AppCompatActivity {
                 dir.mkdirs();
             }
 
-            // 如果是编辑模式且名称改变，删除原文件
-            if (isEditMode && !name.equals(originalName)) {
-                File oldFile = new File(dir, originalName + ".json");
-                if (oldFile.exists()) {
-                    oldFile.delete();
-                }
-            }
-
             File file = new File(dir, name + ".json");
+            if (file.exists() && (!isEditMode || !name.equals(originalName))) {
+                Toast.makeText(this, "同名模板已存在，请更换名称", Toast.LENGTH_SHORT).show();
+                return;
+            }
 
             JSONObject json = new JSONObject();
             json.put("version", version);
@@ -333,11 +375,19 @@ public class TemplateEditorActivity extends AppCompatActivity {
             json.put("createTime", System.currentTimeMillis());
             json.put("updateTime", System.currentTimeMillis());
 
-            FileOutputStream fos = new FileOutputStream(file);
-            fos.write(json.toString(4).getBytes(StandardCharsets.UTF_8));
-            fos.close();
+            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(file,
+                    json.toString(4).getBytes(StandardCharsets.UTF_8));
 
-            Toast.makeText(this, isEditMode ? "模板更新成功" : "模板创建成功", Toast.LENGTH_SHORT).show();
+            // Remove the old name only after the new file is durably written.
+            boolean oldFileRemovalFailed = false;
+            if (isEditMode && !name.equals(originalName)) {
+                File oldFile = new File(dir, originalName + ".json");
+                oldFileRemovalFailed = oldFile.exists() && !oldFile.delete();
+            }
+
+            String successMessage = oldFileRemovalFailed
+                    ? "模板已保存，旧文件未能删除" : (isEditMode ? "模板更新成功" : "模板创建成功");
+            Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show();
 
             // 返回结果
             setResult(RESULT_OK);
@@ -363,7 +413,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
             formatCode();
             return true;
         } else if (id == R.id.action_clear) {
-            new androidx.appcompat.app.AlertDialog.Builder(this)
+            new SheetBuilder(this)
                     .setTitle("确认清空")
                     .setMessage("确定要清空所有代码吗？")
                     .setPositiveButton("确定", (dialog, which) -> {
@@ -430,7 +480,7 @@ public class TemplateEditorActivity extends AppCompatActivity {
             };
         }
 
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("插入代码片段")
                 .setItems(titles,
                         (dialog, which) -> {

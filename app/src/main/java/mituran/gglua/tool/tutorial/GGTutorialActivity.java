@@ -2,35 +2,14 @@ package mituran.gglua.tool.tutorial;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.Spannable;
-import android.text.SpannableString;
-import android.text.TextWatcher;
-import android.text.style.BackgroundColorSpan;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.navigation.NavigationView;
 
 import io.noties.markwon.Markwon;
 import io.noties.markwon.image.ImagesPlugin;
@@ -38,7 +17,6 @@ import io.noties.markwon.image.ImageItem;
 import io.noties.markwon.image.SchemeHandler;
 
 
-import mituran.gglua.tool.DraggableScrollBar;
 import mituran.gglua.tool.R;
 
 import java.io.File;
@@ -47,33 +25,12 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class GGTutorialActivity extends AppCompatActivity {
 
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
-    private TextView contentTextView;
-    private RecyclerView chapterRecyclerView;
-    private TutorialChapterAdapter chapterAdapter;
     private Markwon markwon;
     private List<TutorialChapter> chapters;
-    private int currentChapterIndex = 0;
-    private ScrollView scrollView;
-    private DraggableScrollBar draggableScrollBar;
-
-    // 搜索相关
-    private MaterialCardView searchBar;
-    private EditText searchInput;
-    private ImageView searchPrev, searchNext, searchClose;
-    private TextView searchCounter;
-    private List<Integer> searchPositions = new ArrayList<>();
-    private int currentSearchIndex = -1;
-    private boolean isSearchingAllChapters = false;
-    private Button searchCurrentChapter, searchAllChapters;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,20 +40,8 @@ public class GGTutorialActivity extends AppCompatActivity {
         // ★ 初始化带图片支持的 Markwon
         initMarkwon();
 
-        // 初始化视图
-        initViews();
-
-        // 初始化教程章节
         initChapters();
-
-        // 设置适配器
-        setupRecyclerView();
-
-        // 显示第一章
-        displayChapter(0);
-
-        // 设置搜索功能
-        setupSearch();
+        new TutorialReader(this, "GG 使用教程", chapters, markwon);
     }
 
     // =====================================================
@@ -232,44 +177,6 @@ public class GGTutorialActivity extends AppCompatActivity {
 
                 }))
                 .build();
-    }
-
-    private void initViews() {
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setHomeAsUpIndicator(R.drawable.ic_menu);
-        getSupportActionBar().setTitle("GG修改器教程");
-
-        drawerLayout = findViewById(R.id.drawer_layout);
-        navigationView = findViewById(R.id.nav_view);
-        contentTextView = findViewById(R.id.content_text);
-        chapterRecyclerView = findViewById(R.id.chapter_recycler);
-        scrollView = findViewById(R.id.scroll_view);
-        draggableScrollBar = findViewById(R.id.draggable_scrollbar);
-
-        searchBar = findViewById(R.id.search_bar);
-        searchInput = findViewById(R.id.search_input);
-        searchPrev = findViewById(R.id.search_prev);
-        searchNext = findViewById(R.id.search_next);
-        searchClose = findViewById(R.id.search_close);
-        searchCounter = findViewById(R.id.search_counter);
-        searchCurrentChapter = findViewById(R.id.search_current_chapter);
-        searchAllChapters = findViewById(R.id.search_all_chapters);
-
-        toolbar.setNavigationOnClickListener(v -> drawerLayout.openDrawer(navigationView));
-
-        scrollView.getViewTreeObserver().addOnScrollChangedListener(() -> {
-            View view = scrollView.getChildAt(scrollView.getChildCount() - 1);
-            int diff = (view.getBottom() - (scrollView.getHeight() + scrollView.getScrollY()));
-            if (diff <= 10 && diff >= 0) {
-                if (currentChapterIndex < chapters.size() - 1) {
-                    showNextChapterHint();
-                }
-            }
-        });
-
-        scrollView.post(() -> draggableScrollBar.attachToScrollView(scrollView));
     }
 
     private void initChapters() {
@@ -628,234 +535,5 @@ public class GGTutorialActivity extends AppCompatActivity {
                 "第九章：使用脚本",
                 "脚本是提供提前写好的程序，进行快捷的自动搜索和修改数据。gg修改器悬浮窗界面中，右上角有一个三角形图标，点击即可运行脚本"
         ));
-    }
-
-
-    private void setupRecyclerView() {
-        chapterRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        chapterAdapter = new TutorialChapterAdapter(chapters, position -> {
-            displayChapter(position);
-            drawerLayout.closeDrawers();
-        });
-        chapterRecyclerView.setAdapter(chapterAdapter);
-
-        searchCurrentChapter.setOnClickListener(v -> {
-            isSearchingAllChapters = false;
-            showSearchBar();
-        });
-
-        searchAllChapters.setOnClickListener(v -> {
-            isSearchingAllChapters = true;
-            showSearchBar();
-        });
-    }
-
-    private void displayChapter(int index) {
-        if (index >= 0 && index < chapters.size()) {
-            currentChapterIndex = index;
-            TutorialChapter chapter = chapters.get(index);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            chapterAdapter.setSelectedPosition(index);
-            getSupportActionBar().setTitle(chapter.getTitle());
-
-            scrollView.post(() -> scrollView.smoothScrollTo(0, 0));
-
-            contentTextView.post(() -> {
-                draggableScrollBar.invalidate();
-                draggableScrollBar.requestLayout();
-            });
-
-            if (searchBar.getVisibility() == View.VISIBLE) {
-                performSearch(searchInput.getText().toString());
-            }
-        }
-    }
-
-    private void showNextChapterHint() {
-        com.google.android.material.snackbar.Snackbar snackbar =
-                com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(android.R.id.content),
-                        "已到达本章末尾",
-                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                );
-        snackbar.setAction("下一章", v -> displayChapter(currentChapterIndex + 1));
-        snackbar.setActionTextColor(getColor(R.color.purple_500));
-        snackbar.show();
-    }
-
-    private void setupSearch() {
-        searchInput.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                performSearch(s.toString());
-            }
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
-
-        searchPrev.setOnClickListener(v -> navigateSearch(-1));
-        searchNext.setOnClickListener(v -> navigateSearch(1));
-        searchClose.setOnClickListener(v -> hideSearchBar());
-    }
-
-    private void showSearchBar() {
-        searchBar.setVisibility(View.VISIBLE);
-        searchInput.requestFocus();
-        searchInput.postDelayed(() -> {
-            android.view.inputmethod.InputMethodManager imm =
-                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.showSoftInput(searchInput, 0);
-            }
-        }, 100);
-    }
-
-    private void hideSearchBar() {
-        searchBar.setVisibility(View.GONE);
-        searchInput.setText("");
-        searchPositions.clear();
-        currentSearchIndex = -1;
-
-        TutorialChapter chapter = chapters.get(currentChapterIndex);
-        markwon.setMarkdown(contentTextView, chapter.getContent());
-
-        android.view.inputmethod.InputMethodManager imm =
-                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
-        }
-    }
-
-    private void performSearch(String query) {
-        searchPositions.clear();
-        currentSearchIndex = -1;
-
-        if (query.isEmpty()) {
-            TutorialChapter chapter = chapters.get(currentChapterIndex);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            searchPrev.setVisibility(View.GONE);
-            searchNext.setVisibility(View.GONE);
-            searchCounter.setVisibility(View.GONE);
-            return;
-        }
-
-        String content;
-        if (isSearchingAllChapters) {
-            StringBuilder allContent = new StringBuilder();
-            for (TutorialChapter chapter : chapters) {
-                allContent.append(chapter.getContent()).append("\n\n");
-            }
-            content = allContent.toString();
-        } else {
-            content = chapters.get(currentChapterIndex).getContent();
-        }
-
-        Pattern pattern = Pattern.compile(Pattern.quote(query), Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(content);
-        while (matcher.find()) {
-            searchPositions.add(matcher.start());
-        }
-
-        if (!searchPositions.isEmpty()) {
-            currentSearchIndex = 0;
-            highlightSearchResults(query);
-            updateSearchCounter();
-            searchPrev.setVisibility(View.VISIBLE);
-            searchNext.setVisibility(View.VISIBLE);
-            searchCounter.setVisibility(View.VISIBLE);
-        } else {
-            TutorialChapter chapter = chapters.get(currentChapterIndex);
-            markwon.setMarkdown(contentTextView, chapter.getContent());
-            searchPrev.setVisibility(View.GONE);
-            searchNext.setVisibility(View.GONE);
-            searchCounter.setVisibility(View.GONE);
-            Toast.makeText(this, "未找到匹配内容", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void highlightSearchResults(String query) {
-        String content = contentTextView.getText().toString();
-        SpannableString spannableString = new SpannableString(content);
-
-        Pattern pattern = Pattern.compile(Pattern.quote(query), Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(content);
-
-        int index = 0;
-        while (matcher.find()) {
-            int start = matcher.start();
-            int end = matcher.end();
-            int color = (index == currentSearchIndex) ?
-                    Color.parseColor("#FF6200EE") : Color.parseColor("#FFBB86FC");
-            spannableString.setSpan(
-                    new BackgroundColorSpan(color), start, end,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            index++;
-        }
-
-        contentTextView.setText(spannableString);
-
-        if (currentSearchIndex >= 0 && currentSearchIndex < searchPositions.size()) {
-            scrollToPosition(searchPositions.get(currentSearchIndex));
-        }
-    }
-
-    private void navigateSearch(int direction) {
-        if (searchPositions.isEmpty()) return;
-        currentSearchIndex += direction;
-        if (currentSearchIndex < 0) {
-            currentSearchIndex = searchPositions.size() - 1;
-        } else if (currentSearchIndex >= searchPositions.size()) {
-            currentSearchIndex = 0;
-        }
-        highlightSearchResults(searchInput.getText().toString());
-        updateSearchCounter();
-    }
-
-    private void updateSearchCounter() {
-        if (!searchPositions.isEmpty()) {
-            searchCounter.setText(String.format("%d/%d",
-                    currentSearchIndex + 1, searchPositions.size()));
-        }
-    }
-
-    private void scrollToPosition(int position) {
-        float charHeight = contentTextView.getLineHeight();
-        int line = contentTextView.getLayout().getLineForOffset(position);
-        int scrollY = (int) (line * charHeight);
-        scrollView.smoothScrollTo(0, Math.max(0, scrollY - scrollView.getHeight() / 2));
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_tutorial, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.action_search) {
-            isSearchingAllChapters = false;
-            showSearchBar();
-            return true;
-        } else if (id == R.id.action_exit) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    @SuppressWarnings("deprecation")
-    @Override
-    public void onBackPressed() {
-        if (drawerLayout.isDrawerOpen(navigationView)) {
-            drawerLayout.closeDrawer(navigationView);
-        } else if (searchBar.getVisibility() == View.VISIBLE) {
-            hideSearchBar();
-        } else {
-            getOnBackPressedDispatcher().onBackPressed();
-        }
     }
 }

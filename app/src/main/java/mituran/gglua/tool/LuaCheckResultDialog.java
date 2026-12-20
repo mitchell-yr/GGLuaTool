@@ -35,7 +35,7 @@ public class LuaCheckResultDialog extends Dialog {
     }
 
     public LuaCheckResultDialog(@NonNull Context context) {
-        super(context);
+        super(context, R.style.BlueprintDialog);
         init(context);
     }
 
@@ -74,6 +74,7 @@ public class LuaCheckResultDialog extends Dialog {
             showError(result);
         }
         show();
+        SheetBuilder.position(this, false);
     }
 
     /**
@@ -81,7 +82,8 @@ public class LuaCheckResultDialog extends Dialog {
      */
     private void showSuccess() {
         // 设置顶部状态栏为绿色
-        layoutStatusBar.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.success_green));
+        txtStatusTitle.setTextColor(ContextCompat.getColor(getContext(), R.color.success_green));
+        imgStatusIcon.setColorFilter(txtStatusTitle.getCurrentTextColor());
         imgStatusIcon.setImageResource(R.drawable.ic_check_circle);
         txtStatusTitle.setText("语法正确");
 
@@ -96,7 +98,8 @@ public class LuaCheckResultDialog extends Dialog {
      */
     private void showError(LuaSyntaxChecker.CheckResult result) {
         // 设置顶部状态栏为红色
-        layoutStatusBar.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.error_red));
+        txtStatusTitle.setTextColor(ContextCompat.getColor(getContext(), R.color.error_red));
+        imgStatusIcon.setColorFilter(txtStatusTitle.getCurrentTextColor());
         imgStatusIcon.setImageResource(R.drawable.ic_error_circle);
         txtStatusTitle.setText("语法错误");
 

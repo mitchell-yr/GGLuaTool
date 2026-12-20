@@ -26,7 +26,7 @@ import mituran.gglua.tool.model.LuaFunction;
 public class LuaFunctionSearchPopup {
 
     private Activity activity;
-    private PopupWindow popupWindow;
+    private androidx.appcompat.app.AlertDialog popupWindow;
     private LuaFunctionAdapter adapter;
     private EditText etSearch;
     private RecyclerView rvFunctions; // 将RecyclerView提升为成员变量
@@ -62,12 +62,6 @@ public class LuaFunctionSearchPopup {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // 如果输入内容为空，隐藏列表；否则显示列表
-                if (s.toString().isEmpty()) {
-                    rvFunctions.setVisibility(View.GONE);
-                } else {
-                    rvFunctions.setVisibility(View.VISIBLE);
-                }
                 adapter.filter(s.toString());
             }
 
@@ -84,36 +78,16 @@ public class LuaFunctionSearchPopup {
             dismiss();
         });
 
-        // 创建PopupWindow
-        popupWindow = new PopupWindow(popupView,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        popupWindow.setFocusable(true);
-        // 注意：这里我们使用XML里的背景，所以可以设置为透明
-        popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        // 如果XML里的elevation不生效，可以在这里设置
-        popupWindow.setElevation(20);
+        popupWindow = new SheetBuilder(activity).setTitle("函数检索").setView(popupView).create();
     }
 
-    // 显示弹窗时，重置状态
     public void show(View anchorView) {
-        if (popupWindow != null && !popupWindow.isShowing()) {
-            // 重置搜索框和列表状态
+        if (!popupWindow.isShowing()) {
             etSearch.setText("");
-            rvFunctions.setVisibility(View.GONE);
-
-            // 之前的显示逻辑
-            popupWindow.getContentView().measure(
-                    View.MeasureSpec.UNSPECIFIED,
-                    View.MeasureSpec.UNSPECIFIED
-            );
-            int[] location = new int[2];
-            anchorView.getLocationOnScreen(location);
-            popupWindow.showAtLocation(anchorView, Gravity.NO_GRAVITY,
-                    0, location[1] - popupWindow.getContentView().getMeasuredHeight());
+            popupWindow.show();
+            etSearch.requestFocus();
         }
     }
-
 
     public void dismiss() {
         if (popupWindow != null && popupWindow.isShowing()) {
@@ -123,7 +97,7 @@ public class LuaFunctionSearchPopup {
 
     // 显示帮助对话框
     private void showHelpDialog() {
-        new androidx.appcompat.app.AlertDialog.Builder(activity)
+        new SheetBuilder(activity)
                 .setTitle("代码帮助")
                 .setMessage("在搜索框中输入函数名或关键词即可快速查找Lua函数。\n\n" +
                         "用于参考，具体使用方法和功能详细介绍请返回“主页”查看官方文档。\n\n")

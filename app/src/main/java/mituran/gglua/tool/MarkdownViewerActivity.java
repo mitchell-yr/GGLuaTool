@@ -66,14 +66,11 @@ public class MarkdownViewerActivity extends AppCompatActivity {
                 "<meta charset='UTF-8'>" +
                 "<meta name='viewport' content='width=device-width, initial-scale=1.0'>" +
                 "<style>" +
-                "body { font-family: Arial, sans-serif; padding: 16px; line-height: 1.6; }" +
-                "h1 { color: #333; border-bottom: 2px solid #007AFF; padding-bottom: 8px; }" +
-                "h2 { color: #555; margin-top: 20px; }" +
-                "h3 { color: #777; }" +
-                "code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-family: monospace; }" +
-                "pre { background: #f4f4f4; padding: 12px; border-radius: 5px; overflow-x: auto; }" +
-                "li { margin: 8px 0; }" +
-                "p { margin: 12px 0; }" +
+                "body{margin:0;padding:12px 20px 42px;color:#08152c;font:16px/1.78 sans-serif;overflow-wrap:anywhere}" +
+                "h1,h2,h3{line-height:1.45;color:#08152c}h1{font-size:26px}h2{font-size:20px;margin-top:32px;border-bottom:1px solid #ced6e4;padding-bottom:8px}h3{font-size:17px}" +
+                "a,code{color:#073ffd}code{font:14px/1.65 monospace;background:#eef4ff;padding:3px 5px}" +
+                "pre,blockquote{margin:16px 0;background:#f3f7ff;border-left:3px solid #073ffd;padding:14px;overflow:auto}" +
+                "img{max-width:100%}li,p{margin:12px 0}" +
                 "</style>" +
                 "</head>" +
                 "<body>" +

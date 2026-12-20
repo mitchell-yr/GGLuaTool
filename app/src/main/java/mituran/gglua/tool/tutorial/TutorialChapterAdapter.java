@@ -3,13 +3,10 @@ package mituran.gglua.tool.tutorial;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
 
 import java.util.List;
 
@@ -19,7 +16,8 @@ public class TutorialChapterAdapter extends RecyclerView.Adapter<TutorialChapter
 
     private List<TutorialChapter> chapters;
     private OnChapterClickListener listener;
-    private int selectedPosition = 0;
+    private final java.util.ArrayList<Integer> matches = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> index = new java.util.ArrayList<>();
 
     public interface OnChapterClickListener {
         void onChapterClick(int position);
@@ -28,13 +26,20 @@ public class TutorialChapterAdapter extends RecyclerView.Adapter<TutorialChapter
     public TutorialChapterAdapter(List<TutorialChapter> chapters, OnChapterClickListener listener) {
         this.chapters = chapters;
         this.listener = listener;
+        for (TutorialChapter chapter : chapters) {
+            String content = chapter.getContent().replaceAll("data:image/[^)]*", "");
+            index.add((chapter.getTitle() + "\n" + content).toLowerCase(java.util.Locale.ROOT));
+        }
+        filter("");
     }
 
-    public void setSelectedPosition(int position) {
-        int oldPosition = selectedPosition;
-        selectedPosition = position;
-        notifyItemChanged(oldPosition);
-        notifyItemChanged(selectedPosition);
+    void filter(String query) {
+        matches.clear();
+        String key = query.trim().toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < index.size(); i++) {
+            if (index.get(i).contains(key)) matches.add(i);
+        }
+        notifyDataSetChanged();
     }
 
     @NonNull
@@ -47,72 +52,22 @@ public class TutorialChapterAdapter extends RecyclerView.Adapter<TutorialChapter
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        TutorialChapter chapter = chapters.get(position);  // 这里改成 GGTutorialActivity
-        holder.titleText.setText(chapter.getTitle());
-
-        // 设置副标题（章节序号）
-        holder.subtitleText.setText(String.format("章节 %d/%d", position + 1, chapters.size()));
-
-        // 设置选中状态
-        boolean isSelected = position == selectedPosition;
-
-        // 动画效果切换卡片状态
-        if (isSelected) {
-            // 选中状态
-            holder.cardView.setCardElevation(8f);
-            holder.cardView.setStrokeWidth(2);
-            holder.cardView.setStrokeColor(holder.itemView.getContext().getColor(R.color.purple_500));
-            holder.iconContainer.setBackgroundResource(R.drawable.chapter_icon_bg_selected);
-            holder.titleText.setTextColor(holder.itemView.getContext().getColor(R.color.purple_500));
-            holder.checkIcon.setVisibility(View.VISIBLE);
-
-            // 缩放动画
-            holder.cardView.animate()
-                    .scaleX(1.02f)
-                    .scaleY(1.02f)
-                    .setDuration(200)
-                    .start();
-        } else {
-            // 未选中状态
-            holder.cardView.setCardElevation(2f);
-            holder.cardView.setStrokeWidth(0);
-            holder.iconContainer.setBackgroundResource(R.drawable.chapter_icon_bg);
-            holder.titleText.setTextColor(holder.itemView.getContext().getColor(R.color.text_primary));
-            holder.checkIcon.setVisibility(View.GONE);
-
-            holder.cardView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(200)
-                    .start();
-        }
-
-        holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onChapterClick(position);
-            }
-        });
+        int chapter = matches.get(position);
+        holder.titleText.setText(chapters.get(chapter).getTitle().replaceFirst("^第[一二三四五六七八九十0-9]+章[：: ]*", ""));
+        holder.subtitleText.setText(String.format(java.util.Locale.ROOT, "%02d", chapter + 1));
+        holder.itemView.setOnClickListener(v -> listener.onChapterClick(chapter));
     }
 
-    @Override
-    public int getItemCount() {
-        return chapters.size();
-    }
+    @Override public int getItemCount() { return matches.size(); }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
-        MaterialCardView cardView;
         TextView titleText;
         TextView subtitleText;
-        LinearLayout iconContainer;
-        ImageView checkIcon;
 
         ViewHolder(View view) {
             super(view);
-            cardView = (MaterialCardView) view;
             titleText = view.findViewById(R.id.chapter_title);
             subtitleText = view.findViewById(R.id.chapter_subtitle);
-            iconContainer = view.findViewById(R.id.icon_container);
-            checkIcon = view.findViewById(R.id.check_icon);
         }
     }
 }

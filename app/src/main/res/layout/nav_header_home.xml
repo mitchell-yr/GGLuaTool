@@ -1,28 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="176dp"
-    android:background="@color/purple_700"
-    android:gravity="bottom"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:theme="@style/ThemeOverlay.AppCompat.Dark">
-
-    <ImageView
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:src="@mipmap/ic_launcher_round" />
-
-    <TextView
+    android:paddingHorizontal="20dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="14dp">
+    <ImageButton
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_gravity="end"
+        android:src="@drawable/bp_x"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="关闭侧栏"
+        android:id="@+id/nav_close" />
+    <mituran.gglua.tool.BlueprintView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="8dp"
-        android:text="用户"
-        android:textAppearance="@style/TextAppearance.AppCompat.Body1" />
-
+        android:layout_height="138dp" />
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="mitchell0yr@gamil.com" />
-
+        android:text="悠然GG助手"
+        android:textSize="25sp"
+        android:textColor="@color/ink"
+        android:textStyle="bold"
+        android:paddingTop="12dp" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="GGLuaTool"
+        android:textSize="14sp"
+        android:textColor="@color/muted"
+        android:typeface="monospace"
+        android:paddingVertical="12dp"
+        android:id="@+id/nav_version" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
 </LinearLayout>

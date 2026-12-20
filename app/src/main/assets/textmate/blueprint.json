@@ -1,0 +1,65 @@
+{
+  "name": "Blueprint",
+  "type": "light",
+  "colors": {
+    "editor.background": "#FFFFFF",
+    "editor.foreground": "#08152C",
+    "editor.lineHighlightBackground": "#F3F7FF",
+    "editorCursor.foreground": "#073FFD",
+    "editorLineNumber.foreground": "#8191AD",
+    "editorLineNumber.activeForeground": "#073FFD",
+    "editor.selectionBackground": "#CDDCFF",
+    "editorIndentGuide.background": "#DAE3F1",
+    "editorWhitespace.foreground": "#BECBE0"
+  },
+  "tokenColors": [
+    {
+      "settings": {
+        "foreground": "#08152C",
+        "background": "#FFFFFF"
+      }
+    },
+    {
+      "scope": "comment",
+      "settings": {
+        "foreground": "#65728B"
+      }
+    },
+    {
+      "scope": "keyword, storage, constant.language",
+      "settings": {
+        "foreground": "#7536C1"
+      }
+    },
+    {
+      "scope": "keyword.operator, punctuation",
+      "settings": {
+        "foreground": "#50627C"
+      }
+    },
+    {
+      "scope": "string",
+      "settings": {
+        "foreground": "#00765E"
+      }
+    },
+    {
+      "scope": "constant.numeric",
+      "settings": {
+        "foreground": "#B34B14"
+      }
+    },
+    {
+      "scope": "entity.name.function, support.function, variable.function",
+      "settings": {
+        "foreground": "#073FFD"
+      }
+    },
+    {
+      "scope": "entity.name.type, support.type",
+      "settings": {
+        "foreground": "#00668F"
+      }
+    }
+  ]
+}

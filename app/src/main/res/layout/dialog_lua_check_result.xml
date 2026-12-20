@@ -1,121 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="0dp">
-
-    <!-- 顶部状态栏 -->
-    <LinearLayout
-        android:id="@+id/layoutStatusBar"
-        android:layout_width="match_parent"
-        android:layout_height="80dp"
-        android:background="@color/success_green"
-        android:gravity="center"
-        android:orientation="vertical">
-
-        <ImageView
-            android:id="@+id/imgStatusIcon"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_check_circle"
-            android:tint="@color/white" />
-
-        <TextView
-            android:id="@+id/txtStatusTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="语法正确"
-            android:textColor="@color/white"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- 内容区域 -->
+    android:fillViewport="true"
+    android:overScrollMode="ifContentScrolls">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
-
-        <!-- 错误详情（仅错误时显示） -->
+        android:background="@drawable/bp_sheet">
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:background="@drawable/bp_grip"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:id="@+id/sheet_grip" />
         <LinearLayout
-            android:id="@+id/layoutErrorDetail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_error_detail"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:visibility="gone">
-
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="8dp"
+            android:minHeight="58dp">
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="错误详情"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/txtErrorMessage"
+                android:text="语法检查"
+                android:textSize="21sp"
+                android:textColor="@color/ink"
+                android:textStyle="bold"
+                android:layout_weight="1"
+                android:paddingVertical="8dp" />
+            <ImageButton
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_x"
+                android:contentDescription="关闭"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:id="@+id/sheet_close" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:id="@+id/layoutStatusBar">
+                <ImageView
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
+                    android:id="@+id/imgStatusIcon" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="17sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold"
+                    android:paddingStart="10dp"
+                    android:id="@+id/txtStatusTitle" />
+            </LinearLayout>
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:fontFamily="monospace"
-                android:text="错误信息"
-                android:textColor="@color/error_red"
-                android:textSize="14sp" />
-
+                android:orientation="vertical"
+                android:id="@+id/layoutErrorDetail">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="15sp"
+                    android:textColor="@color/bp_danger"
+                    android:id="@+id/txtErrorLine" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="15sp"
+                    android:textColor="@color/ink"
+                    android:lineSpacingExtra="4dp"
+                    android:textIsSelectable="true"
+                    android:paddingVertical="14dp"
+                    android:id="@+id/txtErrorMessage" />
+            </LinearLayout>
             <TextView
-                android:id="@+id/txtErrorLine"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="位置: 第 1 行"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:text="未发现语法错误。"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:id="@+id/txtSuccessMessage" />
         </LinearLayout>
-
-        <!-- 成功提示（仅成功时显示） -->
-        <TextView
-            android:id="@+id/txtSuccessMessage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="您的 Lua 脚本语法完全正确！"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <!-- 按钮区域 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:gravity="end"
-            android:orientation="horizontal">
-
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="14dp"
+            android:gravity="center_vertical">
             <Button
-                android:id="@+id/btnJumpToError"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="转跳到错误行"
-                android:textColor="@color/purple_500"
-                android:visibility="gone"
-                app:strokeColor="@color/purple_500" />
-
-            <Button
-                android:id="@+id/btnClose"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
                 android:text="关闭"
-                android:textColor="@color/purple_500" />
+                android:id="@+id/btnClose"
+                android:layout_weight="1"
+                style="@style/BpSecondary" />
+            <Button
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="跳转到错误行"
+                android:id="@+id/btnJumpToError"
+                android:layout_weight="1.65"
+                style="@style/BpPrimary" />
         </LinearLayout>
     </LinearLayout>
-
-</LinearLayout>
+</ScrollView>

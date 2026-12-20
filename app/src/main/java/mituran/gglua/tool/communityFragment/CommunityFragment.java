@@ -97,7 +97,15 @@ public class CommunityFragment extends Fragment {
         bannerViewPager = view.findViewById(R.id.banner_viewpager);
         indicatorContainer = view.findViewById(R.id.banner_indicator_container);
 
-        // 教程
+        view.findViewById(R.id.offline_retry).setOnClickListener(v -> {
+            view.findViewById(R.id.community_offline).setVisibility(View.GONE);
+            view.findViewById(R.id.community_banner).setVisibility(View.VISIBLE);
+            loadBannerData();
+            loadResourceData();
+            loadScriptData();
+        });
+        view.findViewById(R.id.all_tutorials).setOnClickListener(v ->
+                TutorialDirectory.show(requireContext()));
         tutorialRecyclerView = view.findViewById(R.id.tutorial_recyclerview);
 
         // 脚本分享
@@ -105,8 +113,7 @@ public class CommunityFragment extends Fragment {
         scriptLoading = view.findViewById(R.id.script_loading);
         scriptEmpty = view.findViewById(R.id.script_empty);
         view.findViewById(R.id.script_more).setOnClickListener(v -> {
-            // TODO: 点击"更多"跳转脚本列表页
-            Toast.makeText(getContext(), "查看更多脚本", Toast.LENGTH_SHORT).show();
+            browse("脚本分享", scriptAdapter);
         });
 
         // 资源获取
@@ -114,14 +121,36 @@ public class CommunityFragment extends Fragment {
         resourceLoading = view.findViewById(R.id.resource_loading);
         resourceEmpty = view.findViewById(R.id.resource_empty);
         view.findViewById(R.id.resource_more).setOnClickListener(v -> {
-            // TODO: 点击"更多"跳转资源列表页
-            Toast.makeText(getContext(), "查看更多资源", Toast.LENGTH_SHORT).show();
+            browse("资源获取", resourceAdapter);
         });
     }
 
     // ================================================================
     //                       轮播图
     // ================================================================
+
+    private void browse(String title, RecyclerView.Adapter<?> adapter) {
+        android.app.Dialog dialog = new android.app.Dialog(requireContext(), R.style.BlueprintDialog);
+        dialog.setContentView(R.layout.bp_browse);
+        ((TextView) dialog.findViewById(R.id.browse_title)).setText(title);
+        RecyclerView list = dialog.findViewById(R.id.browse_list);
+        list.setLayoutManager(new LinearLayoutManager(requireContext()));
+        list.setAdapter(adapter);
+        if (adapter.getItemCount() == 0) {
+            list.setVisibility(View.GONE);
+            dialog.findViewById(R.id.browse_empty).setVisibility(View.VISIBLE);
+        }
+        dialog.setOnDismissListener(d -> list.setAdapter(null));
+        dialog.show();
+        mituran.gglua.tool.SheetBuilder.position(dialog, true);
+    }
+
+    private void showOffline() {
+        View root = getView();
+        if (root == null) return;
+        root.findViewById(R.id.community_offline).setVisibility(View.VISIBLE);
+        root.findViewById(R.id.community_banner).setVisibility(View.GONE);
+    }
 
     private void setupBanner() {
         bannerAdapter = new BannerAdapter(defaultBannerDrawables);
@@ -226,6 +255,7 @@ public class CommunityFragment extends Fragment {
         HttpHelper.get(ApiConfig.bannerListUrl(getContext()), new HttpHelper.Callback() {
             @Override
             public void onSuccess(String response) {
+                if (getView() == null) return;
                 try {
                     JSONObject json = new JSONObject(response);
                     if (json.getInt("code") == 0) {
@@ -289,52 +319,34 @@ public class CommunityFragment extends Fragment {
         List<TutorialItem> tutorials = new ArrayList<>();
 
         tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "GameGuardian使用教程",
+                R.drawable.bp_bookopen,
+                "GG 使用教程",
                 "学习GG修改器的基本使用方法",
                 "ACTION_TUTORIAL_GG"
         ));
 
         tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "GGlua函数文档",
+                R.drawable.bp_braces,
+                "函数文档",
                 "GG修改器Lua API完整参考文档",
                 "ACTION_TUTORIAL_LUA_DOC"
         ));
 
         tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "lua脚本加密教程",
+                R.drawable.bp_lock,
+                "加密教程",
                 "保护你的Lua脚本代码安全",
                 "ACTION_TUTORIAL_ENCRYPT"
         ));
 
         tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "lua脚本解密教程",
-                "学习Lua脚本解密分析技术",
-                "ACTION_TUTORIAL_DECRYPT"
-        ));
-
-        tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "修改器布局美化教程",
-                "打造专业美观的修改器界面",
-                "ACTION_TUTORIAL_LAYOUT"
-        ));
-
-        tutorials.add(new TutorialItem(
-                R.drawable.ic_gg_logo,
-                "修改器函数添加教程",
+                R.drawable.bp_puzzle,
+                "函数添加",
                 "学习如何自定义扩展修改器功能",
                 "ACTION_TUTORIAL_FUNCTION"
         ));
 
         TutorialAdapter adapter = new TutorialAdapter(tutorials, (item, position) -> {
-            // ========================================================
-            // TODO: 在此对接你的Intent跳转
-            // 通过 item.getActionKey() 区分不同教程
-            // ========================================================
             switch (item.getActionKey()) {
                 case "ACTION_TUTORIAL_GG":
                     Intent intent = new Intent(getContext(), GGTutorialActivity.class);
@@ -351,12 +363,6 @@ public class CommunityFragment extends Fragment {
                     startActivity(intent3);
                     break;
 
-                case "ACTION_TUTORIAL_DECRYPT":
-                    break;
-
-                case "ACTION_TUTORIAL_LAYOUT":
-                    break;
-
                 case "ACTION_TUTORIAL_FUNCTION":
                     Intent intent6 = new Intent(getContext(), GGFunctionAddingTutorialActivity.class);
                     startActivity(intent6);
@@ -368,7 +374,7 @@ public class CommunityFragment extends Fragment {
             }
         });
 
-        tutorialRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+        tutorialRecyclerView.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2));
         tutorialRecyclerView.setAdapter(adapter);
         tutorialRecyclerView.setNestedScrollingEnabled(false);
     }
@@ -405,6 +411,7 @@ public class CommunityFragment extends Fragment {
         HttpHelper.get(ApiConfig.scriptListUrl(getContext()), new HttpHelper.Callback() {
             @Override
             public void onSuccess(String response) {
+                if (getView() == null) return;
                 scriptLoading.setVisibility(View.GONE);
                 try {
                     JSONObject json = new JSONObject(response);
@@ -441,6 +448,8 @@ public class CommunityFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                if (getView() == null) return;
+                showOffline();
                 scriptLoading.setVisibility(View.GONE);
                 scriptEmpty.setVisibility(View.VISIBLE);
                 Log.w(TAG, "Load script error: " + error);
@@ -530,6 +539,7 @@ public class CommunityFragment extends Fragment {
         HttpHelper.get(ApiConfig.resourceListUrl(getContext()), new HttpHelper.Callback() {
             @Override
             public void onSuccess(String response) {
+                if (getView() == null) return;
                 resourceLoading.setVisibility(View.GONE);
                 resourceRecyclerView.setVisibility(View.VISIBLE);
 
@@ -573,6 +583,8 @@ public class CommunityFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                if (getView() == null) return;
+                showOffline();
                 resourceLoading.setVisibility(View.GONE);
                 Log.w(TAG, "Load resource error: " + error);
 

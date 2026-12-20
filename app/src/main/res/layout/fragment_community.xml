@@ -4,225 +4,269 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F5">
-
+    android:background="@color/white">
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
         android:scrollbars="none">
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingBottom="24dp">
-
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="82dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="社区"
+                    android:textSize="34sp"
+                    android:textColor="@color/ink"
+                    android:textStyle="bold" />
+                <mituran.gglua.tool.BlueprintView
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="12dp" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="14dp"
+                android:background="@color/blue_wash"
+                android:id="@+id/community_offline">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:text="社区暂时离线"
+                        android:textSize="18sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold"
+                        android:layout_weight="1"
+                        android:drawableStart="@drawable/bp_cloudoff"
+                        android:drawablePadding="10dp"
+                        android:gravity="center_vertical" />
+                    <Button
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="重试"
+                        android:id="@+id/offline_retry"
+                        style="@style/BpLink"
+                        android:minWidth="64dp" />
+                </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="仍可阅读本地教程和查看内置资源。"
+                    android:textSize="14sp"
+                    android:textColor="@color/muted" />
+            </LinearLayout>
             <!-- ==================== 轮播图 ==================== -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="200dp"
-                android:layout_marginBottom="12dp">
-
+                android:layout_height="148dp"
+                android:layout_marginBottom="0dp"
+                android:id="@+id/community_banner">
                 <androidx.viewpager2.widget.ViewPager2
                     android:id="@+id/banner_viewpager"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
-
                 <!-- 指示器容器 -->
                 <LinearLayout
                     android:id="@+id/banner_indicator_container"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="0dp"
                     android:orientation="horizontal"
                     android:padding="4dp"
-                    android:background="@drawable/bg_indicator_container" />
+                    android:background="@null" />
             </FrameLayout>
-
             <!-- ==================== 教程版块 ==================== -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="20dp"
                 android:layout_marginBottom="12dp"
                 android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:elevation="2dp"
-                android:padding="16dp">
-
+                android:background="@color/white"
+                android:elevation="0dp"
+                android:padding="0dp">
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="56dp"
                     android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="12dp">
-
-                    <View
-                        android:layout_width="4dp"
-                        android:layout_height="20dp"
-                        android:background="#FF6200EE" />
-
+                    android:gravity="center_vertical">
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="教程"
-                        android:textSize="18sp"
-                        android:textColor="#FF6200EE"
-                        android:textStyle="bold"
-                        android:layout_marginStart="8dp" />
+                        android:textSize="20sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="全部教程"
+                        android:textSize="14sp"
+                        android:textColor="@color/accent_blue"
+                        android:minHeight="44dp"
+                        android:gravity="center"
+                        android:id="@+id/all_tutorials" />
                 </LinearLayout>
-
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/tutorial_recyclerview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:nestedScrollingEnabled="false" />
             </LinearLayout>
-
             <!-- ==================== 脚本分享版块 ==================== -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="20dp"
                 android:layout_marginBottom="12dp"
                 android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:elevation="2dp"
-                android:padding="16dp">
-
+                android:background="@color/white"
+                android:elevation="0dp"
+                android:padding="0dp">
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="56dp"
                     android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="12dp">
-
-                    <View
-                        android:layout_width="4dp"
-                        android:layout_height="20dp"
-                        android:background="#FF6200EE" />
-
+                    android:gravity="center_vertical">
                     <TextView
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:text="脚本分享"
-                        android:textSize="18sp"
-                        android:textColor="#FF6200EE"
-                        android:textStyle="bold"
-                        android:layout_marginStart="8dp" />
-
+                        android:textSize="20sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp" />
                     <TextView
                         android:id="@+id/script_more"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="更多 >"
+                        android:layout_height="match_parent"
+                        android:text="更多"
                         android:textSize="13sp"
-                        android:textColor="#999999"
-                        android:padding="4dp" />
+                        android:textColor="@color/accent_blue"
+                        android:padding="4dp"
+                        android:paddingStart="12dp"
+                        android:gravity="center_vertical" />
                 </LinearLayout>
-
                 <ProgressBar
                     android:id="@+id/script_loading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:indeterminateTint="#FF6200EE"
+                    android:indeterminateTint="@color/accent_blue"
                     android:visibility="visible" />
-
                 <TextView
                     android:id="@+id/script_empty"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="暂无数据，请检查网络连接"
                     android:textSize="14sp"
-                    android:textColor="#999999"
+                    android:textColor="@color/muted"
                     android:gravity="center"
                     android:padding="20dp"
                     android:visibility="gone" />
-
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/script_recyclerview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:nestedScrollingEnabled="false" />
             </LinearLayout>
-
             <!-- ==================== 资源获取版块 ==================== -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="20dp"
                 android:layout_marginBottom="12dp"
                 android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:elevation="2dp"
-                android:padding="16dp">
-
+                android:background="@color/white"
+                android:elevation="0dp"
+                android:padding="0dp">
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="56dp"
                     android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="12dp">
-
-                    <View
-                        android:layout_width="4dp"
-                        android:layout_height="20dp"
-                        android:background="#FF6200EE" />
-
+                    android:gravity="center_vertical">
                     <TextView
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:text="资源获取"
-                        android:textSize="18sp"
-                        android:textColor="#FF6200EE"
-                        android:textStyle="bold"
-                        android:layout_marginStart="8dp" />
-
+                        android:textSize="20sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp" />
                     <TextView
                         android:id="@+id/resource_more"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="更多 >"
+                        android:layout_height="match_parent"
+                        android:text="更多"
                         android:textSize="13sp"
-                        android:textColor="#999999"
-                        android:padding="4dp" />
+                        android:textColor="@color/accent_blue"
+                        android:padding="4dp"
+                        android:paddingStart="12dp"
+                        android:gravity="center_vertical" />
                 </LinearLayout>
-
                 <ProgressBar
                     android:id="@+id/resource_loading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:indeterminateTint="#FF6200EE"
+                    android:indeterminateTint="@color/accent_blue"
                     android:visibility="visible" />
-
                 <TextView
                     android:id="@+id/resource_empty"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="暂无数据，请检查网络连接"
                     android:textSize="14sp"
-                    android:textColor="#999999"
+                    android:textColor="@color/muted"
                     android:gravity="center"
                     android:padding="20dp"
                     android:visibility="gone" />
-
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/resource_recyclerview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:nestedScrollingEnabled="false" />
             </LinearLayout>
-
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
-
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

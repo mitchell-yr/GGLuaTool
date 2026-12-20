@@ -26,8 +26,8 @@ public class DraggableScrollBar extends View {
     private float dragStartY = 0f;
     private float dragStartThumbY = 0f;
 
-    private int thumbColor = Color.parseColor("#6200EE");
-    private int trackColor = Color.parseColor("#E0E0E0");
+    private int thumbColor = Color.parseColor("#8094BD");
+    private int trackColor = Color.parseColor("#ECF0F8");
     private float thumbWidth = 8f;
     private float thumbRadius = 4f;
 
@@ -170,7 +170,7 @@ public class DraggableScrollBar extends View {
                     dragStartThumbY = thumbY;
 
                     // 增大滑块（视觉反馈）
-                    thumbPaint.setColor(Color.parseColor("#3700B3"));
+                    thumbPaint.setColor(Color.parseColor("#073FFD"));
                     invalidate();
                     return true;
                 }

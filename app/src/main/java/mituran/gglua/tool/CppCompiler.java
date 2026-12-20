@@ -13,6 +13,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+import mituran.gglua.tool.storage.SafeFileWriter;
+
 public class CppCompiler {
 
     private static final String TAG = "CppCompiler";
@@ -50,19 +52,9 @@ public class CppCompiler {
      * 从 assets 重置 MemoryTools.h 到外部存储
      */
     public boolean resetMemoryTools() {
-        try {
+        try (InputStream is = context.getAssets().open("memory_tools/" + MEMORY_TOOLS_FILENAME)) {
             File destFile = new File(getMemoryToolsPath());
-            destFile.getParentFile().mkdirs();
-            InputStream is = context.getAssets().open("memory_tools/" + MEMORY_TOOLS_FILENAME);
-            OutputStream os = new FileOutputStream(destFile);
-            byte[] buffer = new byte[4096];
-            int length;
-            while ((length = is.read(buffer)) > 0) {
-                os.write(buffer, 0, length);
-            }
-            os.flush();
-            os.close();
-            is.close();
+            SafeFileWriter.writeAtomic(destFile, is, 32L * 1024 * 1024);
             return true;
         } catch (Exception e) {
             Log.e(TAG, "重置MemoryTools.h失败", e);
@@ -86,17 +78,9 @@ public class CppCompiler {
             for (String filename : list) {
                 File targetFile = new File(targetDir, filename);
                 if (!targetFile.exists()) {
-                    targetDir.mkdirs();
-                    InputStream is = context.getAssets().open(assetPath + filename);
-                    OutputStream os = new FileOutputStream(targetFile);
-                    byte[] buffer = new byte[4096];
-                    int length;
-                    while ((length = is.read(buffer)) > 0) {
-                        os.write(buffer, 0, length);
+                    try (InputStream is = context.getAssets().open(assetPath + filename)) {
+                        SafeFileWriter.writeAtomic(targetFile, is, 32L * 1024 * 1024);
                     }
-                    os.flush();
-                    os.close();
-                    is.close();
                     Log.d(TAG, "内置模板已复制: " + filename);
                 }
             }

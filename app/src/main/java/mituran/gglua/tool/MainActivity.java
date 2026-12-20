@@ -22,7 +22,7 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationBarView;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.DialogInterface;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -135,41 +135,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showUserAgreementDialog() {
-        LayoutInflater inflater = LayoutInflater.from(this);
-        View dialogView = inflater.inflate(R.layout.dialog_user_agreement, null);
-
-        TextView tvAgreement = dialogView.findViewById(R.id.tv_agreement_content);
-
-        // 从assets文件夹读取协议内容
-        String agreementText = loadAgreementFromAssets();
-        tvAgreement.setText(agreementText);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("用户协议与隐私政策")
-                .setView(dialogView)
-                .setCancelable(false)
-                .setPositiveButton("同意", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        saveAgreementStatus(true);
-                        dialog.dismiss();
-                        // 同意协议后检查权限
-                        checkAndRequestPermissions();
-                    }
-                })
-                .setNegativeButton("不同意", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        dialog.dismiss();
-                        finish();
-                    }
-                });
-
-        AlertDialog dialog = builder.create();
+        android.app.Dialog dialog = new android.app.Dialog(this, R.style.BlueprintDialog);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_user_agreement);
+        dialog.setCancelable(false);
+        ((TextView) dialog.findViewById(R.id.tv_agreement_content)).setText(loadAgreementFromAssets().replaceFirst("^用户协议与隐私政策\\s*", ""));
+        dialog.findViewById(R.id.agree_continue).setOnClickListener(v -> {
+            saveAgreementStatus(true);
+            dialog.dismiss();
+            checkAndRequestPermissions();
+        });
+        dialog.findViewById(R.id.agree_decline).setOnClickListener(v -> {
+            dialog.dismiss();
+            finish();
+        });
         dialog.show();
+        SheetBuilder.position(dialog, true);
     }
 
-    //从assets文件夹读取用户协议
     private String loadAgreementFromAssets() {
         StringBuilder text = new StringBuilder();
         try {
@@ -299,7 +282,7 @@ public class MainActivity extends AppCompatActivity {
     // 新增：引导用户去设置页面
     @SuppressWarnings("deprecation")
     private void showGoToSettingsDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("需要存储权限");
         builder.setMessage("您已拒绝存储权限，请在设置中手动开启权限以正常使用应用。");
         builder.setPositiveButton("前往设置", new DialogInterface.OnClickListener() {
@@ -326,7 +309,7 @@ public class MainActivity extends AppCompatActivity {
     // 显示管理存储权限对话框（Android 11及以上）
     @SuppressWarnings("deprecation")
     private void showManageStoragePermissionDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("存储权限申请");
         builder.setMessage("应用需要存储权限来保存和读取文件，请在设置中允许\"所有文件访问权限\"");
         builder.setPositiveButton("前往设置", new DialogInterface.OnClickListener() {
@@ -359,7 +342,7 @@ public class MainActivity extends AppCompatActivity {
 
     // 显示权限说明对话框
     private void showPermissionExplanationDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         builder.setTitle("需要存储权限");
         builder.setMessage("应用需要存储权限来保存项目文件、模板和插件。请授予权限以正常使用应用。");
         builder.setPositiveButton("重新申请", new DialogInterface.OnClickListener() {
@@ -484,10 +467,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showExitDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("退出确认");
-        builder.setMessage("确定要退出应用吗？");
-        builder.setPositiveButton("确定", new DialogInterface.OnClickListener() {
+        AlertDialog.Builder builder = new SheetBuilder(this);
+        builder.setTitle("退出悠然GG助手？");
+        builder.setMessage("将关闭应用并返回系统桌面。");
+        builder.setPositiveButton("退出应用", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 finish();
@@ -502,11 +485,6 @@ public class MainActivity extends AppCompatActivity {
 
         AlertDialog dialog = builder.create();
         dialog.show();
-
-        // 设置圆角背景
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.dialog_rounded_background);
-        }
     }
 
 }

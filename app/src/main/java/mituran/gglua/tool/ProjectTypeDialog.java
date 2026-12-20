@@ -46,7 +46,11 @@ public class ProjectTypeDialog {
      */
     public static void showProjectNameDialog(Context context,
                                              OnProjectCreatedListener listener) {
-        Dialog dialog = new Dialog(context);
+        showName(context, listener, "");
+    }
+
+    private static void showName(Context context, OnProjectCreatedListener listener, String previous) {
+        Dialog dialog = new Dialog(context, R.style.BlueprintDialog);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         View view = LayoutInflater.from(context)
@@ -60,6 +64,8 @@ public class ProjectTypeDialog {
         Button btnCancel = view.findViewById(R.id.btn_cancel);
         Button btnNext = view.findViewById(R.id.btn_next);
 
+        etProjectName.setText(previous);
+        etProjectName.setSelection(previous.length());
         // 监听输入变化，清除错误提示
         etProjectName.addTextChangedListener(new TextWatcher() {
             @Override
@@ -88,7 +94,13 @@ public class ProjectTypeDialog {
             if (TextUtils.isEmpty(projectName)) {
                 tilProjectName.setError("项目名称不能为空");
                 tvError.setText("项目名称不能为空");
-                tvError.setVisibility(View.VISIBLE);
+
+                return;
+            }
+
+            if (projectName.equals(".") || projectName.equals("..") || projectName.contains("/")
+                    || projectName.contains("\\")) {
+                tilProjectName.setError("请使用不含路径分隔符的项目名称");
                 return;
             }
 
@@ -96,7 +108,7 @@ public class ProjectTypeDialog {
             if (listener != null && listener.isProjectNameExists2(projectName)) {
                 tilProjectName.setError("该项目名称已存在");
                 tvError.setText("该项目名称已存在，请使用其他名称");
-                tvError.setVisibility(View.VISIBLE);
+
                 return;
             }
 
@@ -107,13 +119,7 @@ public class ProjectTypeDialog {
 
         dialog.show();
 
-        // 设置对话框宽度
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(
-                    (int) (context.getResources().getDisplayMetrics().widthPixels * 0.85),
-                    -2
-            );
-        }
+        SheetBuilder.position(dialog, false);
 
         // 自动弹出键盘
         etProjectName.requestFocus();
@@ -125,7 +131,7 @@ public class ProjectTypeDialog {
     private static void showProjectTypeDialog(Context context,
                                               String projectName,
                                               OnProjectCreatedListener listener) {
-        Dialog dialog = new Dialog(context);
+        Dialog dialog = new Dialog(context, R.style.BlueprintDialog);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         View view = LayoutInflater.from(context)
@@ -141,13 +147,14 @@ public class ProjectTypeDialog {
         Button btnCancel = view.findViewById(R.id.btn_cancel);
         Button btnConfirm = view.findViewById(R.id.btn_confirm);
 
+        ((TextView) view.findViewById(R.id.project_subtitle)).setText(projectName);
         // 帮助按钮点击事件
         ivHelp.setOnClickListener(v -> showHelpDialog(context));
 
         // 取消按钮 - 返回到项目名称输入对话框
         btnCancel.setOnClickListener(v -> {
             dialog.dismiss();
-            showProjectNameDialog(context, listener);
+            showName(context, listener, projectName);
         });
 
         // 确定按钮
@@ -171,20 +178,14 @@ public class ProjectTypeDialog {
 
         dialog.show();
 
-        // 设置对话框宽度
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(
-                    (int) (context.getResources().getDisplayMetrics().widthPixels * 0.85),
-                    -2
-            );
-        }
+        SheetBuilder.position(dialog, false);
     }
 
     /**
      * 显示帮助信息对话框
      */
     private static void showHelpDialog(Context context) {
-        Dialog helpDialog = new Dialog(context);
+        Dialog helpDialog = new Dialog(context, R.style.BlueprintDialog);
         helpDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         View view = LayoutInflater.from(context)
@@ -196,12 +197,6 @@ public class ProjectTypeDialog {
 
         helpDialog.show();
 
-        // 设置对话框宽度
-        if (helpDialog.getWindow() != null) {
-            helpDialog.getWindow().setLayout(
-                    (int) (context.getResources().getDisplayMetrics().widthPixels * 0.85),
-                    -2
-            );
-        }
+        SheetBuilder.position(helpDialog, false);
     }
 }

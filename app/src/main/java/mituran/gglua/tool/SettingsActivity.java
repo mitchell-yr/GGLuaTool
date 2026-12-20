@@ -1,7 +1,7 @@
 package mituran.gglua.tool;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,13 +39,14 @@ import org.json.JSONException;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import mituran.gglua.tool.storage.SafeFileWriter;
 
 public class SettingsActivity extends AppCompatActivity {
 
@@ -112,12 +113,60 @@ public class SettingsActivity extends AppCompatActivity {
         initEditorSettings();
         initVisualEditorSettings();
         initMemoryToolsManagement();
+        initSections(savedInstanceState == null ? 0 : savedInstanceState.getInt("section"));
+    }
+
+    private final int[] sections = {R.id.settings_overview, R.id.settings_home, R.id.settings_sort,
+            R.id.settings_code, R.id.settings_visual, R.id.settings_memory};
+    private final String[] titles = {"设置", "首页工具", "项目列表排序", "代码编辑器", "可视化编辑器", "MemoryTools.h"};
+    private int section;
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putInt("section", section);
+        super.onSaveInstanceState(out);
+    }
+
+    private void initSections(int initial) {
+        int[] links = {R.id.open_home_tools, R.id.open_sort, R.id.open_code_prefs,
+                R.id.open_visual_prefs, R.id.open_memory};
+        for (int i = 0; i < links.length; i++) {
+            int target = i + 1;
+            findViewById(links[i]).setOnClickListener(v -> showSection(target));
+        }
+        findViewById(R.id.restore_order).setOnClickListener(v -> {
+            appPrefs.edit().remove(KEY_CARDS_ORDER).apply();
+            java.util.List<HomeCardItem> ordered = loadCardItems();
+            cardItems.clear();
+            cardItems.addAll(ordered);
+            cardAdapter.notifyDataSetChanged();
+        });
+        try {
+            ((TextView) findViewById(R.id.settings_version)).setText(
+                    getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (section == 0) finish();
+                else showSection(0);
+            }
+        });
+        showSection(initial);
+    }
+
+    private void showSection(int index) {
+        section = index;
+        for (int i = 0; i < sections.length; i++) {
+            findViewById(sections[i]).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+        getSupportActionBar().setTitle(titles[index]);
+        ((TextView) findViewById(R.id.sort_summary)).setText(rbSortDate.isChecked() ? "最近修改" : "按名称");
+        findViewById(R.id.settings_scroll).scrollTo(0, 0);
     }
 
     private void initToolbar() {
         Toolbar toolbar = findViewById(R.id.toolbar_settings);
         setSupportActionBar(toolbar);
-        toolbar.setNavigationOnClickListener(v -> finish());
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
     }
 
     // ==================== 首页卡片设置 ====================
@@ -170,9 +219,9 @@ public class SettingsActivity extends AppCompatActivity {
         List<HomeCardItem> items = new ArrayList<>();
 
         // 定义所有卡片
-        HomeCardItem card2 = new HomeCardItem("card2", "脚本加解密", R.drawable.ic_security);
-        HomeCardItem card3 = new HomeCardItem("card3", "定制化GG修改器", R.drawable.ic_build);
-        HomeCardItem card4 = new HomeCardItem("card4", "虚拟框架", R.drawable.ic_launch);
+        HomeCardItem card2 = new HomeCardItem("card2", "脚本工具", R.drawable.bp_codexml);
+        HomeCardItem card3 = new HomeCardItem("card3", "定制 APK", R.drawable.bp_bot);
+        HomeCardItem card4 = new HomeCardItem("card4", "虚拟框架", R.drawable.bp_box);
 
         // 从 SharedPreferences 读取可见性和顺序
         String visibleJson = appPrefs.getString(KEY_CARDS_VISIBLE, null);
@@ -204,7 +253,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         // 默认全部可见
-        if (visibleIds.isEmpty()) {
+        if (visibleIds.isEmpty() && !"[]".equals(visibleJson)) {
             visibleIds.add("card2");
             visibleIds.add("card3");
             visibleIds.add("card4");
@@ -292,7 +341,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showServerAddressDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new SheetBuilder(this);
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_server_address, null);
 
         TextInputEditText etAddress = dialogView.findViewById(R.id.et_server_address);
@@ -304,10 +353,8 @@ public class SettingsActivity extends AppCompatActivity {
         etAddress.setText(currentUrl);
         etAddress.setSelection(currentUrl.length());
 
-        AlertDialog dialog = builder.setView(dialogView).create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
+        AlertDialog dialog = builder.setTitle("社区服务器").setView(dialogView).create();
+
 
         btnReset.setOnClickListener(v2 -> {
             etAddress.setText(DEFAULT_SERVER_URL);
@@ -333,10 +380,7 @@ public class SettingsActivity extends AppCompatActivity {
         dialog.show();
 
         // 设置弹窗宽度
-        if (dialog.getWindow() != null) {
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.90);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+
     }
 
     // ==================== 编辑器设置 ====================
@@ -365,7 +409,7 @@ public class SettingsActivity extends AppCompatActivity {
         boolean autoBackup = editorPrefs.getBoolean(PREF_AUTO_BACKUP, false);
         switchAutoBackup.setChecked(autoBackup);
 
-        String theme = editorPrefs.getString(PREF_THEME, "solarized-light");
+        String theme = editorPrefs.getString(PREF_THEME, "blueprint");
         tvThemeValue.setText(getThemeDisplayName(theme));
 
         tvLuaRunnerValue = findViewById(R.id.tv_lua_runner_value);
@@ -419,7 +463,7 @@ public class SettingsActivity extends AppCompatActivity {
             }
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择字体大小")
                 .setSingleChoiceItems(sizes, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -436,10 +480,10 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showThemeDialog() {
-        String[] themeNames = {"Solarized Light", "Quiet Light", "Monokai"};
-        String[] themeKeys = {"solarized-light", "quietlight", "Monokai"};
+        String[] themeNames = {"工程蓝图", "Solarized Light", "Quiet Light", "Monokai"};
+        String[] themeKeys = {"blueprint", "solarized-light", "quietlight", "Monokai"};
 
-        String currentTheme = editorPrefs.getString(PREF_THEME, "solarized-light");
+        String currentTheme = editorPrefs.getString(PREF_THEME, "blueprint");
         int currentIndex = 0;
         for (int i = 0; i < themeKeys.length; i++) {
             if (themeKeys[i].equals(currentTheme)) {
@@ -448,7 +492,7 @@ public class SettingsActivity extends AppCompatActivity {
             }
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择代码主题")
                 .setSingleChoiceItems(themeNames, currentIndex, null)
                 .setPositiveButton("应用", (dialog, which) -> {
@@ -466,6 +510,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private String getThemeDisplayName(String themeKey) {
         switch (themeKey) {
+            case "blueprint": return "工程蓝图";
             case "solarized-light": return "Solarized Light";
             case "quietlight": return "Quiet Light";
             case "Monokai": return "Monokai";
@@ -487,7 +532,7 @@ public class SettingsActivity extends AppCompatActivity {
         String[] runnerValues = {"builtin", "native_gg"};
         int currentIndex = currentRunner.equals("native_gg") ? 1 : 0;
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("lua运行器")
                 .setSingleChoiceItems(runnerNames, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -536,7 +581,7 @@ public class SettingsActivity extends AppCompatActivity {
         cbDontShow.setLayoutParams(cbParams);
         layout.addView(cbDontShow);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("提示")
                 .setView(layout)
                 .setPositiveButton("前往安装", (dialog, which) -> {
@@ -562,7 +607,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showCppRunnerSettingsDialog() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("cpp运行器")
                 .setMessage("C++运行器功能即将推出，敬请期待。")
                 .setPositiveButton("确定", null)
@@ -618,7 +663,7 @@ public class SettingsActivity extends AppCompatActivity {
         textView.setHorizontallyScrolling(true);
         scrollView.addView(textView);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("MemoryTools.h 内容")
                 .setView(scrollView)
                 .setPositiveButton("关闭", null)
@@ -646,23 +691,12 @@ public class SettingsActivity extends AppCompatActivity {
         if (requestCode == REQUEST_PICK_MEMORY_TOOLS && resultCode == Activity.RESULT_OK && data != null) {
             Uri uri = data.getData();
             if (uri != null) {
-                try {
-                    InputStream is = getContentResolver().openInputStream(uri);
-                    if (is != null) {
-                        File destFile = new File(CppCompiler.getMemoryToolsPath());
-                        destFile.getParentFile().mkdirs();
-                        OutputStream os = new FileOutputStream(destFile);
-                        byte[] buffer = new byte[4096];
-                        int length;
-                        while ((length = is.read(buffer)) > 0) {
-                            os.write(buffer, 0, length);
-                        }
-                        os.flush();
-                        os.close();
-                        is.close();
-                        updateMemoryToolsStatus();
-                        Toast.makeText(this, "MemoryTools.h 已替换", Toast.LENGTH_SHORT).show();
-                    }
+                try (InputStream is = getContentResolver().openInputStream(uri)) {
+                    if (is == null) throw new IOException("无法打开所选文件");
+                    File destFile = new File(CppCompiler.getMemoryToolsPath());
+                    SafeFileWriter.writeAtomic(destFile, is, 16L * 1024 * 1024);
+                    updateMemoryToolsStatus();
+                    Toast.makeText(this, "MemoryTools.h 已替换", Toast.LENGTH_SHORT).show();
                 } catch (Exception e) {
                     Toast.makeText(this, "替换失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 }
@@ -671,7 +705,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void resetMemoryTools() {
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this).destructive()
                 .setTitle("确认重置")
                 .setMessage("将 MemoryTools.h 恢复为内置默认版本，当前修改将丢失。确定继续？")
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -709,6 +743,8 @@ public class SettingsActivity extends AppCompatActivity {
     // ==================== 可视化编辑器设置 ====================
 
     private void initVisualEditorSettings() {
+        android.widget.LinearLayout host = findViewById(R.id.block_style_host);
+        host.addView(mituran.gglua.tool.VisualLuaScriptEditor.luaksh.BlockStyle.setting(this, null));
         switchVisualAutoSave = findViewById(R.id.switch_visual_auto_save);
         switchVisualAutoBackup = findViewById(R.id.switch_visual_auto_backup);
         tvVisualAutoSaveIntervalValue = findViewById(R.id.tv_visual_auto_save_interval_value);
@@ -758,7 +794,7 @@ public class SettingsActivity extends AppCompatActivity {
             }
         }
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("选择保存间隔（秒）")
                 .setSingleChoiceItems(intervals, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -788,7 +824,7 @@ public class SettingsActivity extends AppCompatActivity {
         String[] runnerValues = {"builtin", "native_gg"};
         int currentIndex = "native_gg".equals(currentRunner) ? 1 : 0;
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("运行器")
                 .setSingleChoiceItems(runnerNames, currentIndex, null)
                 .setPositiveButton("确定", (dialog, which) -> {
@@ -837,7 +873,7 @@ public class SettingsActivity extends AppCompatActivity {
         cbDontShow.setLayoutParams(cbParams);
         layout.addView(cbDontShow);
 
-        new AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("提示")
                 .setView(layout)
                 .setPositiveButton("前往安装", (dialog, which) -> {

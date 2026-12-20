@@ -60,6 +60,7 @@ public class FilePreviewActivity extends AppCompatActivity {
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setTitle(fileName);
+        toolbar.setSubtitle(android.text.format.Formatter.formatShortFileSize(this, file.length()) + "   ·   UTF-8");
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -76,7 +77,7 @@ public class FilePreviewActivity extends AppCompatActivity {
 
             // 读取用户共享的主题设置
             SharedPreferences prefs = getSharedPreferences("EditorSettings", MODE_PRIVATE);
-            String themeName = prefs.getString("theme", "solarized-light");
+            String themeName = prefs.getString("theme", "blueprint");
 
             var themeRegistry = ThemeRegistry.getInstance();
             var themeAssetsPath = "textmate/" + themeName + ".json";
@@ -121,6 +122,8 @@ public class FilePreviewActivity extends AppCompatActivity {
         // 只读模式
         codeEditor.setEditable(false);
         codeEditor.setPinLineNumber(true);
+        EditorChrome.attach(this, codeEditor);
+        ((android.widget.TextView) findViewById(R.id.file_lines)).setText(codeEditor.getText().getLineCount() + " 行");
 
         // 加载编辑器设置（字体大小、行号、换行等）
         loadEditorSettings();
@@ -259,21 +262,19 @@ public class FilePreviewActivity extends AppCompatActivity {
         return true;
     }
 
-    @Override
-    public boolean onPrepareOptionsMenu(Menu menu) {
-        MenuItem lineNumbersItem = menu.findItem(R.id.action_line_numbers);
-        if (lineNumbersItem != null) {
-            lineNumbersItem.setChecked(codeEditor.isLineNumberEnabled());
-        }
-        MenuItem wordWrapItem = menu.findItem(R.id.action_word_wrap);
-        if (wordWrapItem != null) {
-            wordWrapItem.setChecked(codeEditor.isWordwrap());
-        }
-        MenuItem extractItem = menu.findItem(R.id.action_extract_calls);
-        if (extractItem != null) {
-            extractItem.setVisible(isLasmFile);
-        }
-        return super.onPrepareOptionsMenu(menu);
+    private void previewOptions() {
+        android.view.View options = getLayoutInflater().inflate(R.layout.bp_preview_options, null);
+        android.widget.CompoundButton numbers = options.findViewById(R.id.action_line_numbers);
+        android.widget.CompoundButton wrap = options.findViewById(R.id.action_word_wrap);
+        numbers.setChecked(codeEditor.isLineNumberEnabled());
+        wrap.setChecked(codeEditor.isWordwrap());
+        numbers.setOnCheckedChangeListener((button, value) -> codeEditor.setLineNumberEnabled(value));
+        wrap.setOnCheckedChangeListener((button, value) -> codeEditor.setWordwrap(value));
+        SheetBuilder sheet = new SheetBuilder(this);
+        sheet.setTitle("预览选项").setView(options).setPositiveButton("完成", null);
+        if (isLasmFile) sheet.setNegativeButton("提取关键调用", (dialog, which) ->
+                showExtractResultDialog(extractKeyCalls(codeEditor.getText().toString())));
+        sheet.show();
     }
 
     @Override
@@ -283,22 +284,10 @@ public class FilePreviewActivity extends AppCompatActivity {
             finish();
             return true;
         } else if (id == R.id.action_search) {
-            codeEditor.beginSearchMode();
+            EditorFind.show(FilePreviewActivity.this, codeEditor, false);
             return true;
-        } else if (id == R.id.action_line_numbers) {
-            boolean newState = !codeEditor.isLineNumberEnabled();
-            codeEditor.setLineNumberEnabled(newState);
-            item.setChecked(newState);
-            return true;
-        } else if (id == R.id.action_word_wrap) {
-            boolean newState = !codeEditor.isWordwrap();
-            codeEditor.setWordwrap(newState);
-            item.setChecked(newState);
-            return true;
-        } else if (id == R.id.action_extract_calls) {
-            String content = codeEditor.getText().toString();
-            String result = extractKeyCalls(content);
-            showExtractResultDialog(result);
+        } else if (id == R.id.preview_options) {
+            previewOptions();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -960,7 +949,7 @@ public class FilePreviewActivity extends AppCompatActivity {
      */
     private void showExtractResultDialog(String result) {
         android.text.SpannableString spannable = new android.text.SpannableString(result);
-        new android.app.AlertDialog.Builder(this)
+        new SheetBuilder(this)
                 .setTitle("关键调用信息")
                 .setMessage(spannable)
                 .setPositiveButton("复制全部", (dialog, which) -> {

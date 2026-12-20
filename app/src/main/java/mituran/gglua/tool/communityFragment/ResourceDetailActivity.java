@@ -22,7 +22,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.appbar.AppBarLayout;
-import com.google.android.material.appbar.CollapsingToolbarLayout;
 
 import org.json.JSONObject;
 
@@ -45,7 +44,6 @@ public class ResourceDetailActivity extends AppCompatActivity {
     public static final String EXTRA_RESOURCE_ID = "extra_resource_id";
 
     // Views
-    private CollapsingToolbarLayout collapsingToolbar;
     private Toolbar toolbar;
     private ImageView detailIcon;
     private TextView titleHeader, categoryHeader;
@@ -65,7 +63,6 @@ public class ResourceDetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         // 状态栏沉浸
-        setStatusBarColor();
 
         setContentView(R.layout.activity_resource_detail);
 
@@ -74,15 +71,7 @@ public class ResourceDetailActivity extends AppCompatActivity {
         parseIntent();
     }
 
-    @SuppressWarnings("deprecation")
-    private void setStatusBarColor() {
-        Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(getResources().getColor(R.color.purple_700, getTheme()));
-    }
-
     private void initViews() {
-        collapsingToolbar = findViewById(R.id.collapsing_toolbar);
         toolbar = findViewById(R.id.detail_toolbar);
         detailIcon = findViewById(R.id.detail_icon);
         titleHeader = findViewById(R.id.detail_title_header);
@@ -154,7 +143,6 @@ public class ResourceDetailActivity extends AppCompatActivity {
         if (resourceItem == null) return;
 
         // 标题
-        collapsingToolbar.setTitle(resourceItem.getTitle());
         titleHeader.setText(resourceItem.getTitle());
 
         // 分类标签

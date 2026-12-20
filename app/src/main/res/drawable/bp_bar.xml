@@ -1,0 +1,1 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="@color/hairline"/><item android:top="1dp" android:drawable="@color/white"/></layer-list>

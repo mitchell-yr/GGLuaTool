@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/white">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp">
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_arrowleft"
+            android:contentDescription="返回"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/sheet_close" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="全部教程"
+            android:textSize="20sp"
+            android:textColor="@color/ink"
+            android:textStyle="bold"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp">
+            <EditText
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="搜索教程和文档"
+                android:textSize="15sp"
+                android:minHeight="48dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/muted"
+                android:background="@drawable/bp_underline"
+                android:paddingVertical="10dp"
+                android:id="@+id/search_tutorials"
+                android:drawableStart="@drawable/bp_search"
+                android:drawablePadding="12dp"
+                android:layout_marginTop="10dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="没有匹配的教程"
+                android:textSize="15sp"
+                android:textColor="@color/muted"
+                android:gravity="center"
+                android:paddingVertical="36dp"
+                android:visibility="gone"
+                android:id="@+id/tutorial_empty" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/manual_group0">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="开发文档"
+                        android:textSize="18sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row0">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:id="@+id/manual_link0">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="GG 使用教程"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_bookopen"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text0"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="9 章"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                        <ImageView
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:src="@drawable/bp_chevronright" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row1">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:id="@+id/manual_link1">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="GG Lua 函数文档"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_braces"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text1"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="参考手册"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                        <ImageView
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:src="@drawable/bp_chevronright" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/manual_group2">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="专题"
+                        android:textSize="18sp"
+                        android:textColor="@color/ink"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row2">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:id="@+id/manual_link2">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="Lua 脚本加密教程"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_lock"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text2"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="7 章"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                        <ImageView
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:src="@drawable/bp_chevronright" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row3">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:id="@+id/manual_link3">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="修改器函数添加教程"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_puzzle"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text3"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="2 章"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                        <ImageView
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:src="@drawable/bp_chevronright" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row4">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:id="@+id/manual_link4"
+                        android:alpha="0.55"
+                        android:enabled="false">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="Lua 脚本解密教程"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_filecode"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text4"
+                            android:textStyle="normal" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="待开放"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/manual_row5">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:id="@+id/manual_link5"
+                        android:alpha="0.55"
+                        android:enabled="false">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:text="修改器布局美化教程"
+                            android:textSize="15sp"
+                            android:textColor="@color/ink"
+                            android:layout_weight="1"
+                            android:drawableStart="@drawable/bp_layers"
+                            android:drawablePadding="14dp"
+                            android:paddingVertical="12dp"
+                            android:gravity="center_vertical"
+                            android:id="@+id/manual_text5"
+                            android:textStyle="normal" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="待开放"
+                            android:textSize="12sp"
+                            android:textColor="@color/muted"
+                            android:paddingEnd="6dp" />
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/hairline" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

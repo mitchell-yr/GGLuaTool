@@ -60,6 +60,7 @@ public class LuaExecutorActivity extends AppCompatActivity {
     private void initViews() {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        toolbar.setNavigationOnClickListener(v -> finish());
 
         tvLogOutput = findViewById(R.id.tv_log_output);
         tvScriptName = findViewById(R.id.tv_script_name);

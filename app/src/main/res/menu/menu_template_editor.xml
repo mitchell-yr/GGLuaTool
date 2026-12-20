@@ -5,7 +5,7 @@
     <item
         android:id="@+id/action_format"
         android:title="格式化"
-        android:icon="@drawable/ic_share"
+        android:icon="@drawable/bp_codexml"
         app:showAsAction="ifRoom" />
 
     <item
