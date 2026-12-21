@@ -400,6 +400,9 @@ public class DebugLib extends TwoArgFunction {
 		}
 	}
 
+	/** Optional host observer, before the failing closure releases its local slots. */
+	public void onLuaError(org.luaj.vm2.LuaError error) {}
+
 	public void onCall(LuaFunction f) {
 		LuaThread.State s = globals.running.state;
 		if (s.inhook) return;

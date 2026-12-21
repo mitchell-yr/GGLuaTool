@@ -513,11 +513,15 @@ public class LuaClosure extends LuaFunction {
 				}
 			}
 		} catch ( LuaError le ) {
+			if (globals != null && globals.debuglib != null)
+				globals.debuglib.onLuaError(le);
 			if (le.traceback == null)
 				processErrorHooks(le, p, pc);
 			throw le;
 		} catch ( Exception e ) {
 			LuaError le = new LuaError(e);
+			if (globals != null && globals.debuglib != null)
+				globals.debuglib.onLuaError(le);
 			processErrorHooks(le, p, pc);
 			throw le;
 		} finally {

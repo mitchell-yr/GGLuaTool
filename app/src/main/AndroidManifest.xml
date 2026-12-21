@@ -54,6 +54,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <service
+            android:name=".debugger.DebugService"
+            android:isolatedProcess="true"
+            android:exported="false"
+            android:process=":lua_debug" />
+        <service
             android:name=".tutorial.PracticeService"
             android:exported="false"
             android:isolatedProcess="true"
@@ -75,6 +80,12 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value=".MainActivity" />
         </activity>
+        <activity
+            android:name=".debugger.DebugActivity"
+            android:exported="false"
+            android:label="GGLua 调试"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
             android:name=".CodeEditorLua"
             android:label="lua脚本编辑"

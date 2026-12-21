@@ -65,6 +65,14 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:id="@+id/editor_run" />
             <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/editor_debug"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/bp_debug"
+                android:contentDescription="调试"
+                android:tooltipText="进入调试模式"
+                android:background="?attr/selectableItemBackgroundBorderless" />
+            <androidx.appcompat.widget.AppCompatImageButton
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:src="@drawable/bp_ellipsis"

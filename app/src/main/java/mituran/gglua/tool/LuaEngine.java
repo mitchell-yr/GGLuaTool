@@ -124,9 +124,15 @@ public class LuaEngine {
         createGgLibrary();
     }
 
-    /**
-     * 创建 gg 库并添加所有 GG 函数
-     */
+    /** Install the same simulated GG API in a restricted, host-provided environment. */
+    public static void installDebugGg(Globals environment, java.util.function.Consumer<String> log) {
+        LuaEngine adapter = new LuaEngine(null, null);
+        adapter.globals = environment;
+        adapter.editorLog = log;
+        adapter.createGgLibrary();
+    }
+
+    /** 创建 gg 库并添加所有 GG 函数。 */
     private void createGgLibrary() {
         // 创建 gg table
         LuaTable ggTable = new LuaTable();

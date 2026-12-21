@@ -188,6 +188,7 @@ public class CodeEditorLua extends AppCompatActivity {
         initLogManager();
         initLuaCompiler();
         runner = new LuaRunner(this, logManager);
+        DebugProject.register(this);
 
         btnLog.setOnClickListener(v -> openLogSheet());
 
@@ -224,7 +225,7 @@ public class CodeEditorLua extends AppCompatActivity {
         autoSaveRunnable = new Runnable() {
             @Override
             public void run() {
-                settings.periodic(files);
+                if (!DebugProject.active()) settings.periodic(files);
                 autoSaveHandler.postDelayed(this, AUTO_SAVE_INTERVAL_MS);
             }
         };
@@ -366,6 +367,7 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     File projectDir() { return new File(dirPath); }
+    boolean isExecuting() { return runner != null && runner.running(); }
     String scriptName() { return new File(path).getName(); }
 
     private void showModules() {
@@ -1050,6 +1052,7 @@ public class CodeEditorLua extends AppCompatActivity {
      * 运行当前编辑器中的 Lua 脚本
      */
     void runScript(boolean selection) {
+        if (DebugProject.active()) return;
         if (runner.running()) {
             openLogSheet();
             return;
@@ -1084,6 +1087,7 @@ public class CodeEditorLua extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        DebugProject.unregister(this);
         if (logSheet != null) logSheet.dismiss();
         if (diagnostics != null) diagnostics.close();
         if (navigation != null) navigation.close();
