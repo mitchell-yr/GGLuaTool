@@ -83,6 +83,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private ImageButton btnUndo, btnRedo, btnEdit, btnManage,btnCopy,btnPaste,btnFind,btnSave,btnTutorial;
     private String path,dirPath;
     private CodeEditor codeEditor;
+    private LuaFiles files;
     private LinearLayout symbolContainer;
 
     private LuaSyntaxChecker luaChecker;
@@ -128,10 +129,14 @@ public class CodeEditorLua extends AppCompatActivity {
         ((android.widget.TextView) findViewById(R.id.editor_project)).setText(new java.io.File(dirPath).getName());
         findViewById(R.id.editor_back).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         findViewById(R.id.editor_run).setOnClickListener(v -> runScript());
-        String codeTextTemp=readFileFromExternalStorage(path);
-
         codeEditor = findViewById(R.id.editor);
-        codeEditor.setText(codeTextTemp);
+        try {
+            files = new LuaFiles(this, codeEditor, new File(path));
+        } catch (IOException | SecurityException e) {
+            Toast.makeText(this, "无法读取 UTF-8 脚本，原文件已保留", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
 
         try {
             FileProviderRegistry.getInstance().addFileProvider(
@@ -205,7 +210,7 @@ public class CodeEditorLua extends AppCompatActivity {
         btnSave.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (saveData(codeEditor.getText().toString(),dirPath,"/code.lua")) {
+                if (files.save()) {
                     Toast.makeText(CodeEditorLua.this, "保存成功", Toast.LENGTH_SHORT).show();
                 } else showSaveFailure(false);
             }
@@ -268,12 +273,7 @@ public class CodeEditorLua extends AppCompatActivity {
                 SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
                 boolean autoSave = prefs.getBoolean(PREF_AUTO_SAVE, false);
                 boolean autoBackup = prefs.getBoolean(PREF_AUTO_BACKUP, false);
-                if (autoSave) {
-                    saveData(codeEditor.getText().toString(), dirPath, "/code.lua");
-                }
-                if (autoBackup) {
-                    performBackup(false);
-                }
+                files.periodic(autoSave, autoBackup);
                 autoSaveHandler.postDelayed(this, AUTO_SAVE_INTERVAL_MS);
             }
         };
@@ -283,7 +283,8 @@ public class CodeEditorLua extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                showExitDialog();
+                if (files.dirty()) showExitDialog();
+                else finish();
             }
         });
     }
@@ -407,7 +408,7 @@ public class CodeEditorLua extends AppCompatActivity {
                         showGotoLineDialog();
                         break;
                     case 8:
-                        formatCode();
+                        files.format();
                         break;
                     case 9:
                         checkLuaSyntax();
@@ -426,6 +427,7 @@ public class CodeEditorLua extends AppCompatActivity {
         popupMenu.getMenu().add(0, 2, 0, "另存为");
         popupMenu.getMenu().add(0, 3, 0, "导入模板");
         popupMenu.getMenu().add(0, 11, 0, "手动备份");
+        popupMenu.getMenu().add(0, 15, 0, "历史版本");
         popupMenu.getMenu().add(0, 14, 0, "运行设置");
 
         SubMenu editorSubMenu = popupMenu.getMenu().addSubMenu(0, 5, 0, "编辑器设置");
@@ -443,7 +445,10 @@ public class CodeEditorLua extends AppCompatActivity {
             public boolean onMenuItemClick(MenuItem item) {
                 switch (item.getItemId()) {
                     case 2:
-                        saveAs();
+                        files.saveAs();
+                        break;
+                    case 15:
+                        files.history();
                         break;
                     case 3:
                         importTemplate();
@@ -464,7 +469,7 @@ public class CodeEditorLua extends AppCompatActivity {
                         showAboutDialog();
                         break;
                     case 11:
-                        performBackup(true);
+                        files.backup(true);
                         break;
                     case 12:
                         toggleAutoSave();
@@ -588,30 +593,6 @@ public class CodeEditorLua extends AppCompatActivity {
                 .show();
     }
 
-    /**
-     * 执行备份：在 dirPath 下生成 code_backup_时间戳.lua
-     * @param showToast 是否弹出结果提示（手动备份时为true，自动备份时为false）
-     */
-    private void performBackup(boolean showToast) {
-        try {
-            String timestamp = new java.text.SimpleDateFormat(
-                    "yyyyMMdd_HHmmss_SSS", java.util.Locale.ROOT).format(new java.util.Date());
-            String backupFileName = "code_backup_" + timestamp + ".lua";
-            File backupFile = new File(dirPath, backupFileName);
-            String content = codeEditor.getText().toString();
-            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(backupFile,
-                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            if (showToast) {
-                Toast.makeText(this, "备份成功：" + backupFileName, Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception e) {
-            if (showToast) {
-                Toast.makeText(this, "备份失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-            Log.e("Backup", "备份失败", e);
-        }
-    }
-
     private void importTemplate(){
         showTemplateDialog();
     }
@@ -661,27 +642,6 @@ public class CodeEditorLua extends AppCompatActivity {
         dialog.show();
     }
 
-    private void formatCode() {
-        saveData(codeEditor.getText().toString(), dirPath, "/code.lua");
-
-        LuaFormatterWrapper.formatLuaFileAsync(path, "UTF-8", success -> {
-            runOnUiThread(() -> {
-                if (success) {
-                    String tempCode = readFileFromExternalStorage(path);
-                    codeEditor.setText(tempCode);
-                    Toast.makeText(this, "格式化成功", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "格式化失败，请检查日志", Toast.LENGTH_SHORT).show();
-                    Log.e("FormatCode", "格式化失败，路径: " + path);
-                }
-            });
-        });
-    }
-
-    private void saveAs() {
-        Toast.makeText(this, "另存为功能待实现", Toast.LENGTH_SHORT).show();
-    }
-
     private void buildOutput() {
         String[] options = {"仅编译检查", "导出字节码(.luac)", "导出完整编译包"};
 
@@ -706,7 +666,10 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private void compileOnly() {
         String code = codeEditor.getText().toString();
-        saveData(code, dirPath, "/code.lua");
+        if (!files.save()) {
+            showSaveFailure(false);
+            return;
+        }
 
         boolean success = luaCompiler.compile(code);
         openLogSheet();
@@ -720,7 +683,10 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private void exportBytecode() {
         String code = codeEditor.getText().toString();
-        saveData(code, dirPath, "/code.lua");
+        if (!files.save()) {
+            showSaveFailure(false);
+            return;
+        }
 
         EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, false);
         dialog.setOnExportListener((filename, encrypt, encryptionOptions) -> {
@@ -758,7 +724,10 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private void exportFullPackage() {
         String code = codeEditor.getText().toString();
-        saveData(code, dirPath, "/code.lua");
+        if (!files.save()) {
+            showSaveFailure(false);
+            return;
+        }
 
         EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, true);
         dialog.setOnExportListener((filename, encrypt, encryptionOptions) -> {
@@ -923,14 +892,13 @@ public class CodeEditorLua extends AppCompatActivity {
         builder.setPositiveButton("保存并退出", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
-                saveDataAndExit(codeEditor.getText().toString(),dirPath,"/code.lua");
+                if (files.save()) finish();
+                else showSaveFailure(true);
             }
         });
-        builder.setNegativeButton("放弃更改", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                finish();
-            }
+        builder.setNegativeButton("放弃更改", (dialog, which) -> {
+            files.discard();
+            finish();
         });
         builder.setNeutralButton("取消", new DialogInterface.OnClickListener() {
             @Override
@@ -1096,13 +1064,8 @@ public class CodeEditorLua extends AppCompatActivity {
             }
         } else {
             String newText = templateContent + "\n" + currentText;
-            codeEditor.setText(newText);
+            codeEditor.getText().replace(0, codeEditor.getText().length(), newText);
         }
-    }
-
-    private void saveDataAndExit(String textToWrite,String folderName,String fileName) {
-        if (saveData(textToWrite, folderName, fileName)) finish();
-        else showSaveFailure(true);
     }
 
     private void showSaveFailure(boolean exitAfterSave) {
@@ -1115,34 +1078,14 @@ public class CodeEditorLua extends AppCompatActivity {
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("code", codeEditor.getText().toString()));
                 })
                 .setPositiveButton("重试保存", (dialog, which) -> {
-                    if (saveData(codeEditor.getText().toString(), dirPath, "/code.lua")) {
+                    if (files.save()) {
                         if (exitAfterSave) finish();
                         else Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
                     } else showSaveFailure(exitAfterSave);
                 }).show();
     }
 
-    private boolean saveData(String textToWrite, String folderName, String fileName) {
-        try {
-            String relativeName = fileName;
-            while (relativeName.startsWith("/") || relativeName.startsWith("\\")) {
-                relativeName = relativeName.substring(1);
-            }
-            mituran.gglua.tool.storage.SafeFileWriter.writeAtomic(
-                    new File(folderName, relativeName),
-                    textToWrite.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        } catch (IOException | SecurityException error) {
-            Toast.makeText(this, "保存失败，请检查存储权限和剩余空间", Toast.LENGTH_LONG).show();
-            return false;
-        }
-        updateProjectLastModified(folderName);
-        return true;
-    }
-
-    /**
-     * 更新 project_info.json 中的 lastModified 字段
-     */
-    private void updateProjectLastModified(String projectPath) {
+    void updateProjectLastModified(String projectPath) {
         try {
             File infoFile = new File(projectPath, "project_info.json");
             if (infoFile.exists()) {
@@ -1538,6 +1481,11 @@ public class CodeEditorLua extends AppCompatActivity {
      */
     private void scrollLogToBottom() {
         logScrollView.post(() -> logScrollView.fullScroll(View.FOCUS_DOWN));
+    }
+
+    @Override protected void onStop() {
+        if (files != null) files.onStop();
+        super.onStop();
     }
 
     @Override
