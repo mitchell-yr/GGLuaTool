@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.CodeBlockStructure;
 import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.CodeBlockType;
 
 /** Built-in Lua and GameGuardian completion data for the text editor. */
@@ -105,16 +106,17 @@ public final class LuaCompletionCatalog {
                 String signature = SIGNATURES.get(name);
                 String snippet = SNIPPETS.get(name);
                 if (snippet == null) snippet = name + "()";
-                String detail = signature == null
-                        ? "函数 · gg." + name
-                        : "函数 · gg." + name + "(" + signature + ")";
-                members.add(new Entry(name, snippet,
-                        detail, true,
-                        functionCursor(name, snippet)));
+                String summary = CodeBlockStructure.getStructure(type).getParts().get(0).text
+                        .replaceFirst("(到| 从)$", "");
+                if (type == CodeBlockType.GG_SEARCH_FUZZY) summary = "精炼模糊结果";
+                if (type == CodeBlockType.GG_GET_SELECTED_LIST_ITEMS) summary = "已选列表项";
+                String call = signature == null ? null : displayName + "(" + signature + ")";
+                members.add(new Entry(name, snippet, summary, call,
+                        "函数 · " + (call == null ? displayName : call), true, functionCursor(name, snippet)));
             }
         }
         for (String constant : GG_CONSTANTS) {
-            members.add(new Entry(constant, constant, "GG Lua 常量", false, constant.length()));
+            members.add(new Entry(constant, constant, "常量", null, "GG Lua 常量", false, constant.length()));
         }
         GG_MEMBERS = Collections.unmodifiableList(members);
     }
@@ -241,13 +243,18 @@ public final class LuaCompletionCatalog {
     public static final class Entry {
         public final String label;
         public final String insertion;
+        public final String summary;
+        public final String signature;
         public final String detail;
         public final boolean callable;
         public final int cursorOffset;
 
-        private Entry(String label, String insertion, String detail, boolean callable, int cursorOffset) {
+        private Entry(String label, String insertion, String summary, String signature,
+                      String detail, boolean callable, int cursorOffset) {
             this.label = label;
             this.insertion = insertion;
+            this.summary = summary;
+            this.signature = signature;
             this.detail = detail;
             this.callable = callable;
             this.cursorOffset = cursorOffset;

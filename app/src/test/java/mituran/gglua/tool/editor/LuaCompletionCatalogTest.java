@@ -31,6 +31,25 @@ public class LuaCompletionCatalogTest {
     }
 
     @Test
+    public void compactSummariesAreSeparateFromExpandableSignatures() {
+        for (LuaCompletionCatalog.Entry entry : LuaCompletionCatalog.ggMembers("")) {
+            assertFalse(entry.label, entry.summary.trim().isEmpty());
+            assertFalse(entry.label, entry.summary.contains("("));
+            if (!entry.callable) {
+                assertEquals("常量", entry.summary);
+                assertNull(entry.signature);
+            } else if (entry.signature != null) {
+                assertTrue(entry.label, entry.signature.startsWith("gg." + entry.label + "("));
+                assertTrue(entry.label, entry.signature.endsWith(")"));
+            }
+        }
+        LuaCompletionCatalog.Entry search = LuaCompletionCatalog.ggMembers("searchN").get(0);
+        assertEquals("搜索数值", search.summary);
+        assertTrue(search.signature.contains("type = gg.TYPE_AUTO"));
+        assertEquals("获取结果", LuaCompletionCatalog.ggMembers("getResults").get(0).summary);
+    }
+
+    @Test
     public void filtersGgMembersByPrefixAndCamelCaseInitials() {
         List<LuaCompletionCatalog.Entry> search = LuaCompletionCatalog.ggMembers("sea");
         assertTrue(search.stream().anyMatch(item -> item.label.equals("searchNumber")));

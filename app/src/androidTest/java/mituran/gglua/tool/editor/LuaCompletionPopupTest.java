@@ -2,7 +2,9 @@ package mituran.gglua.tool.editor;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Point;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -20,12 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import io.github.rosemoe.sora.widget.CodeEditor;
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion;
 import mituran.gglua.tool.CodeEditorLua;
 import mituran.gglua.tool.R;
 
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -58,7 +62,71 @@ public class LuaCompletionPopupTest {
         checkPopup("", "prin", "print", "print");
     }
 
+    @Test public void tappingSecondRowInsertsThatTemplate() throws Exception {
+        checkPopup("gg", ".", "searchAddress", "gg.searchAddress(\"\", -1, gg.TYPE_AUTO)", scenario ->
+                tap(scenario, "searchAddress", R.id.completion_name));
+    }
+
+    @Test public void parameterToggleDoesNotInsertOrDismissSingleMatch() throws Exception {
+        checkPopup("", "gg.searchN", "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)", scenario -> {
+            checkDetails(scenario, false);
+            tap(scenario, "searchNumber", R.id.completion_toggle);
+            checkDetails(scenario, true);
+            tap(scenario, "searchNumber", R.id.completion_toggle);
+            checkDetails(scenario, false);
+            tap(scenario, "searchNumber", R.id.completion_summary);
+        });
+    }
+
+    private static View popupContent(CodeEditorLua activity) {
+        CodeEditor editor = activity.findViewById(R.id.editor);
+        return editor.getComponent(EditorAutoCompletion.class).getPopup().getContentView();
+    }
+
+    private static void checkDetails(ActivityScenario<CodeEditorLua> scenario, boolean open) {
+        scenario.onActivity(activity -> {
+            CodeEditor editor = activity.findViewById(R.id.editor);
+            assertEquals(SOURCE + "gg.searchN", editor.getText().toString());
+            View content = popupContent(activity);
+            assertTrue(content.isShown());
+            assertEquals(open, content.findViewById(R.id.completion_signature).isShown());
+        });
+    }
+
+    private static void tap(ActivityScenario<CodeEditorLua> scenario, String candidate, int target) {
+        Point center = new Point();
+        scenario.onActivity(activity -> {
+            ArrayList<View> names = new ArrayList<>();
+            popupContent(activity).findViewsWithText(names, candidate, View.FIND_VIEWS_WITH_TEXT);
+            assertTrue("Missing " + candidate, !names.isEmpty());
+            View row = names.get(0);
+            while (row.getId() != R.id.completion_header) row = (View) row.getParent();
+            View view = row.findViewById(target);
+            assertTrue(view.isShown() && view.getWidth() > 0 && view.getHeight() > 0);
+            // The disclosure arrow rotates on expansion. Its parent stays untransformed.
+            int[] point = new int[2];
+            ((View) view.getParent()).getLocationOnScreen(point);
+            center.set(point[0] + view.getLeft() + view.getWidth() / 2,
+                    point[1] + view.getTop() + view.getHeight() / 2);
+        });
+        long start = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+                    center.x, center.y, 0);
+            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            getInstrumentation().sendPointerSync(event);
+            event.recycle();
+        }
+        SystemClock.sleep(android.view.ViewConfiguration.getPressedStateDuration() + 50);
+        getInstrumentation().waitForIdleSync();
+    }
+
     private void checkPopup(String initial, String keys, String candidate, String expected) throws Exception {
+        checkPopup(initial, keys, candidate, expected, null);
+    }
+
+    private void checkPopup(String initial, String keys, String candidate, String expected,
+                            Consumer<ActivityScenario<CodeEditorLua>> touchSelection) throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         File project = Files.createTempDirectory(context.getCacheDir().toPath(), "completion").toFile();
         File script = new File(project, "code.lua");
@@ -99,9 +167,10 @@ public class LuaCompletionPopupTest {
                 });
             } while (!visible.get() && SystemClock.uptimeMillis() < stop);
             assertTrue("Missing visible candidate " + candidate, visible.get());
+            if (touchSelection != null) touchSelection.accept(scenario);
             scenario.onActivity(activity -> {
                 CodeEditor editor = activity.findViewById(R.id.editor);
-                assertTrue(editor.getComponent(EditorAutoCompletion.class).select(0));
+                if (touchSelection == null) assertTrue(editor.getComponent(EditorAutoCompletion.class).select(0));
                 assertEquals(SOURCE + expected, editor.getText().toString());
                 int caret = expected.contains("\"") ? expected.indexOf('"') + 1 : expected.length();
                 assertEquals(caret, editor.getCursor().getLeftColumn());

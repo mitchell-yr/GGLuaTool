@@ -100,26 +100,12 @@ public final class LuaCompletionLanguage implements Language {
         // Sora already requests completion on insert, including dots. Its default 70 ms
         // cutoff hides the popup on fast input. Coalesce requests at the next frame instead.
         editor.getProps().cancelCompletionNs = 0L;
-        editor.replaceComponent(EditorAutoCompletion.class, new EditorAutoCompletion(editor) {
-            private final Runnable complete = super::requireCompletion;
-
-            @Override
-            public void requireCompletion() {
-                editor.removeCallbacks(complete);
-                editor.postOnAnimation(complete);
-            }
-
-            @Override
-            public void hide() {
-                editor.removeCallbacks(complete);
-                super.hide();
-            }
-        });
+        editor.replaceComponent(EditorAutoCompletion.class, new LuaCompletionPopup(editor));
     }
 
-    private static final class LuaMemberCompletionItem extends CompletionItem {
+    static final class LuaMemberCompletionItem extends CompletionItem {
 
-        private final LuaCompletionCatalog.Entry entry;
+        final LuaCompletionCatalog.Entry entry;
 
         private LuaMemberCompletionItem(LuaCompletionCatalog.Entry entry) {
             super(entry.label, entry.detail);
