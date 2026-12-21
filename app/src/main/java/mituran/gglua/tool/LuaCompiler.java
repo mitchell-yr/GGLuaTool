@@ -1,8 +1,5 @@
 package mituran.gglua.tool;
 
-import org.luaj.vm2.Globals;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.lib.jse.JsePlatform;
 import org.luaj.vm2.compiler.LuaC;
 import org.luaj.vm2.Prototype;
 import org.luaj.vm2.compiler.DumpState;
@@ -14,12 +11,10 @@ import java.util.zip.ZipOutputStream;
 public class LuaCompiler {
 
     private BuildOutputLogManager logManager;
-    private Globals globals;
     private Prototype compiledPrototype; // 保存编译后的原型
 
     public LuaCompiler(BuildOutputLogManager logManager) {
         this.logManager = logManager;
-        this.globals = JsePlatform.standardGlobals();
     }
 
     /**
@@ -37,11 +32,9 @@ public class LuaCompiler {
         try {
             // 语法检查
             logManager.logInfo("正在进行语法检查...");
-            StringReader reader = new StringReader(luaCode);
-
             // 编译脚本为Prototype
             InputStream is = new ByteArrayInputStream(luaCode.getBytes("UTF-8"));
-            compiledPrototype = LuaC.instance.compile(is, "script");
+            compiledPrototype = LuaC.ggInstance.compile(is, "script");
 
             logManager.logSuccess("语法检查通过");
             logManager.logInfo("脚本编译成功");
@@ -250,7 +243,7 @@ public class LuaCompiler {
             // 编译处理后的代码
             logManager.logInfo("正在编译脚本...");
             InputStream is = new ByteArrayInputStream(processedCode.getBytes("UTF-8"));
-            compiledPrototype = LuaC.instance.compile(is, "script");
+            compiledPrototype = LuaC.ggInstance.compile(is, "script");
 
             logManager.logSuccess("脚本编译成功");
 

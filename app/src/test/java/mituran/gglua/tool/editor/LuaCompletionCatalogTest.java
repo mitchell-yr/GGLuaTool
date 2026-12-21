@@ -31,6 +31,25 @@ public class LuaCompletionCatalogTest {
     }
 
     @Test
+    public void compactSummariesAreSeparateFromExpandableSignatures() {
+        for (LuaCompletionCatalog.Entry entry : LuaCompletionCatalog.ggMembers("")) {
+            assertFalse(entry.label, entry.summary.trim().isEmpty());
+            assertFalse(entry.label, entry.summary.contains("("));
+            if (!entry.callable) {
+                assertEquals("常量", entry.summary);
+                assertNull(entry.signature);
+            } else if (entry.signature != null) {
+                assertTrue(entry.label, entry.signature.startsWith("gg." + entry.label + "("));
+                assertTrue(entry.label, entry.signature.endsWith(")"));
+            }
+        }
+        LuaCompletionCatalog.Entry search = LuaCompletionCatalog.ggMembers("searchN").get(0);
+        assertEquals("搜索数值", search.summary);
+        assertTrue(search.signature.contains("type = gg.TYPE_AUTO"));
+        assertEquals("获取结果", LuaCompletionCatalog.ggMembers("getResults").get(0).summary);
+    }
+
+    @Test
     public void filtersGgMembersByPrefixAndCamelCaseInitials() {
         List<LuaCompletionCatalog.Entry> search = LuaCompletionCatalog.ggMembers("sea");
         assertTrue(search.stream().anyMatch(item -> item.label.equals("searchNumber")));
@@ -98,6 +117,83 @@ public class LuaCompletionCatalogTest {
                 .filter(item -> item.label.equals("makeRequest")).findFirst().orElse(null);
         assertNotNull(makeRequest);
         assertFalse(makeRequest.detail.contains("method ="));
+    }
+
+    @Test
+    public void onlySuggestNamesFromCodeAndSkipTheWordUnderTheCaret() {
+        Set<String> names = new HashSet<>();
+        String line = "local customCounter = 'customText'; customCu -- customHidden";
+        LuaCompletionCatalog.scanLine(line, line.indexOf(" --"), "custom", names);
+        assertEquals(1, names.size());
+        assertTrue(names.contains("customCounter"));
+        assertNull(query("local s = ']]' --[[ io."));
+    }
+
+    @Test
+    public void allLuaKeywordsArePlainAndHaveDescriptions() {
+        String[] expected = ("and break do else elseif end false for function goto if in local nil "
+                + "not or repeat return then true until while").split(" ");
+        for (String word : expected) {
+            LuaCompletionCatalog.Entry entry = LuaBuiltins.global(word);
+            assertNotNull(word, entry);
+            assertEquals(LuaCompletionCatalog.Kind.KEYWORD, entry.kind);
+            assertEquals(word, entry.insertion);
+            assertEquals(word.length(), entry.cursorOffset);
+            assertFalse(entry.summary.isEmpty());
+            assertNull(entry.signature);
+        }
+    }
+
+    @Test
+    public void libraryMembersAreScopedAndRespectGgRestrictions() {
+        String[] examples = {"io.open", "os.date", "math.pow", "string.format", "table.insert",
+                "utf8.len", "bit32.band", "package.path", "debug.traceback", "gg.alert"};
+        for (String example : examples) {
+            String name = example.substring(example.indexOf('.') + 1);
+            assertTrue(example, query(example).members().stream().anyMatch(entry -> name.equals(entry.label)));
+        }
+        assertNull(LuaBuiltins.global("coroutine"));
+        assertNull(query("coroutine."));
+        assertTrue(query("io.popen").members().isEmpty());
+        assertTrue(query("os.execute").members().isEmpty());
+        assertTrue(query("io.searchN").members().isEmpty());
+        assertTrue(query("gg.open").members().isEmpty());
+        assertEquals("open", query("local f = io . op").members().get(0).label);
+        assertEquals("io", query("return x .. io.").library);
+        assertNull(query("object.io."));
+        assertNull(query("myio."));
+        assertNull(query("print('io.op"));
+        assertNull(query("-- if"));
+        assertNull(query("[=[string.fo"));
+        assertEquals("en", query("  en").prefix);
+        assertEquals("op", LuaCompletionCatalog.query("io.op()", 5).prefix);
+    }
+
+    @Test
+    public void libraryFieldsDoNotInsertParenthesesAndFunctionsHaveSignatures() {
+        for (String name : LuaCompletionCatalog.luaWords()) {
+            if (LuaBuiltins.global(name).kind != LuaCompletionCatalog.Kind.MODULE || name.equals("gg")) continue;
+            Set<String> seen = new HashSet<>();
+            for (LuaCompletionCatalog.Entry entry : query(name + ".").members()) {
+                assertTrue(name + "." + entry.label, seen.add(entry.label));
+                assertFalse(entry.summary.isEmpty());
+                assertTrue(entry.cursorOffset <= entry.insertion.length());
+                if (entry.callable) {
+                    assertTrue(entry.signature.startsWith(name + "." + entry.label + "("));
+                    assertTrue(entry.insertion.endsWith(")"));
+                } else {
+                    assertEquals(entry.label, entry.insertion);
+                    assertNull(entry.signature);
+                }
+            }
+            assertFalse(name, seen.isEmpty());
+        }
+        assertEquals("open(\"\")", query("io.op").members().get(0).insertion);
+        assertEquals("pi", query("math.pi").members().get(0).insertion);
+    }
+
+    private static LuaCompletionCatalog.Query query(String text) {
+        return LuaCompletionCatalog.query(text, text.length());
     }
 
     @Test

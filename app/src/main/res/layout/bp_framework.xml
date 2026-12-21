@@ -49,24 +49,44 @@
                 android:layout_height="170dp"
                 android:layout_marginTop="20dp" />
             <TextView
+                android:id="@+id/framework_status_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="尚未接入虚拟框架"
+                android:text="正在检查虚拟框架"
                 android:textSize="21sp"
                 android:textColor="@color/ink"
                 android:textStyle="bold"
                 android:layout_marginTop="18dp" />
             <TextView
+                android:id="@+id/framework_status_message"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="此版本暂不提供安装和配置。"
+                android:gravity="center"
+                android:text="正在读取插件协议与能力。"
                 android:textSize="15sp"
                 android:textColor="@color/muted"
                 android:layout_marginTop="12dp"
-                android:layout_marginBottom="32dp" />
+                android:layout_marginBottom="20dp" />
+            <androidx.appcompat.widget.AppCompatButton
+                style="@style/BpPrimary"
+                android:id="@+id/framework_primary_action"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="打开虚拟框架"
+                android:textSize="15sp" />
+            <androidx.appcompat.widget.AppCompatButton
+                style="@style/BpSecondary"
+                android:id="@+id/framework_import_apk"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="10dp"
+                android:text="导入 APK 到框架"
+                android:textSize="15sp"
+                android:visibility="gone" />
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
+                android:layout_marginTop="18dp"
                 android:background="@color/hairline" />
             <LinearLayout
                 android:layout_width="match_parent"
@@ -103,12 +123,11 @@
                 android:gravity="center_vertical"
                 android:minHeight="56dp"
                 android:id="@+id/framework_settings"
-                android:alpha="0.45"
-                android:enabled="false">
+                android:background="?attr/selectableItemBackground">
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="配置虚拟框架"
+                    android:text="重新检查框架状态"
                     android:textSize="16sp"
                     android:textColor="@color/ink"
                     android:layout_weight="1"

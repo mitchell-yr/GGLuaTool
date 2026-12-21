@@ -22,8 +22,9 @@
 
     <!-- Explicit visibility contract for the separately installed framework plugin. -->
     <queries>
-        <package android:name="com.example.ggframework" />
+        <package android:name="dev.uframe.lite" />
     </queries>
+    <uses-permission android:name="mituran.gglua.tool.permission.USE_FRAMEWORK" />
 
     <!-- Signature-level access gate used by the framework entry activity. -->
     <permission

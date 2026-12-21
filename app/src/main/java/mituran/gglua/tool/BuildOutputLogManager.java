@@ -13,9 +13,9 @@ public class BuildOutputLogManager {
 
     public enum LogLevel {
         INFO(Color.BLACK),
-        SUCCESS(Color.parseColor("#4CAF50")),
-        WARNING(Color.parseColor("#FF9800")),
-        ERROR(Color.parseColor("#F44336")),
+        SUCCESS(Color.parseColor("#007560")),
+        WARNING(Color.parseColor("#9A5500")),
+        ERROR(Color.parseColor("#B42318")),
         DEBUG(Color.parseColor("#2196F3"));
 
         private final int color;
@@ -50,7 +50,7 @@ public class BuildOutputLogManager {
         log(message, LogLevel.INFO);
     }
 
-    public void log(String message, LogLevel level) {
+    public synchronized void log(String message, LogLevel level) {
         String timestamp = "[" + timeFormat.format(new Date()) + "] ";
         String fullMessage = timestamp + message + "\n";
 
@@ -63,9 +63,10 @@ public class BuildOutputLogManager {
         );
 
         logBuffer.append(spannable);
+        if (logBuffer.length() > 65536) logBuffer.delete(0, logBuffer.length() - 65536);
 
         if (callback != null) {
-            callback.onLogUpdated(logBuffer);
+            callback.onLogUpdated(new SpannableStringBuilder(logBuffer));
         }
     }
 
@@ -89,14 +90,14 @@ public class BuildOutputLogManager {
         log("DEBUG: " + message, LogLevel.DEBUG);
     }
 
-    public void clear() {
+    public synchronized void clear() {
         logBuffer.clear();
         if (callback != null) {
-            callback.onLogUpdated(logBuffer);
+            callback.onLogUpdated(new SpannableStringBuilder(logBuffer));
         }
     }
 
-    public String getLogText() {
+    public synchronized String getLogText() {
         return logBuffer.toString();
     }
 

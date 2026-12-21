@@ -18,6 +18,31 @@ public class FrameworkPluginClientTest {
                 FrameworkPluginClient.evaluateState(1, 1, capabilities));
         assertEquals(FrameworkPluginClient.State.COMPATIBLE,
                 FrameworkPluginClient.evaluateState(1, 3, capabilities));
+        capabilities.add(FrameworkPluginClient.CAPABILITY_IMPORT_APK);
+        assertEquals(FrameworkPluginClient.State.COMPATIBLE,
+                FrameworkPluginClient.evaluateState(1, 1, capabilities));
+    }
+
+    @Test
+    public void validatesRequestBoundPluginResults() {
+        FrameworkPluginClient.Result ok = FrameworkPluginClient.validateResult(
+                1, "request-1", "request-1", "ok", "done", null);
+        assertEquals(true, ok.valid);
+        assertEquals("ok", ok.status);
+        assertEquals(false, FrameworkPluginClient.validateResult(
+                1, "other", "request-1", "ok", null, null).valid);
+        assertEquals(false, FrameworkPluginClient.validateResult(
+                2, "request-1", "request-1", "ok", null, null).valid);
+        assertEquals(false, FrameworkPluginClient.validateResult(
+                1, "request-1", "request-1", "unknown", null, null).valid);
+    }
+
+    @Test
+    public void requiresARequestIdBeforeAcceptingAnyResult() {
+        assertEquals(false, FrameworkPluginClient.validateResult(
+                1, "request-1", null, "ok", null, null).valid);
+        assertEquals(false, FrameworkPluginClient.validateResult(
+                1, " ", " ", "ok", null, null).valid);
     }
 
     @Test

@@ -34,6 +34,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:id="@+id/editor_filename"
                     android:text="code.lua"
                     android:textSize="17sp"
                     android:textColor="@color/ink"
@@ -164,6 +165,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
         </FrameLayout>
+        <TextView
+            android:id="@+id/lua_parameter_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/blue_wash"
+            android:fontFamily="monospace"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="6dp"
+            android:textSize="12sp"
+            android:textColor="@color/ink"
+            android:visibility="gone" />
         <!-- 符号快捷输入栏 -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -182,7 +194,10 @@
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="UTF-8"
+                android:id="@+id/lua_issues"
+                android:text="检查中"
+                android:gravity="center_vertical"
+                android:minHeight="32dp"
                 android:textSize="12sp"
                 android:textColor="@color/muted"
                 android:layout_weight="1"

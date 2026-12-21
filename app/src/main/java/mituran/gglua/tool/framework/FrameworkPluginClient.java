@@ -1,8 +1,10 @@
 package mituran.gglua.tool.framework;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -18,9 +20,12 @@ import java.util.UUID;
 /** Host-side client for the separately installed virtual-framework APK. */
 public final class FrameworkPluginClient {
     public static final int PROTOCOL_VERSION = 1;
-    public static final String PLUGIN_PACKAGE = "com.example.ggframework";
+    public static final String PLUGIN_PACKAGE = "dev.uframe.lite";
     public static final String ENTRY_ACTIVITY =
-            "com.example.ggframework.integration.FrameworkEntryActivity";
+            "com.coke.nestspace.FrameworkEntryActivity";
+    static final String LEGACY_ACTIVITY = "com.coke.nestspace.MainActivity";
+    static final String PERMISSION = "mituran.gglua.tool.permission.USE_FRAMEWORK";
+    static final String APK_TYPE = "application/vnd.android.package-archive";
 
     public static final String ACTION_OPEN =
             "mituran.gglua.tool.framework.action.OPEN";
@@ -45,6 +50,8 @@ public final class FrameworkPluginClient {
 
     public enum State {
         NOT_INSTALLED,
+        UNTRUSTED,
+        OPEN_ONLY,
         COMPATIBLE,
         INCOMPATIBLE_API,
         MISSING_OPEN_CAPABILITY,
@@ -68,7 +75,7 @@ public final class FrameworkPluginClient {
         }
 
         public boolean canOpen() {
-            return state == State.COMPATIBLE;
+            return state == State.COMPATIBLE || state == State.OPEN_ONLY;
         }
 
         public boolean supports(String capability) {
@@ -76,15 +83,20 @@ public final class FrameworkPluginClient {
         }
 
         public boolean canImportApk() {
-            return canOpen() && supports(CAPABILITY_IMPORT_APK);
+            return state == State.COMPATIBLE && supports(CAPABILITY_IMPORT_APK);
         }
 
         public String getUserMessage() {
             switch (state) {
                 case NOT_INSTALLED:
-                    return "尚未安装虚拟框架";
+                    return "请选择 UFrame Lite 安装包，在系统安装界面确认。";
+                case UNTRUSTED:
+                    return "框架与助手的签名不一致，无法打开或传送文件。请核对安装包来源。";
+                case OPEN_ONLY:
+                    return "此版本仅支持打开框架。请在框架内导入，或更新至支持导入的版本。";
                 case COMPATIBLE:
-                    return "虚拟框架已就绪";
+                    return canImportApk() ? "选择一个 APK，在框架中核对并确认导入。"
+                            : "此版本未提供 APK 导入接口。";
                 case INCOMPATIBLE_API:
                     return "虚拟框架协议不兼容，宿主支持 V" + PROTOCOL_VERSION
                             + "，插件支持 V" + minApi + "–V" + maxApi;
@@ -97,37 +109,51 @@ public final class FrameworkPluginClient {
         }
     }
 
-    /** Reads the declared protocol metadata for the configured plugin package. */
+    /** Never fall back to the launcher when a V1 declaration is incomplete or invalid. */
+    @SuppressWarnings("deprecation")
     public static PluginInfo discover(Context context) {
         PackageManager pm = context.getPackageManager();
         try {
-            PackageInfo packageInfo;
-            if (Build.VERSION.SDK_INT >= 33) {
-                packageInfo = pm.getPackageInfo(PLUGIN_PACKAGE,
-                        PackageManager.PackageInfoFlags.of(PackageManager.GET_META_DATA));
-            } else {
-                //noinspection deprecation
-                packageInfo = pm.getPackageInfo(PLUGIN_PACKAGE, PackageManager.GET_META_DATA);
+            PackageInfo packageInfo = pm.getPackageInfo(PLUGIN_PACKAGE, PackageManager.GET_META_DATA);
+            if (pm.checkSignatures(context.getPackageName(), PLUGIN_PACKAGE) != PackageManager.SIGNATURE_MATCH) {
+                return unavailable(State.UNTRUSTED);
             }
             ApplicationInfo appInfo = packageInfo.applicationInfo;
-            if (appInfo == null) {
-                return info(State.INVALID_PLUGIN_METADATA, packageInfo.versionName,
-                        0, 0, Collections.<String>emptySet());
-            }
+            if (appInfo == null || !appInfo.enabled) return unavailable(State.INVALID_PLUGIN_METADATA);
             Bundle metadata = appInfo.metaData;
-            if (metadata == null || !metadata.containsKey(META_API_MIN)
-                    || !metadata.containsKey(META_API_MAX)) {
-                return info(State.INVALID_PLUGIN_METADATA, packageInfo.versionName,
-                        0, 0, readCapabilities(metadata));
+            if (metadata == null || !(metadata.containsKey(META_API_MIN)
+                    || metadata.containsKey(META_API_MAX) || metadata.containsKey(META_CAPABILITIES))) {
+                if (!hasEntry(pm, LEGACY_ACTIVITY, null)) return unavailable(State.INVALID_PLUGIN_METADATA);
+                return info(State.OPEN_ONLY, packageInfo.versionName, 0, 0,
+                        Collections.singleton(CAPABILITY_OPEN));
             }
 
             int minApi = metadata.getInt(META_API_MIN, -1);
             int maxApi = metadata.getInt(META_API_MAX, -1);
             Set<String> capabilities = readCapabilities(metadata);
             State state = evaluateState(minApi, maxApi, capabilities);
+            if (state == State.COMPATIBLE && !hasEntry(pm, ENTRY_ACTIVITY, PERMISSION)) {
+                state = State.INVALID_PLUGIN_METADATA;
+            }
             return info(state, packageInfo.versionName, minApi, maxApi, capabilities);
         } catch (PackageManager.NameNotFoundException e) {
-            return info(State.NOT_INSTALLED, null, 0, 0, Collections.<String>emptySet());
+            return unavailable(State.NOT_INSTALLED);
+        } catch (SecurityException e) {
+            return unavailable(State.UNTRUSTED);
+        }
+    }
+
+    private static PluginInfo unavailable(State state) {
+        return info(state, null, 0, 0, Collections.emptySet());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean hasEntry(PackageManager pm, String name, String permission) {
+        try {
+            ActivityInfo entry = pm.getActivityInfo(new ComponentName(PLUGIN_PACKAGE, name), 0);
+            return entry.enabled && entry.exported && java.util.Objects.equals(permission, entry.permission);
+        } catch (PackageManager.NameNotFoundException missing) {
+            return false;
         }
     }
 
@@ -137,13 +163,18 @@ public final class FrameworkPluginClient {
 
     /** Creates an APK import request using a user-selected content URI. */
     public static Intent createImportApkIntent(Uri apkUri, String requestId) {
-        if (apkUri == null || !"content".equalsIgnoreCase(apkUri.getScheme())) {
+        if (!isContentUri(apkUri)) {
             throw new IllegalArgumentException("APK must be shared through a content:// URI");
         }
         Intent intent = createBaseIntent(ACTION_IMPORT_APK, requestId);
-        intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+        intent.setDataAndType(apkUri, APK_TYPE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         return intent;
+    }
+
+    static boolean isContentUri(Uri uri) {
+        return uri != null && "content".equals(uri.getScheme())
+                && uri.getAuthority() != null && !uri.getAuthority().trim().isEmpty();
     }
 
     public static String newRequestId() {
@@ -164,8 +195,21 @@ public final class FrameworkPluginClient {
             //noinspection deprecation
             resultUri = data.getParcelableExtra(EXTRA_RESULT_URI);
         }
+        if (resultUri != null && !isContentUri(resultUri)) {
+            return Result.invalid("插件返回了不安全的文件地址");
+        }
+        if (resultUri != null
+                && (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            return Result.invalid("插件没有授予结果文件的读取权限");
+        }
+        return validateResult(version, requestId, expectedRequestId, status, message, resultUri);
+    }
+
+    static Result validateResult(int version, String requestId, String expectedRequestId,
+                                 String status, String message, Uri resultUri) {
         if (version != PROTOCOL_VERSION) return Result.invalid("插件返回的协议版本不匹配");
-        if (expectedRequestId == null || !expectedRequestId.equals(requestId)) {
+        if (expectedRequestId == null || expectedRequestId.trim().isEmpty()
+                || !expectedRequestId.equals(requestId)) {
             return Result.invalid("插件返回的请求编号不匹配");
         }
         if (status == null || status.trim().isEmpty()) {
@@ -180,26 +224,29 @@ public final class FrameworkPluginClient {
                 && !"failed".equals(status)) {
             return Result.invalid("插件返回了未知处理状态");
         }
-        if (resultUri != null && !"content".equalsIgnoreCase(resultUri.getScheme())) {
-            return Result.invalid("插件返回了不安全的文件地址");
-        }
-        if (resultUri != null
-                && (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-            return Result.invalid("插件没有授予结果文件的读取权限");
-        }
         return new Result(true, status, message, resultUri, null);
     }
 
     /** Maps the Activity Result API envelope and validates a successful payload. */
     public static Result parseActivityResult(int resultCode, Intent data,
                                              String expectedRequestId) {
-        if (resultCode == Activity.RESULT_CANCELED && data == null) {
-            return new Result(true, "cancelled", null, null, null);
+        if (resultCode == Activity.RESULT_CANCELED) {
+            if (data == null) {
+                return new Result(true, "cancelled", null, null, null);
+            }
+            Result cancelled = parseResult(data, expectedRequestId);
+            if (!cancelled.valid) return cancelled;
+            if ("cancelled".equals(cancelled.status)) return cancelled;
+            return Result.invalid("框架返回了不一致的取消状态");
         }
         if (resultCode != Activity.RESULT_OK) {
             return Result.invalid("框架未能完成请求");
         }
-        return parseResult(data, expectedRequestId);
+        Result result = parseResult(data, expectedRequestId);
+        if (result.valid && "cancelled".equals(result.status)) {
+            return Result.invalid("框架返回了不一致的取消状态");
+        }
+        return result;
     }
 
     public static final class Result {

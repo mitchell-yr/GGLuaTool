@@ -62,6 +62,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 import mituran.gglua.tool.storage.SafeFileWriter;
+import mituran.gglua.tool.framework.FrameworkDialog;
 import java.util.List;
 
 import mituran.gglua.tool.apktools.ModifierActivity;
@@ -128,14 +129,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         card2 = view.findViewById(R.id.card2);
         card3 = view.findViewById(R.id.card3);
         card4 = view.findViewById(R.id.card4);
-        card4.setOnClickListener(v -> {
-            Dialog dialog = new Dialog(requireContext(), R.style.BlueprintDialog);
-            dialog.setContentView(R.layout.bp_framework);
-            dialog.findViewById(R.id.framework_tutorials).setOnClickListener(link ->
-                    mituran.gglua.tool.communityFragment.TutorialDirectory.show(requireContext()));
-            dialog.show();
-            SheetBuilder.position(dialog, true);
-        });
+        card4.setOnClickListener(v -> FrameworkDialog.show(getChildFragmentManager()));
 
         // 卡片父容器（用于动态排序）
         homeCardsParent = (LinearLayout) card2.getParent();
