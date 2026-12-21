@@ -161,7 +161,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     languageScopeName, true
             );
             codeEditor.setEditorLanguage(new LuaCompletionLanguage(language));
-            LuaCompletionLanguage.attachMemberTrigger(codeEditor);
+            LuaCompletionLanguage.configureCompletion(codeEditor);
 
         } catch (Exception e) {
             throw new RuntimeException(e);

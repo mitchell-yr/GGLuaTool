@@ -5,8 +5,6 @@ import android.os.Bundle;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.rosemoe.sora.event.ContentChangeEvent;
-import io.github.rosemoe.sora.event.SubscriptionReceipt;
 import io.github.rosemoe.sora.lang.Language;
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager;
 import io.github.rosemoe.sora.lang.completion.CompletionCancelledException;
@@ -98,25 +96,24 @@ public final class LuaCompletionLanguage implements Language {
         delegate.destroy();
     }
 
-    public static SubscriptionReceipt<ContentChangeEvent> attachMemberTrigger(CodeEditor editor) {
-        return editor.subscribeEvent(ContentChangeEvent.class, (event, unsubscribe) -> {
-            if (event.getAction() != ContentChangeEvent.ACTION_INSERT
-                    || !".".contentEquals(event.getChangedText())) return;
+    public static void configureCompletion(CodeEditor editor) {
+        // Sora already requests completion on insert, including dots. Its default 70 ms
+        // cutoff hides the popup on fast input. Coalesce requests at the next frame instead.
+        editor.getProps().cancelCompletionNs = 0L;
+        editor.replaceComponent(EditorAutoCompletion.class, new EditorAutoCompletion(editor) {
+            private final Runnable complete = super::requireCompletion;
 
-            CharPosition end = event.getChangeEnd();
-            int line = end.line;
-            int column = end.column;
-            editor.postInLifecycle(() -> {
-                if (line >= editor.getText().getLineCount()) return;
-                io.github.rosemoe.sora.text.Cursor cursor = editor.getCursor();
-                if (cursor.isSelected() || cursor.getLeftLine() != line
-                        || cursor.getLeftColumn() != column) return;
-                String currentLine = editor.getText().getLineString(line);
-                String prefix = LuaCompletionCatalog.ggMemberPrefix(currentLine, column);
-                if (prefix != null && prefix.isEmpty()) {
-                    editor.getComponent(EditorAutoCompletion.class).requireCompletion();
-                }
-            });
+            @Override
+            public void requireCompletion() {
+                editor.removeCallbacks(complete);
+                editor.postOnAnimation(complete);
+            }
+
+            @Override
+            public void hide() {
+                editor.removeCallbacks(complete);
+                super.hide();
+            }
         });
     }
 
