@@ -69,6 +69,64 @@ public class LuaEditorWorkflowTest {
         }
     }
 
+    @Test public void argumentTypeRanksConstantsFirst() throws Exception {
+        try (ActivityScenario<CodeEditorLua> s = launch("gg.searchNumber('10', gg")) {
+            s.onActivity(a -> {
+                CodeEditor e = editor(a);
+                e.requestFocus();
+                e.setSelection(0, e.getText().getColumnCount(0));
+                e.insertText(".", 1);
+                e.getComponent(EditorAutoCompletion.class).requireCompletion();
+            });
+            SystemClock.sleep(750);
+            s.onActivity(a -> {
+                EditorAutoCompletion popup = editor(a).getComponent(EditorAutoCompletion.class);
+                assertTrue(popup.isShowing());
+                assertTrue(popup.select(0));
+                assertEquals("gg.searchNumber('10', gg.TYPE_AUTO", editor(a).getText().toString());
+            });
+        }
+    }
+
+    @Test public void cursorAndUnsavedDraftSurviveClosing() throws Exception {
+        try (ActivityScenario<CodeEditorLua> s = launch("a=1\nb=2")) {
+            s.onActivity(a -> {
+                CodeEditor e = editor(a);
+                e.setSelection(1, 1);
+                e.insertText("b", 1);
+            });
+        }
+        Context context = ApplicationProvider.getApplicationContext();
+        String key = java.util.UUID.nameUUIDFromBytes(script.getCanonicalPath().getBytes(StandardCharsets.UTF_8)).toString();
+        File draft = new File(context.getNoBackupFilesDir(), "lua-drafts/" + key + ".lua");
+        long deadline = SystemClock.uptimeMillis() + 2000;
+        while (!draft.isFile() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(40);
+        assertEquals("a=1\nbb=2", new String(Files.readAllBytes(draft.toPath()), StandardCharsets.UTF_8));
+        assertEquals("a=1\nb=2", new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8));
+        try (ActivityScenario<CodeEditorLua> s = ActivityScenario.launch(
+                new Intent(context, CodeEditorLua.class).putExtra("path", script.getParent()))) {
+            SystemClock.sleep(600);
+            s.onActivity(a -> {
+                assertEquals(1, editor(a).getCursor().getLeftLine());
+                assertEquals(2, editor(a).getCursor().getLeftColumn());
+            });
+            android.app.UiAutomation ui = androidx.test.platform.app.InstrumentationRegistry
+                    .getInstrumentation().getUiAutomation();
+            android.view.accessibility.AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            assertNotNull(root);
+            java.util.List<android.view.accessibility.AccessibilityNodeInfo> buttons =
+                    root.findAccessibilityNodeInfosByText("恢复到编辑器");
+            assertFalse(buttons.isEmpty());
+            assertTrue(buttons.get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+            SystemClock.sleep(400);
+            s.onActivity(a -> {
+                assertEquals("a=1\nbb=2", editor(a).getText().toString());
+                editor(a).undo();
+                assertEquals("a=1\nb=2", editor(a).getText().toString());
+            });
+        }
+    }
+
     @Test public void dirtyUndoAndSave() throws Exception {
         try (ActivityScenario<CodeEditorLua> s = launch("a=1")) {
             s.onActivity(a -> {

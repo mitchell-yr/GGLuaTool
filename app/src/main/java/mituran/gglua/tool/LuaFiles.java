@@ -37,6 +37,7 @@ final class LuaFiles {
     private boolean dirty;
     private boolean changed;
     private boolean formatting;
+    private int backedUp = -1;
     private int version;
 
     LuaFiles(CodeEditorLua activity, CodeEditor editor, File file) throws IOException {
@@ -58,11 +59,18 @@ final class LuaFiles {
         });
         editor.post(this::restorePosition);
         deciding = doc.draft.isFile();
-        if (deciding) IO.execute(() -> {
+        IO.execute(() -> {
+            if (!doc.draft.isFile()) {
+                post(() -> deciding = false);
+                return;
+            }
             try {
                 String text = LuaDocument.read(doc.draft);
                 post(() -> {
-                    if (doc.dirty(text)) preview(text, true);
+                    if (doc.dirty(text) && !discarded) {
+                        deciding = true;
+                        preview(text, true);
+                    }
                     else deciding = false;
                 });
             } catch (IOException | SecurityException e) {
@@ -138,15 +146,17 @@ final class LuaFiles {
 
     void periodic(boolean autoSave, boolean autoBackup) {
         if (deciding || discarded || !changed) return;
-        if (autoBackup) backup(false);
+        if (autoBackup && backedUp != version) backup(false);
         if (autoSave && dirty) save();
     }
 
     void backup(boolean manual) {
         String content = editor.getText().toString();
+        int snapshot = version;
         IO.execute(() -> {
             try {
                 File file = doc.backup(content, manual);
+                post(() -> backedUp = snapshot);
                 if (manual) post(() -> toast("已备份到 " + file.getName()));
             } catch (IOException | SecurityException error) {
                 post(() -> toast("备份失败，请检查项目目录"));

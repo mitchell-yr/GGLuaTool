@@ -31,6 +31,8 @@ final class LuaDiagnostics {
     private final Runnable check = () -> submit(false);
     private volatile int revision;
     private CheckResult result;
+    private int errorStart = -1;
+    private int errorEnd;
 
     LuaDiagnostics(CodeEditorLua activity, CodeEditor editor) {
         this.activity = activity;
@@ -39,12 +41,19 @@ final class LuaDiagnostics {
         status.setOnClickListener(v -> show());
         editor.setDiagnosticIndicatorStyle(DiagnosticIndicatorStyle.WAVY_LINE);
         editor.subscribeAlways(ContentChangeEvent.class, event -> changed());
+        editor.subscribeAlways(io.github.rosemoe.sora.event.ClickEvent.class, event -> {
+            if (errorStart >= 0 && event.getIndex() >= errorStart && event.getIndex() < errorEnd) {
+                android.widget.Toast.makeText(activity, result.getErrorMessage().split("\n", 2)[0],
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
         changed();
     }
 
     private void changed() {
         revision++;
         result = null;
+        errorStart = -1;
         status.setText("检查中");
         status.setTextColor(activity.getColor(R.color.muted));
         editor.setDiagnostics(null);
@@ -81,14 +90,27 @@ final class LuaDiagnostics {
     private void mark(CheckResult checked) {
         int line = Math.min(checked.getErrorLine(), editor.getLineCount()) - 1;
         if (line < 0 || editor.getText().length() == 0) return;
-        int end = editor.getText().getCharIndex(line, editor.getText().getColumnCount(line));
+        while (line > 0 && editor.getText().getLineString(line).trim().isEmpty()) line--;
         int start = editor.getText().getCharIndex(line, 0);
-        while (start < end && Character.isWhitespace(editor.getText().charAt(start))) start++;
-        if (start == end) {
-            while (end > 0 && Character.isWhitespace(editor.getText().charAt(end - 1))) end--;
-            start = Math.max(0, end - 1);
-        }
+        int end = start + editor.getText().getColumnCount(line);
+        while (end > start && Character.isWhitespace(editor.getText().charAt(end - 1))) end--;
         if (start == end) return;
+        // LuaJ reports a line and a nearby token, not a column. Avoid underlining the whole line.
+        String raw = checked.getErrorMessage();
+        Matcher near = Pattern.compile("near '([^']+)'").matcher(raw);
+        int column = near.find() ? editor.getText().getLineString(line).lastIndexOf(near.group(1)) : -1;
+        if (column >= 0) {
+            start += column;
+            end = start + near.group(1).length();
+        } else {
+            int token = end - 1;
+            if (Character.isLetterOrDigit(editor.getText().charAt(token))) {
+                while (token > start && Character.isJavaIdentifierPart(editor.getText().charAt(token - 1))) token--;
+            }
+            start = token;
+        }
+        errorStart = start;
+        errorEnd = end;
         String message = checked.getErrorMessage();
         DiagnosticDetail detail = new DiagnosticDetail(message.split("\n", 2)[0], message, Collections.emptyList(), null);
         DiagnosticsContainer issues = new DiagnosticsContainer();

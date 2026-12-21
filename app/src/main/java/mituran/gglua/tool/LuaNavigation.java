@@ -25,6 +25,11 @@ import mituran.gglua.tool.editor.LuaStructure;
 /** Navigation never writes markers into the editor buffer, history or exported code. */
 final class LuaNavigation {
     private final CodeEditorLua activity;
+    private Dialog foldDialog;
+
+    void close() {
+        if (foldDialog != null) foldDialog.dismiss();
+    }
     private final CodeEditor editor;
     private final LuaDiagnostics diagnostics;
 
@@ -111,6 +116,7 @@ final class LuaNavigation {
         }
 
         void show() {
+            foldDialog = dialog;
             LinearLayout panel = new LinearLayout(activity);
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setBackgroundResource(R.drawable.bp_sheet);

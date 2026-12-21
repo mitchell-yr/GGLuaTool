@@ -19,7 +19,7 @@ final class LuaHints {
 
     private final CodeEditor editor;
     private final TextView hint;
-    private int revision;
+    private volatile int revision;
     private final Runnable refresh = this::refresh;
 
     private LuaHints(CodeEditor editor, TextView hint) {
@@ -35,8 +35,16 @@ final class LuaHints {
 
     private void refresh() {
         int expected = revision;
-        String before = editor.getText().subSequence(0, editor.getCursor().getLeft()).toString();
+        int cursor = editor.getCursor().getLeft();
+        var snapshot = editor.getText().copyTextShallow();
         WORKER.execute(() -> {
+            String before;
+            try {
+                if (expected != revision) return;
+                before = snapshot.toString().substring(0, cursor);
+            } finally {
+                snapshot.release();
+            }
             String message = new LuaStructure(before).hint();
             editor.postInLifecycle(() -> {
                 if (revision != expected) return;

@@ -199,63 +199,17 @@ public class CodeEditorLua extends AppCompatActivity {
             searchPopup.show(codeEditor);
         });
 
-        btnSave.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (files.save()) {
-                    Toast.makeText(CodeEditorLua.this, "保存成功", Toast.LENGTH_SHORT).show();
-                } else showSaveFailure(false);
-            }
+        btnSave.setOnClickListener(v -> {
+            if (files.save()) Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
+            else showSaveFailure(false);
         });
-
-        btnUndo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                codeEditor.undo();
-            }
-        });
-
-        btnFind.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                EditorFind.show(CodeEditorLua.this, codeEditor, true);
-            }
-        });
-
-        btnRedo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v){
-                codeEditor.redo();
-            }
-        });
-
-        btnEdit.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showEditMenu(v);
-            }
-        });
-
-        btnCopy.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                codeEditor.copyText();
-            }
-        });
-
-        btnPaste.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                codeEditor.pasteText();
-            }
-        });
-
-        btnManage.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showManageMenu(v);
-            }
-        });
+        btnUndo.setOnClickListener(v -> codeEditor.undo());
+        btnRedo.setOnClickListener(v -> codeEditor.redo());
+        btnFind.setOnClickListener(v -> EditorFind.show(this, codeEditor, true));
+        btnEdit.setOnClickListener(this::showEditMenu);
+        btnCopy.setOnClickListener(v -> codeEditor.copyText());
+        btnPaste.setOnClickListener(v -> codeEditor.pasteText());
+        btnManage.setOnClickListener(this::showManageMenu);
 
         // 初始化自动保存
         autoSaveHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -1127,6 +1081,7 @@ public class CodeEditorLua extends AppCompatActivity {
     protected void onDestroy() {
         if (logSheet != null) logSheet.dismiss();
         if (diagnostics != null) diagnostics.close();
+        if (navigation != null) navigation.close();
         super.onDestroy();
         if (autoSaveHandler != null && autoSaveRunnable != null) {
             autoSaveHandler.removeCallbacks(autoSaveRunnable);
