@@ -241,8 +241,9 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         View root = requireView();
         View recent = root.findViewById(R.id.recent_open);
         recent.setOnClickListener(v -> projectAction(0));
+        android.content.Context app = requireContext().getApplicationContext();
         new Thread(() -> {
-            ProjectFragment.ProjectItem last = ProjectFragment.latest();
+            ProjectFragment.ProjectItem last = ProjectFragment.latest(app);
             root.post(() -> {
                 if (getView() != root) return;
                 ((TextView) root.findViewById(R.id.recent_label)).setText(last == null ? "开始创作" : "继续编辑");

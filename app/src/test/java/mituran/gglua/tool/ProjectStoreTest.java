@@ -56,6 +56,15 @@ public class ProjectStoreTest {
         }
     }
 
+    @Test public void detailsExcludeBackupsAndDeduplicateTags() throws Exception {
+        LuaDocument.write(new File(project,"code_backup_123.lua"),"old");
+        LuaDocument.write(new File(project,"modules/one.lua"),"a\nb\n");
+        ProjectInfo stats = ProjectInfo.measure(project);
+        assertEquals(3,stats.lines);
+        assertEquals(2,stats.sources);
+        assertEquals(Arrays.asList("甲","乙","丙"),ProjectInfo.tags(" 甲，乙、甲 丙,乙 "));
+    }
+
     @Test public void invalidOrInterruptedProjectsNeverPublished() throws Exception {
         for (String bad : new String[]{".","..","sub/p","\\name",".stage","", "a:b"})
             assertThrows(IOException.class, () -> store.rename(project,bad));

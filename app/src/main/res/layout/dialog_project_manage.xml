@@ -60,6 +60,78 @@
                 android:orientation="horizontal"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
+                android:id="@+id/option_details">
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/bp_filecode"
+                    android:tint="@color/accent_blue" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="项目详情"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:paddingStart="16dp" />
+            </LinearLayout>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:id="@+id/option_classify">
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/bp_network"
+                    android:tint="@color/accent_blue" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="分组和标签"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:paddingStart="16dp" />
+            </LinearLayout>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:id="@+id/option_copy">
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/bp_fileinput"
+                    android:tint="@color/accent_blue" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="复制项目"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:paddingStart="16dp" />
+            </LinearLayout>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
                 android:id="@+id/option_rename">
                 <ImageView
                     android:layout_width="22dp"

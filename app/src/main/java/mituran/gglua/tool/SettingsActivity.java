@@ -303,30 +303,19 @@ public class SettingsActivity extends AppCompatActivity {
         rbSortName = findViewById(R.id.rb_sort_name);
         rbSortDate = findViewById(R.id.rb_sort_date);
 
+        RadioButton opened = findViewById(R.id.rb_sort_opened);
+        RadioButton[] choices = {rbSortName,rbSortDate,opened};
+        int[] rows = {R.id.ll_sort_name,R.id.ll_sort_date,R.id.ll_sort_opened};
+        String[] modes = {"name","last_modified","opened"};
         String sortMode = appPrefs.getString(KEY_PROJECT_SORT, "name");
-        if ("last_modified".equals(sortMode)) {
-            rbSortDate.setChecked(true);
-            rbSortName.setChecked(false);
-        } else {
-            rbSortName.setChecked(true);
-            rbSortDate.setChecked(false);
+        for (int i=0;i<choices.length;i++) {
+            int index = i;
+            choices[i].setChecked(modes[i].equals(sortMode));
+            findViewById(rows[i]).setOnClickListener(v -> {
+                for (int j=0;j<choices.length;j++) choices[j].setChecked(index==j);
+                appPrefs.edit().putString(KEY_PROJECT_SORT,modes[index]).apply();
+            });
         }
-
-        View.OnClickListener sortListener = v -> {
-            int id = v.getId();
-            if (id == R.id.ll_sort_name) {
-                rbSortName.setChecked(true);
-                rbSortDate.setChecked(false);
-                appPrefs.edit().putString(KEY_PROJECT_SORT, "name").apply();
-            } else if (id == R.id.ll_sort_date) {
-                rbSortDate.setChecked(true);
-                rbSortName.setChecked(false);
-                appPrefs.edit().putString(KEY_PROJECT_SORT, "last_modified").apply();
-            }
-        };
-
-        findViewById(R.id.ll_sort_name).setOnClickListener(sortListener);
-        findViewById(R.id.ll_sort_date).setOnClickListener(sortListener);
     }
 
     // ==================== 社区服务器地址 ====================

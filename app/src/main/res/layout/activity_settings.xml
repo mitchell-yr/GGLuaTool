@@ -487,6 +487,39 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:background="@color/hairline" />
+                <LinearLayout
+                    android:id="@+id/ll_sort_opened"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="0dp"
+                    android:paddingVertical="14dp"
+                    android:minHeight="64dp">
+                    <RadioButton
+                        android:id="@+id/rb_sort_opened"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:clickable="false"
+                        android:text="按最近打开排序"
+                        android:textColor="@color/ink"
+                        android:textSize="15sp"
+                        android:focusable="false" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="最近打开的项目排在最前"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp"
+                        android:layout_marginStart="8dp" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/hairline" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"

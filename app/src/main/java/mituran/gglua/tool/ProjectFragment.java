@@ -4,7 +4,6 @@ import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Environment;
 import android.text.Editable;
@@ -22,29 +21,22 @@ import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.MainActivity;
 import mituran.gglua.tool.plugin.PluginManagerActivity;
-import mituran.gglua.tool.storage.SafeFileWriter;
 import mituran.gglua.tool.template.TemplateManagerActivity;
 
 
@@ -77,6 +69,7 @@ public class ProjectFragment extends Fragment {
 
     @Override public void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putString("filter",filter);
         if (pendingSave != null) {
             state.putString("pendingProject",pendingSave.getName());
             state.putBoolean("pendingShare",pendingShare);
@@ -95,7 +88,6 @@ public class ProjectFragment extends Fragment {
 
     private void refresh() {
         initData();
-        filterProjects(searchEditText.getText().toString());
     }
 
     private <T> void task(String title, java.util.concurrent.Callable<T> operation,
@@ -106,17 +98,20 @@ public class ProjectFragment extends Fragment {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable show = () -> { if (getView() == owner && isResumed()) progress.show(); };
         main.postDelayed(show, 250);
-        getViewLifecycleOwner().getLifecycle().addObserver(new androidx.lifecycle.DefaultLifecycleObserver() {
+        androidx.lifecycle.Lifecycle lifecycle = getViewLifecycleOwner().getLifecycle();
+        androidx.lifecycle.DefaultLifecycleObserver observer = new androidx.lifecycle.DefaultLifecycleObserver() {
             @Override public void onDestroy(androidx.lifecycle.LifecycleOwner source) {
                 main.removeCallbacks(show);
                 progress.dismiss();
             }
             @Override public void onPause(androidx.lifecycle.LifecycleOwner source) { progress.dismiss(); }
-        });
+        };
+        lifecycle.addObserver(observer);
         IO.execute(() -> {
             try {
                 T result = operation.call();
                 main.post(() -> {
+                    lifecycle.removeObserver(observer);
                     main.removeCallbacks(show);
                     progress.dismiss();
                     if (getView() == owner && isAdded()) success.accept(result);
@@ -124,6 +119,7 @@ public class ProjectFragment extends Fragment {
                 });
             } catch (Exception error) {
                 main.post(() -> {
+                    lifecycle.removeObserver(observer);
                     main.removeCallbacks(show);
                     progress.dismiss();
                     if (getView() == owner && isAdded()) toast(title + "失败，" + error.getMessage());
@@ -138,8 +134,15 @@ public class ProjectFragment extends Fragment {
     private List<ProjectItem> projectList = new ArrayList<>();
     private List<ProjectItem> filteredList = new ArrayList<>();
 
-    //project文件夹
-    private JSONArray projectsJsonArray;
+    private String filter = "";
+    private TextView filterButton;
+    private int scanGeneration;
+    private final String[] sortValues = {"name","last_modified","opened"};
+    private final String[] sortNames = {"按名称","最近修改","最近打开"};
+
+    private SharedPreferences preferences() {
+        return requireContext().getSharedPreferences("AppSettings",Context.MODE_PRIVATE);
+    }
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
@@ -152,6 +155,14 @@ public class ProjectFragment extends Fragment {
             pendingShare = savedInstanceState.getBoolean("pendingShare");
         }
         initViews(view);
+        filterButton = view.findViewById(R.id.project_filter);
+        filterButton.setOnClickListener(v -> {
+            if (filter.isEmpty()) chooseFilter();
+            else { filter = ""; filterProjects(searchEditText.getText().toString()); }
+        });
+        view.findViewById(R.id.project_batch).setOnClickListener(v -> selectProjects());
+        view.findViewById(R.id.project_import).setOnClickListener(v -> importProject());
+        if (savedInstanceState != null) filter = savedInstanceState.getString("filter","");
         setupListeners();
         view.findViewById(R.id.project_add).setOnClickListener(v -> projectAction(0));
         getParentFragmentManager().setFragmentResultListener("workspace_action", getViewLifecycleOwner(),
@@ -162,7 +173,6 @@ public class ProjectFragment extends Fragment {
     @Override public void onStart() {
         super.onStart();
         initData();
-        filterProjects(searchEditText.getText().toString());
     }
 
     private void initViews(View view) {
@@ -172,37 +182,15 @@ public class ProjectFragment extends Fragment {
     }
 
     private void initData() {
-
-        projectList.clear();
-        filteredList.clear();
-
-        //加载project目录
-        try{
-            projectsJsonArray = scanProjects();
-            for (int i = 0; i < projectsJsonArray.length(); i++) {
-                JSONObject project = projectsJsonArray.getJSONObject(i);
-
-                String name = project.getString("name");
-                String path = project.getString("path");
-                JSONObject info = project.optJSONObject("information");
-                if (info == null || !info.has("type")) continue;
-                String type = info.getString("type");
-                long lastModified = modified(path, info);
-
-                projectList.add(new ProjectItem(name, "项目类型：" +type,path,type,lastModified));
-
-
-            }
-        } catch (JSONException e) {
-            projectList.add(new ProjectItem("损坏的项目", "项目文件损坏无法读取","","", 0));
-            Log.e("TAG", "解析项目数据失败: " + e.getMessage());
-        }
-
-        // 根据设置排序
-        applyPinStatus();
-        sortProjectList();
-
-        filteredList.addAll(projectList);
+        int generation = ++scanGeneration;
+        SharedPreferences prefs = preferences();
+        task("读取项目", () -> scanProjects(prefs), items -> {
+            if (generation != scanGeneration) return;
+            projectList = items;
+            applyPinStatus();
+            sortProjectList();
+            filterProjects(searchEditText.getText().toString());
+        });
     }
 
     /**
@@ -213,7 +201,10 @@ public class ProjectFragment extends Fragment {
         String sortMode = prefs.getString("project_sort_mode", "name");
 
         Comparator<ProjectItem> comparator;
-        if ("last_modified".equals(sortMode)) {
+        if ("opened".equals(sortMode)) {
+            comparator = Comparator.comparingLong((ProjectItem p) -> p.opened).reversed()
+                    .thenComparing(p -> p.title);
+        } else if ("last_modified".equals(sortMode)) {
             // 按最后修改时间降序（最近修改的在前）
             comparator = (a, b) -> Long.compare(b.lastModified, a.lastModified);
         } else {
@@ -415,117 +406,50 @@ public class ProjectFragment extends Fragment {
         return false;
     }
 
-    //扫描项目目录
-    private static JSONArray scanProjects() {
-        try {
-            // 创建结果JSON数组
-            JSONArray projectsArray = new JSONArray();
-
-            // 获取目标目录路径
-            File sdcard = Environment.getExternalStorageDirectory();
-            File projectsDir = new File(sdcard, "GGtool/project");
-
-//            // 检查目录是否存在
-//            if (!projectsDir.exists() || !projectsDir.isDirectory()) {
-//                Log.e("TAG", "目录不存在: " + projectsDir.getAbsolutePath());
-//                return;
-//            }
-
-            // 获取所有子目录
-            File[] subDirs = projectsDir.listFiles();
-            if (subDirs != null) {
-                for (File subDir : subDirs) {
-                    // 只处理目录
-                    if (subDir.isDirectory() && !subDir.isHidden() && !java.nio.file.Files.isSymbolicLink(subDir.toPath())) {
-                        // 检查是否存在 project_info.json 文件
-                        File jsonFile = new File(subDir, "project_info.json");
-                        if (jsonFile.exists() && jsonFile.isFile()) {
-                            // 创建项目对象
-                            JSONObject projectObj = new JSONObject();
-
-                            // 设置name（文件夹名）
-                            projectObj.put("name", subDir.getName());
-
-                            // 设置path（子目录路径）
-                            projectObj.put("path", subDir.getAbsolutePath());
-
-                            // 读取并设置information（project_info.json内容）
-                            String jsonContent = readJsonFile(jsonFile);
-                            if (jsonContent != null) {
-                                try {
-                                    JSONObject infoJson = new JSONObject(jsonContent);
-                                    projectObj.put("information", infoJson);
-                                } catch (JSONException e) {
-                                    // 如果JSON解析失败，直接存储字符串
-                                    projectObj.put("information", jsonContent);
-                                }
-                            }
-
-                            // 添加到数组
-                            projectsArray.put(projectObj);
-                        }
-                    }
-                }
-            }
-
-            // 使用扫描结果
-            return projectsArray;
-
-        } catch (JSONException e) {
-            Log.e("TAG", "JSON处理错误: " + e.getMessage());
-            return new JSONArray();
+    private static List<ProjectItem> scanProjects(SharedPreferences prefs) {
+        List<ProjectItem> result = new ArrayList<>();
+        File root = new File(Environment.getExternalStorageDirectory(),"GGtool/project");
+        File[] folders = root.listFiles();
+        if (folders == null) return result;
+        for (File dir : folders) {
+            if (!dir.isDirectory() || dir.isHidden() || java.nio.file.Files.isSymbolicLink(dir.toPath())) continue;
+            try {
+                JSONObject info = ProjectInfo.read(dir);
+                String type = info.getString("type");
+                ProjectItem item = new ProjectItem(dir.getName(),type,dir.getAbsolutePath(),type,
+                        modified(dir.getAbsolutePath(),info));
+                item.created = info.optLong("createdAt");
+                item.group = info.optString("group");
+                item.tags = ProjectInfo.tags(info.optString("tags"));
+                item.opened = prefs.getLong("opened." + ProjectStore.key(dir),0);
+                result.add(item);
+            } catch (Exception invalid) { Log.w("Projects","无法读取项目 " + dir.getName(),invalid); }
         }
+        return result;
     }
 
-    //读取JSON文件内容
-    private static String readJsonFile(File file) {
-        StringBuilder content = new StringBuilder();
-        BufferedReader reader = null;
-
-        try {
-            FileInputStream fis = new FileInputStream(file);
-            InputStreamReader isr = new InputStreamReader(fis, "UTF-8");
-            reader = new BufferedReader(isr);
-
-            String line;
-            while ((line = reader.readLine()) != null) {
-                content.append(line);
-                content.append("\n");
-            }
-
-            return content.toString();
-
-        } catch (IOException e) {
-            Log.e("TAG", "读取文件失败: " + file.getAbsolutePath(), e);
-            return null;
-        } finally {
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
-        }
+    private void chooseFilter() {
+        java.util.Set<String> labels = new java.util.TreeSet<>();
+        for (ProjectItem item : projectList) labels.addAll(item.categories());
+        List<String> entries = new ArrayList<>(labels);
+        entries.add(0,"全部项目");
+        new SheetBuilder(requireContext()).setTitle("按类型、分组或标签筛选")
+                .setSingleChoiceItems(entries.toArray(new String[0]), Math.max(0,entries.indexOf(filter)),(d,i) -> {
+                    filter = i == 0 ? "" : entries.get(i);
+                    filterProjects(searchEditText.getText().toString());
+                    d.dismiss();
+                }).show();
     }
-
-
 
     private void filterProjects(String query) {
         filteredList.clear();
-
-        if (query.isEmpty()) {
-            filteredList.addAll(projectList);
-        } else {
-            String lowerQuery = query.toLowerCase();
-            for (ProjectItem item : projectList) {
-                if (item.getTitle().toLowerCase().contains(lowerQuery) ||
-                        item.getDescription().toLowerCase().contains(lowerQuery)) {
-                    filteredList.add(item);
-                }
-            }
+        filterButton.setText(filter.isEmpty() ? "筛选" : filter + " ×");
+        String term = query.trim().toLowerCase(java.util.Locale.ROOT);
+        for (ProjectItem item : projectList) {
+            if (!filter.isEmpty() && !item.categories().contains(filter)) continue;
+            String haystack = item.title + " " + item.type + " " + item.group + " " + String.join(" ",item.tags);
+            if (haystack.toLowerCase(java.util.Locale.ROOT).contains(term)) filteredList.add(item);
         }
-
         displayCards();
     }
 
@@ -543,17 +467,17 @@ public class ProjectFragment extends Fragment {
             cardsContainer.addView(createCardView(item));
         }
         if (first) {
-            boolean searching = searchEditText.length() > 0;
+            boolean searching = searchEditText.length() > 0 || !filter.isEmpty();
             View empty = getLayoutInflater().inflate(R.layout.bp_project_empty, cardsContainer, false);
             TextView title = empty.findViewById(R.id.empty_title);
             TextView action = empty.findViewById(R.id.empty_action);
             if (searching) {
                 title.setText("没有匹配的项目");
-                action.setText("清空搜索");
+                action.setText("清空搜索和筛选");
                 empty.findViewById(R.id.empty_import).setVisibility(View.GONE);
             }
             action.setOnClickListener(v -> {
-                if (searching) searchEditText.setText("");
+                if (searching) { filter = ""; searchEditText.setText(""); }
                 else projectAction(0);
             });
             empty.findViewById(R.id.empty_import).setOnClickListener(v -> importProject());
@@ -571,20 +495,29 @@ public class ProjectFragment extends Fragment {
         TextView order = header.findViewById(R.id.project_order);
         if (!first) order.setVisibility(View.GONE);
         SharedPreferences prefs = requireContext().getSharedPreferences("AppSettings", Context.MODE_PRIVATE);
-        boolean recent = "last_modified".equals(prefs.getString("project_sort_mode", "name"));
-        order.setText(recent ? "最近修改" : "按名称");
-        order.setOnClickListener(v -> {
-            prefs.edit().putString("project_sort_mode", recent ? "name" : "last_modified").apply();
-            sortProjectList();
-            filterProjects(searchEditText.getText().toString());
-        });
+        int selected = Math.max(0,java.util.Arrays.asList(sortValues).indexOf(prefs.getString("project_sort_mode","name")));
+        order.setText(sortNames[selected]);
+        order.setOnClickListener(v -> new SheetBuilder(requireContext()).setTitle("项目排序")
+                .setSingleChoiceItems(sortNames,selected,(d,i) -> {
+                    prefs.edit().putString("project_sort_mode", sortValues[i]).apply();
+                    sortProjectList();
+                    filterProjects(searchEditText.getText().toString());
+                    d.dismiss();
+                }).show());
         return header;
     }
 
     private View createCardView(ProjectItem item) {
         View row = getLayoutInflater().inflate(R.layout.item_project_card, cardsContainer, false);
         ((TextView) row.findViewById(R.id.tv_title)).setText(item.getTitle());
-        ((TextView) row.findViewById(R.id.tv_description)).setText(summary(item.type, item.lastModified));
+        TextView description = row.findViewById(R.id.tv_description);
+        boolean recent = "opened".equals(preferences().getString("project_sort_mode","name"));
+        String detail = recent ? summary(item.type,item.opened) + (item.opened == 0 ? " · 未打开" : "打开")
+                : summary(item.type,item.lastModified);
+        String categories = item.group + (item.tags.isEmpty() ? "" : "  #" + String.join("  #",item.tags));
+        description.setMaxLines(2);
+        description.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        description.setText(detail + (categories.isEmpty() ? "" : "\n" + categories.trim()));
         ImageView icon = row.findViewById(R.id.project_icon);
         icon.setImageResource("可视化lua项目".equals(item.type) ? R.drawable.bp_network : R.drawable.bp_filecode);
         row.findViewById(R.id.btn_operate).setOnClickListener(v -> showManageDialog(item));
@@ -597,6 +530,7 @@ public class ProjectFragment extends Fragment {
         Class<?> editor = "可视化lua项目".equals(type) ? MainActivity.class :
                 "标准cpp项目".equals(type) ? CodeEditorCpp.class : CodeEditorLua.class;
         context.startActivity(new Intent(context, editor).putExtra("path", path));
+        recordOpened(context,new File(path));
     }
 
     static String summary(String type, long time) {
@@ -616,20 +550,128 @@ public class ProjectFragment extends Fragment {
         return Math.max(info.optLong("lastModified"), new File(path, code).lastModified());
     }
 
-    static ProjectItem latest() {
-        ProjectItem latest = null;
-        JSONArray all = scanProjects();
-        if (all == null) return null;
-        for (int i = 0; i < all.length(); i++) {
-            JSONObject project = all.optJSONObject(i);
-            JSONObject info = project.optJSONObject("information");
-            if (info == null || !info.has("type")) continue;
-            String path = project.optString("path");
-            long modified = modified(path, info);
-            if (latest == null || modified > latest.lastModified)
-                latest = new ProjectItem(project.optString("name"), "", path, info.optString("type"), modified);
-        }
-        return latest;
+    static void recordOpened(Context context, File project) {
+        try {
+            context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE).edit()
+                    .putLong("opened." + ProjectStore.key(project),System.currentTimeMillis()).apply();
+        } catch (IOException e) { Log.w("Projects","无法记录最近打开",e); }
+    }
+
+    static ProjectItem latest(Context app) {
+        return scanProjects(app.getSharedPreferences("AppSettings",Context.MODE_PRIVATE)).stream()
+                .max(Comparator.comparingLong((ProjectItem item) -> item.opened)
+                        .thenComparingLong(item -> item.lastModified)).orElse(null);
+    }
+
+    private static String timestamp(long time) {
+        return time <= 0 ? "暂无记录" : android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss",time).toString();
+    }
+
+    private void details(ProjectItem item) {
+        task("统计项目",() -> ProjectInfo.measure(item.dir()),stats -> {
+            String body = String.join("  ·  ",item.categories()) +
+                    "\n\n源文件    " + stats.sources + " 个    ·    " + stats.lines + " 行"
+                    + ("可视化lua项目".equals(item.type) ? "（含积木 JSON）" : "")
+                    + "\n总占用    " + android.text.format.Formatter.formatShortFileSize(requireContext(),stats.bytes)
+                    + "    ·    " + stats.files + " 个文件（含历史）"
+                    + "\n\n创建    " + timestamp(item.created)
+                    + "\n修改    " + timestamp(item.lastModified)
+                    + "\n打开    " + timestamp(item.opened) + "\n\n" + item.path;
+            new SheetBuilder(requireContext()).setTitle(item.title).setMessage(body)
+                    .setPositiveButton("完成",null).show();
+        });
+    }
+
+    private void selectProjects() {
+        if (filteredList.isEmpty()) { toast("当前没有可选项目"); return; }
+        List<ProjectItem> shown = new ArrayList<>(filteredList);
+        String[] names = new String[shown.size()];
+        boolean[] checked = new boolean[names.length];
+        for (int i=0;i<names.length;i++) names[i] = shown.get(i).title;
+        AlertDialog dialog = new SheetBuilder(requireContext()).setTitle("批量管理")
+                .setMultiChoiceItems(names,checked,(d,i,value) -> checked[i] = value)
+                .setNegativeButton("取消",null).setNeutralButton("全选",null)
+                .setPositiveButton("下一步",null).show();
+        Button proceed = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        proceed.setOnClickListener(v -> {
+            List<ProjectItem> chosen = new ArrayList<>();
+            for (int i=0;i<checked.length;i++) if (checked[i]) chosen.add(shown.get(i));
+            if (chosen.isEmpty()) { toast("请先选择项目"); return; }
+            dialog.dismiss();
+            String title = "已选 " + chosen.size() + " 个项目";
+            new SheetBuilder(requireContext()).setTitle(title)
+                    .setItems(new String[]{"复制项目","设置分组","完整备份","移入回收站"},(d,i) -> {
+                        if (i == 0) bulk(chosen,"复制项目", p -> ProjectInfo.copy(store,p.dir()));
+                        if (i == 1) classify(chosen);
+                        if (i == 2) bulk(chosen,"备份至 GGtool/export",
+                                p -> ProjectArchive.pack(p.dir(),store.exports,ProjectArchive.Mode.BACKUP));
+                        if (i == 3) new SheetBuilder(requireContext()).destructive().setTitle(title)
+                                .setMessage("移入回收站后，可从项目工具中恢复。")
+                                .setNegativeButton("取消",null)
+                                .setPositiveButton("移入回收站",(c,k) -> bulk(chosen,"移入回收站",
+                                        p -> store.recycle(p.dir()))).show();
+                    }).show();
+        });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            boolean all = true;
+            for (boolean b : checked) all &= b;
+            for (int i=0;i<checked.length;i++) {
+                checked[i] = !all;
+                dialog.getListView().setItemChecked(i,!all);
+            }
+            ((Button)v).setText(all ? "全选" : "全不选");
+        });
+    }
+
+    interface ProjectAction { void run(ProjectItem item) throws Exception; }
+
+    private void bulk(List<ProjectItem> selection, String title, ProjectAction operation) {
+        task(title,() -> {
+            List<String> errors = new ArrayList<>();
+            for (ProjectItem item : selection) {
+                try { operation.run(item); }
+                catch (Exception failure) { errors.add(item.title + " · " + failure.getMessage()); }
+            }
+            return errors;
+        },errors -> {
+            for (ProjectItem item : selection) if (!item.dir().exists()) item.pinned = false;
+            savePinnedPaths();
+            refresh();
+            String status = title + "，完成 " + (selection.size()-errors.size()) + "/" + selection.size();
+            if (errors.isEmpty()) toast(status);
+            else new SheetBuilder(requireContext()).setTitle(status).setMessage(String.join("\n",errors))
+                    .setPositiveButton("知道了",null).show();
+        });
+    }
+
+    private EditText field(LinearLayout form, String hint, String value) {
+        EditText input = new EditText(requireContext());
+        input.setSingleLine();
+        input.setHint(hint);
+        input.setText(value);
+        input.setTextSize(16);
+        input.setMinHeight(SheetBuilder.px(requireContext(),52));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+        form.addView(input,new LinearLayout.LayoutParams(-1,-2));
+        return input;
+    }
+
+    private void classify(List<ProjectItem> selection) {
+        LinearLayout form = new LinearLayout(requireContext());
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = SheetBuilder.px(requireContext(),20);
+        form.setPadding(pad,0,pad,pad);
+        ProjectItem item = selection.get(0);
+        boolean single = selection.size()==1;
+        EditText group = field(form,"分组，留空移出分组",single ? item.group : "");
+        EditText tags = single ? field(form,"多个标签用空格或逗号分隔",String.join(" ",item.tags)) : null;
+        new SheetBuilder(requireContext()).setTitle(single ? "分组和标签" : "为所选项目设置分组")
+                .setView(form).setNegativeButton("取消",null)
+                .setPositiveButton("保存",(d,i) -> {
+                    String name = group.getText().toString();
+                    String labels = single ? tags.getText().toString() : null;
+                    bulk(selection,"更新分组", p -> ProjectInfo.classify(p.dir(),name,labels));
+                }).show();
     }
 
     private void showManageDialog(ProjectItem item) {
@@ -649,6 +691,18 @@ public class ProjectFragment extends Fragment {
         LinearLayout deleteOption = bottomSheetView.findViewById(R.id.option_delete);
         TextView projectTitle = bottomSheetView.findViewById(R.id.dialog_project_title);
 
+        bottomSheetView.findViewById(R.id.option_details).setOnClickListener(v -> {
+            bottomSheetDialog.dismiss();
+            details(item);
+        });
+        bottomSheetView.findViewById(R.id.option_classify).setOnClickListener(v -> {
+            bottomSheetDialog.dismiss();
+            classify(Collections.singletonList(item));
+        });
+        bottomSheetView.findViewById(R.id.option_copy).setOnClickListener(v -> {
+            bottomSheetDialog.dismiss();
+            bulk(Collections.singletonList(item),"复制项目", p -> ProjectInfo.copy(store,p.dir()));
+        });
         // 设置项目标题
         projectTitle.setText(item.getTitle());
 
@@ -830,7 +884,7 @@ public class ProjectFragment extends Fragment {
     // 内部类：项目数据模型
     static class ProjectItem {
         void openIn(Context context) { open(context, path, type); }
-        String subtitle() { return summary(type, lastModified); }
+        String subtitle() { return opened == 0 ? summary(type,lastModified) : summary(type,opened) + "打开"; }
 
         private String title;
         private String description;
@@ -841,6 +895,18 @@ public class ProjectFragment extends Fragment {
 
         private long lastModified;
         private boolean pinned;
+        long opened, created;
+        String group;
+        List<String> tags;
+
+        List<String> categories() {
+            List<String> entries = new ArrayList<>();
+            entries.add("类型 · " + summary(type,0));
+            entries.add(group.isEmpty() ? "未分组" : "分组 · " + group);
+            for (String tag : tags) entries.add("标签 · " + tag);
+            return entries;
+        }
+        File dir() { return new File(path); }
 
         public ProjectItem(String title, String description,String path,String type, long lastModified) {
             this.title = title;
