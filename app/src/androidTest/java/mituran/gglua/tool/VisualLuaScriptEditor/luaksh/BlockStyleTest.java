@@ -283,8 +283,18 @@ public class BlockStyleTest {
         java.nio.file.Files.write(file.toPath(), "if true then\n  print(1)\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         try (ActivityScenario<mituran.gglua.tool.CodeEditorLua> scene = ActivityScenario.launch(
                 new Intent(ctx, mituran.gglua.tool.CodeEditorLua.class).putExtra("path", dir.getAbsolutePath()))) {
-            scene.onActivity(a -> present(a, "showResultDialog",
-                    new mituran.gglua.tool.luaTool.LuaSyntaxChecker.CheckResult(false, "缺少 end", 2)));
+            // Wait for the editor to check the incomplete script before opening the result.
+            java.util.concurrent.atomic.AtomicBoolean diagnosed = new java.util.concurrent.atomic.AtomicBoolean();
+            long deadline = android.os.SystemClock.uptimeMillis() + 5000;
+            do {
+                scene.onActivity(a -> diagnosed.set("1 错误".contentEquals(
+                        a.<android.widget.TextView>findViewById(R.id.lua_issues).getText())));
+                if (diagnosed.get()) break;
+                android.os.SystemClock.sleep(50);
+            } while (android.os.SystemClock.uptimeMillis() < deadline);
+            assertTrue("未检测到缺少 end 的语法错误", diagnosed.get());
+            tap(R.id.lua_issues);
+            check("语法错误", false);
             capture("syntax");
             tap(R.id.btnClose);
             scene.onActivity(a -> present(a, "showSaveFailure", false));

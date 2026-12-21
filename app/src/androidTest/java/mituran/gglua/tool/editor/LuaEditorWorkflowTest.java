@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -105,26 +106,35 @@ public class LuaEditorWorkflowTest {
         assertEquals("a=1\nb=2", new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8));
         try (ActivityScenario<CodeEditorLua> s = ActivityScenario.launch(
                 new Intent(context, CodeEditorLua.class).putExtra("path", script.getParent()))) {
-            SystemClock.sleep(600);
+            AccessibilityNodeInfo restore = awaitRestoreButton();
             s.onActivity(a -> {
                 assertEquals(1, editor(a).getCursor().getLeftLine());
                 assertEquals(2, editor(a).getCursor().getLeftColumn());
             });
-            android.app.UiAutomation ui = androidx.test.platform.app.InstrumentationRegistry
-                    .getInstrumentation().getUiAutomation();
-            android.view.accessibility.AccessibilityNodeInfo root = ui.getRootInActiveWindow();
-            assertNotNull(root);
-            java.util.List<android.view.accessibility.AccessibilityNodeInfo> buttons =
-                    root.findAccessibilityNodeInfosByText("恢复到编辑器");
-            assertFalse(buttons.isEmpty());
-            assertTrue(buttons.get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
-            SystemClock.sleep(400);
+            assertTrue(restore.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             s.onActivity(a -> {
                 assertEquals("a=1\nbb=2", editor(a).getText().toString());
                 editor(a).undo();
                 assertEquals("a=1\nb=2", editor(a).getText().toString());
             });
         }
+    }
+
+    private static AccessibilityNodeInfo awaitRestoreButton() {
+        android.app.UiAutomation ui = androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation().getUiAutomation();
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null) {
+                for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText("恢复到编辑器")) {
+                    if (node.isVisibleToUser() && node.isClickable() && node.isEnabled()) return node;
+                }
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < deadline);
+        throw new AssertionError("未找到可点击的草稿恢复按钮");
     }
 
     @Test public void dirtyUndoAndSave() throws Exception {
