@@ -108,7 +108,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="导出不会更改项目中的源文件。"
+                android:id="@+id/export_notice"
                 android:textSize="13sp"
                 android:textColor="@color/muted"
                 android:drawableStart="@drawable/bp_info"

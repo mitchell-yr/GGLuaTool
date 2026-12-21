@@ -75,9 +75,13 @@ public class EncryptionOptionsDialog extends Dialog {
     }
 
     private void setupListeners() {
-        // 加密开关监听
+        TextView hint = findViewById(R.id.export_notice);
+        hint.setText(isPackageExport ? "包含明文源码、字节码和编译说明。已有文件不会被覆盖。" : "仅导出 .luac 字节码。已有文件不会被覆盖。");
         switchEncryption.setOnCheckedChangeListener((buttonView, isChecked) -> {
             toggleEncryptionOptions(isChecked);
+            if (isPackageExport) hint.setText(isChecked
+                    ? "仅包含字节码和说明，不打包明文源码。已有文件不会被覆盖。"
+                    : "包含明文源码、字节码和编译说明。已有文件不会被覆盖。");
         });
 
         // 取消按钮
@@ -86,8 +90,10 @@ public class EncryptionOptionsDialog extends Dialog {
         // 导出按钮
         btnExport.setOnClickListener(v -> {
             String filename = editFilename.getText().toString().trim();
-            if (filename.isEmpty()) {
-                editFilename.setError("请输入文件名");
+            try {
+                filename = NewOutput.filename(filename, isPackageExport ? ".zip" : ".luac");
+            } catch (java.io.IOException invalid) {
+                editFilename.setError(invalid.getMessage());
                 return;
             }
 

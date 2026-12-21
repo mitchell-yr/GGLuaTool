@@ -593,90 +593,26 @@ public class CodeEditorLua extends AppCompatActivity {
         }
     }
 
-    private void exportBytecode() {
+    private void exportBytecode() { exportCompiled(false); }
+
+    private void exportFullPackage() { exportCompiled(true); }
+
+    private void exportCompiled(boolean bundle) {
         String code = codeEditor.getText().toString();
         if (!files.save()) {
             showSaveFailure(false);
             return;
         }
-
-        EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, false);
-        dialog.setOnExportListener((filename, encrypt, encryptionOptions) -> {
-            new Thread(() -> {
-                boolean compileSuccess;
-
-                if (encrypt) {
-                    compileSuccess = luaCompiler.compileWithEncryption(code, true, encryptionOptions);
-                } else {
-                    compileSuccess = luaCompiler.compile(code);
-                }
-
-                if (compileSuccess) {
-                    String outputPath = dirPath + "/" + filename;
-                    boolean success = luaCompiler.saveBytecode(outputPath);
-
-                    runOnUiThread(() -> {
-                        openLogSheet();
-                        if (success) {
-                            showExportSuccessDialog(outputPath);
-                        } else {
-                            Toast.makeText(this, "导出失败，请查看日志", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } else {
-                    runOnUiThread(() -> {
-                        openLogSheet();
-                        Toast.makeText(this, "编译失败，请查看日志", Toast.LENGTH_SHORT).show();
-                    });
-                }
-            }).start();
-        });
-        dialog.show();
-    }
-
-    private void exportFullPackage() {
-        String code = codeEditor.getText().toString();
-        if (!files.save()) {
-            showSaveFailure(false);
-            return;
-        }
-
-        EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, true);
-        dialog.setOnExportListener((filename, encrypt, encryptionOptions) -> {
-            if (!filename.endsWith(".zip")) {
-                filename += ".zip";
-            }
-
-            String outputPath = dirPath + "/" + filename;
-
-            new Thread(() -> {
-                boolean compileSuccess;
-
-                if (encrypt) {
-                    compileSuccess = luaCompiler.compileWithEncryption(code, true, encryptionOptions);
-                } else {
-                    compileSuccess = luaCompiler.compile(code);
-                }
-
-                if (compileSuccess) {
-                    boolean success = luaCompiler.exportAsZip(path, outputPath, encrypt, encryptionOptions);
-
-                    runOnUiThread(() -> {
-                        openLogSheet();
-                        if (success) {
-                            showExportSuccessDialog(outputPath);
-                        } else {
-                            Toast.makeText(this, "导出失败，请查看日志", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } else {
-                    runOnUiThread(() -> {
-                        openLogSheet();
-                        Toast.makeText(this, "编译失败，请查看日志", Toast.LENGTH_SHORT).show();
-                    });
-                }
-            }).start();
-        });
+        EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, bundle);
+        dialog.setOnExportListener((filename, encrypt, options) -> new Thread(() -> {
+            java.io.File result = new LuaCompiler(logManager).export(new java.io.File(dirPath),
+                    filename, new java.io.File(path).getName(), code, bundle, encrypt, options);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (result != null) showExportSuccessDialog(result.getAbsolutePath());
+                else openLogSheet();
+            });
+        }, "lua-export").start());
         dialog.show();
     }
 
