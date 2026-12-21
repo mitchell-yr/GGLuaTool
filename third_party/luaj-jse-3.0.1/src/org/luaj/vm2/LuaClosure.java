@@ -271,6 +271,22 @@ public class LuaClosure extends LuaFunction {
 					stack[a] = ((b=i>>>23)>0xff? k[b&0x0ff]: stack[b]).mul((c=(i>>14)&0x1ff)>0xff? k[c&0x0ff]: stack[c]);
 					continue;
 					
+				case Lua.OP_BNOT:
+					stack[a] = GgOperators.not((b = i >>> 23) > 255 ? k[b & 255] : stack[b]);
+					continue;
+
+				case Lua.OP_IDIV:
+				case Lua.OP_BAND:
+				case Lua.OP_BOR:
+				case Lua.OP_BXOR:
+				case Lua.OP_SHL:
+				case Lua.OP_SHR:
+					b = i >>> 23;
+					c = (i >>> 14) & 511;
+					stack[a] = GgOperators.binary(i & 63, b > 255 ? k[b & 255] : stack[b],
+							c > 255 ? k[c & 255] : stack[c]);
+					continue;
+
 				case Lua.OP_DIV: /*	A B C	R(A):= RK(B) / RK(C)				*/
 					stack[a] = ((b=i>>>23)>0xff? k[b&0x0ff]: stack[b]).div((c=(i>>14)&0x1ff)>0xff? k[c&0x0ff]: stack[c]);
 					continue;

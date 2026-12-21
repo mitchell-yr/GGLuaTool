@@ -27,6 +27,37 @@ import java.util.concurrent.atomic.AtomicReference;
 public class LuaEngine {
 
     private Globals globals;
+    private java.util.function.Consumer<String> editorLog;
+    private volatile boolean cancelled;
+    private AlertDialog scriptDialog;
+
+    // Bypass Lua pcall as well as LuaJ's conversion of Exceptions to script errors.
+    static final class EndRun extends Error {
+        final int code;
+        EndRun(int code) { this.code = code; }
+    }
+
+    void cancelEditorRun() {
+        cancelled = true;
+        if (scriptDialog != null) scriptDialog.dismiss();
+    }
+
+    /** One fresh VM per editor run. The interrupt hook exposes no debug functions to the script. */
+    void runInEditor(String source, java.util.function.Consumer<String> output) {
+        editorLog = output;
+        initialize();
+        org.luaj.vm2.compiler.LuaC.installGG(globals);
+        globals.debuglib = new org.luaj.vm2.lib.DebugLib() {
+            @Override public void onCall(org.luaj.vm2.LuaFunction f) {}
+            @Override public void onCall(org.luaj.vm2.LuaClosure c, Varargs args, LuaValue[] stack) {}
+            @Override public void onReturn() {}
+            @Override public String traceback(int level) { return ""; }
+            @Override public void onInstruction(int pc, Varargs values, int top) {
+                if (cancelled) throw new EndRun(-1);
+            }
+        };
+        globals.load(source, "@code.lua").call();
+    }
     private final Activity activity;
     private final TextView tvLogOutput;
 
@@ -169,7 +200,7 @@ public class LuaEngine {
                             latch.countDown();
                         });
 
-                        builder.show();
+                        if (!cancelled && !activity.isDestroyed()) scriptDialog = builder.show();
                     });
 
                     try {
@@ -226,7 +257,7 @@ public class LuaEngine {
                             latch.countDown();
                         });
 
-                        builder.show();
+                        if (!cancelled && !activity.isDestroyed()) scriptDialog = builder.show();
                     });
 
                     try {
@@ -297,7 +328,7 @@ public class LuaEngine {
                             latch.countDown();
                         });
 
-                        builder.show();
+                        if (!cancelled && !activity.isDestroyed()) scriptDialog = builder.show();
                     });
 
                     try {
@@ -399,7 +430,7 @@ public class LuaEngine {
                             latch.countDown();
                         });
 
-                        builder.show();
+                        if (!cancelled && !activity.isDestroyed()) scriptDialog = builder.show();
                     });
 
                     try {
@@ -1027,6 +1058,7 @@ public class LuaEngine {
                     logToTextView("[os.exit]调用os.exit(" + exitCode + ")\n");
 
                     // 抛出自定义异常来中断脚本执行，而不是真正退出应用
+                    if (editorLog != null) throw new EndRun(exitCode);
                     throw new LuaExitException(exitCode);
                 }
             });
@@ -1103,6 +1135,10 @@ public class LuaEngine {
      * @param message 要输出到日志的信息
      */
     private void logToTextView(String message) {
+        if (editorLog != null) {
+            editorLog.accept(message);
+            return;
+        }
         if (activity != null && tvLogOutput != null) {
             activity.runOnUiThread(() -> tvLogOutput.append(message));
         }

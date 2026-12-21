@@ -1,6 +1,5 @@
 package mituran.gglua.tool;
 
-import static mituran.gglua.tool.luaTool.LuaFormatterWrapper.formatLuaFile;
 
 import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
@@ -24,16 +23,12 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import org.eclipse.tm4e.core.registry.IThemeSource;
 import org.json.JSONObject;
@@ -41,12 +36,8 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.Socket;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,21 +49,12 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry;
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel;
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver;
 import io.github.rosemoe.sora.widget.CodeEditor;
-import mituran.gglua.tool.luaTool.LuaFormatterWrapper;
-import mituran.gglua.tool.luaTool.LuaSyntaxChecker;
 import mituran.gglua.tool.editor.LuaCompletionLanguage;
-import mituran.gglua.tool.util.LoadingDialog;
 
 
 public class CodeEditorLua extends AppCompatActivity {
 
     private static final String PREFS_NAME = "EditorSettings";
-    private static final String PREF_FONT_SIZE = "fontSize";
-    private static final String PREF_LINE_NUMBERS = "lineNumbers";
-    private static final String PREF_WORD_WRAP = "wordWrap";
-    private static final String PREF_THEME = "theme";
-    private static final String PREF_AUTO_SAVE = "autoSave";
-    private static final String PREF_AUTO_BACKUP = "autoBackup";
     private static final String PREF_RUNNER = "runner";
     private static final String PREF_NATIVE_GG_HINT_DISMISSED = "native_gg_hint_dismissed";
 
@@ -97,7 +79,8 @@ public class CodeEditorLua extends AppCompatActivity {
     private ImageButton btnLog;
     private BuildOutputLogManager logManager;
     private LuaCompiler luaCompiler;
-    private LuaEngine luaEngine;
+    private LuaRunner runner;
+    private LuaEditorSettings settings;
 
     private String[] symbols = {
             ",", ".", "Tab", "←", "→", "↑", "↓", "缩进", "减缩进", "--", "-","(",  "[", "{", "=", "<", ">",
@@ -129,7 +112,7 @@ public class CodeEditorLua extends AppCompatActivity {
         dirPath = bundle.getString("path");
         ((android.widget.TextView) findViewById(R.id.editor_project)).setText(new java.io.File(dirPath).getName());
         findViewById(R.id.editor_back).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
-        findViewById(R.id.editor_run).setOnClickListener(v -> runScript());
+        findViewById(R.id.editor_run).setOnClickListener(v -> runScript(false));
         codeEditor = findViewById(R.id.editor);
         try {
             files = new LuaFiles(this, codeEditor, new File(path));
@@ -177,7 +160,8 @@ public class CodeEditorLua extends AppCompatActivity {
         LuaHints.attach(codeEditor, findViewById(R.id.lua_parameter_hint));
 
         // 加载并应用保存的设置
-        loadEditorSettings();
+        settings = new LuaEditorSettings(this, codeEditor);
+        settings.loadEditorSettings();
 
         initSymbolBar();
         initTemplates();
@@ -195,7 +179,7 @@ public class CodeEditorLua extends AppCompatActivity {
         findViewById(R.id.sheet_close).setOnClickListener(v -> closeLog());
         initLogManager();
         initLuaCompiler();
-        initLuaEngine();
+        runner = new LuaRunner(this, logManager);
 
         btnLog.setOnClickListener(v -> openLogSheet());
 
@@ -209,7 +193,7 @@ public class CodeEditorLua extends AppCompatActivity {
         // 编译脚本按钮
         findViewById(R.id.btn_compile_script).setOnClickListener(v -> buildOutput());
 
-        findViewById(R.id.btn_run_script).setOnClickListener(v -> runScript());
+
 
         btnTutorial.setOnClickListener(v -> {
             searchPopup.show(codeEditor);
@@ -278,10 +262,7 @@ public class CodeEditorLua extends AppCompatActivity {
         autoSaveRunnable = new Runnable() {
             @Override
             public void run() {
-                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                boolean autoSave = prefs.getBoolean(PREF_AUTO_SAVE, false);
-                boolean autoBackup = prefs.getBoolean(PREF_AUTO_BACKUP, false);
-                files.periodic(autoSave, autoBackup);
+                settings.periodic(files);
                 autoSaveHandler.postDelayed(this, AUTO_SAVE_INTERVAL_MS);
             }
         };
@@ -295,41 +276,6 @@ public class CodeEditorLua extends AppCompatActivity {
                 else finish();
             }
         });
-    }
-
-    // 加载编辑器设置
-    private void loadEditorSettings() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-
-        // 加载字体大小 (默认16)
-        float fontSize = prefs.getFloat(PREF_FONT_SIZE, 16f);
-        codeEditor.setTextSize(fontSize);
-
-        // 加载行号显示 (默认true)
-        boolean showLineNumbers = prefs.getBoolean(PREF_LINE_NUMBERS, true);
-        codeEditor.setLineNumberEnabled(showLineNumbers);
-
-        // 加载自动换行 (默认false)
-        boolean wordWrap = prefs.getBoolean(PREF_WORD_WRAP, false);
-        codeEditor.setWordwrap(wordWrap);
-
-        // 主题设置：仅当保存的主题与默认不同时才重新应用
-        String theme = prefs.getString(PREF_THEME, "blueprint");
-        if (!theme.equals("blueprint")) {
-            applyTheme(theme);
-        }
-    }
-
-    // 保存编辑器设置
-    private void saveEditorSettings() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        SharedPreferences.Editor editor = prefs.edit();
-
-        editor.putFloat(PREF_FONT_SIZE, codeEditor.getTextSizePx() / getResources().getDisplayMetrics().density);
-        editor.putBoolean(PREF_LINE_NUMBERS, codeEditor.isLineNumberEnabled());
-        editor.putBoolean(PREF_WORD_WRAP, codeEditor.isWordwrap());
-
-        editor.apply();
     }
 
     private void initSymbolBar() {
@@ -418,6 +364,7 @@ public class CodeEditorLua extends AppCompatActivity {
         popupMenu.getMenu().add(0, 2, 0, "函数大纲");
         popupMenu.getMenu().add(0, 3, 0, "跳转到定义");
         popupMenu.getMenu().add(0, 4, 0, "折叠浏览");
+        popupMenu.getMenu().add(0, 6, 0, "运行选区");
         SubMenu lines = popupMenu.getMenu().addSubMenu(0, 5, 0, "行操作");
         String[] actions = {"切换注释", "复制当前行", "删除行", "上移一行", "下移一行"};
         for (int i = 0; i < actions.length; i++) lines.add(0, 20 + i, i, actions[i]);
@@ -432,6 +379,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     case 2: navigation.outline(); break;
                     case 3: navigation.definition(); break;
                     case 4: navigation.folds(); break;
+                    case 6: runScript(true); break;
                     case 20: case 21: case 22: case 23: case 24:
                         LuaLineActions.apply(codeEditor, LuaLineActions.Action.values()[item.getItemId() - 20]);
                         break;
@@ -469,8 +417,8 @@ public class CodeEditorLua extends AppCompatActivity {
         editorSubMenu.add(0, 7, 0, "字体大小");
         editorSubMenu.add(0, 8, 0, "显示行号");
         editorSubMenu.add(0, 9, 0, "换行显示");
-        editorSubMenu.add(0, 12, 0, getAutoSaveMenuTitle());
-        editorSubMenu.add(0, 13, 0, getAutoBackupMenuTitle());
+        editorSubMenu.add(0, 12, 0, settings.getAutoSaveMenuTitle());
+        editorSubMenu.add(0, 13, 0, settings.getAutoBackupMenuTitle());
 
         popupMenu.getMenu().add(0, 10, 0, "关于");
 
@@ -488,16 +436,16 @@ public class CodeEditorLua extends AppCompatActivity {
                         importTemplate();
                         break;
                     case 6:
-                        showThemeSettings();
+                        settings.showThemeSettings();
                         break;
                     case 7:
-                        showFontSizeDialog();
+                        settings.showFontSizeDialog();
                         break;
                     case 8:
-                        toggleLineNumbers();
+                        settings.toggleLineNumbers();
                         break;
                     case 9:
-                        toggleWordWrap();
+                        settings.toggleWordWrap();
                         break;
                     case 10:
                         showAboutDialog();
@@ -506,10 +454,10 @@ public class CodeEditorLua extends AppCompatActivity {
                         files.backup(true);
                         break;
                     case 12:
-                        toggleAutoSave();
+                        settings.toggleAutoSave();
                         break;
                     case 13:
-                        toggleAutoBackup();
+                        settings.toggleAutoBackup();
                         break;
                     case 14:
                         showRunnerSettings();
@@ -519,30 +467,6 @@ public class CodeEditorLua extends AppCompatActivity {
             }
         });
         popupMenu.show();
-    }
-
-    private String getAutoSaveMenuTitle() {
-        boolean enabled = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_AUTO_SAVE, false);
-        return "自动保存：" + (enabled ? "开" : "关");
-    }
-
-    private String getAutoBackupMenuTitle() {
-        boolean enabled = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_AUTO_BACKUP, false);
-        return "自动备份：" + (enabled ? "开" : "关");
-    }
-
-    private void toggleAutoSave() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        boolean current = prefs.getBoolean(PREF_AUTO_SAVE, false);
-        prefs.edit().putBoolean(PREF_AUTO_SAVE, !current).apply();
-        Toast.makeText(this, "自动保存已" + (!current ? "开启" : "关闭") + "（每30秒）", Toast.LENGTH_SHORT).show();
-    }
-
-    private void toggleAutoBackup() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        boolean current = prefs.getBoolean(PREF_AUTO_BACKUP, false);
-        prefs.edit().putBoolean(PREF_AUTO_BACKUP, !current).apply();
-        Toast.makeText(this, "自动备份已" + (!current ? "开启" : "关闭") + "（每30秒）", Toast.LENGTH_SHORT).show();
     }
 
     private void showRunnerSettings() {
@@ -833,81 +757,6 @@ public class CodeEditorLua extends AppCompatActivity {
         }
     }
 
-    private void showThemeSettings() {
-        String[] themeNames = {"工程蓝图", "Solarized Light", "Quiet light", "Monokai"};
-        String[] themeAssets = {"blueprint", "solarized-light", "quietlight", "Monokai"};
-
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String currentTheme = prefs.getString(PREF_THEME, "blueprint");
-        int currentIndex = 0;
-        for (int i = 0; i < themeAssets.length; i++) {
-            if (themeAssets[i].equals(currentTheme)) { currentIndex = i; break; }
-        }
-
-        new SheetBuilder(this)
-                .setTitle("选择主题")
-                .setSingleChoiceItems(themeNames, currentIndex, null)
-                .setPositiveButton("应用", (dialog, which) -> {
-                    int selected = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
-                    String themeName = themeAssets[selected];
-                    applyTheme(themeName);
-                    prefs.edit().putString(PREF_THEME, themeName).apply();
-                    Toast.makeText(this, "主题已切换为：" + themeNames[selected], Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
-    private void applyTheme(String themeName) {
-        try {
-            var themeRegistry = ThemeRegistry.getInstance();
-            var themeAssetsPath = "textmate/" + themeName + ".json";
-            var model = new ThemeModel(
-                    IThemeSource.fromInputStream(
-                            FileProviderRegistry.getInstance().tryGetInputStream(themeAssetsPath),
-                            themeAssetsPath, null
-                    ),
-                    themeName
-            );
-            themeRegistry.loadTheme(model);
-            ThemeRegistry.getInstance().setTheme(themeName);
-            codeEditor.setColorScheme(TextMateColorScheme.create(ThemeRegistry.getInstance()));
-            EditorChrome.theme(codeEditor, themeName);
-        } catch (Exception e) {
-            Toast.makeText(this, "主题切换失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
-            Log.e("ThemeSwitch", "切换主题失败", e);
-        }
-    }
-
-    private void showFontSizeDialog() {
-        String[] sizes = {"12", "14", "16", "18", "20", "22", "24"};
-        new SheetBuilder(this)
-                .setTitle("选择字体大小")
-                .setItems(sizes, (dialog, which) -> {
-                    float size = Float.parseFloat(sizes[which]);
-                    codeEditor.setTextSize(size);
-                    saveEditorSettings(); // 保存设置
-                    Toast.makeText(this, "字体大小已保存", Toast.LENGTH_SHORT).show();
-                })
-                .show();
-    }
-
-    private void toggleLineNumbers() {
-        codeEditor.setLineNumberEnabled(!codeEditor.isLineNumberEnabled());
-        saveEditorSettings(); // 保存设置
-        Toast.makeText(this,
-                codeEditor.isLineNumberEnabled() ? "显示行号(已保存)" : "隐藏行号(已保存)",
-                Toast.LENGTH_SHORT).show();
-    }
-
-    private void toggleWordWrap() {
-        codeEditor.setWordwrap(!codeEditor.isWordwrap());
-        saveEditorSettings(); // 保存设置
-        Toast.makeText(this,
-                codeEditor.isWordwrap() ? "启用显示换行(已保存)" : "禁用显示换行(已保存)",
-                Toast.LENGTH_SHORT).show();
-    }
-
     private void showAboutDialog() {
         new SheetBuilder(this)
                 .setTitle("关于")
@@ -1188,6 +1037,7 @@ public class CodeEditorLua extends AppCompatActivity {
         logManager = new BuildOutputLogManager();
         logManager.setCallback(log -> {
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 logTextView.setText(diagnostics.link(log));
                 logScrollView.post(() ->
                         logScrollView.fullScroll(ScrollView.FOCUS_DOWN)
@@ -1198,14 +1048,6 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private void initLuaCompiler() {
         luaCompiler = new LuaCompiler(logManager);
-    }
-
-    private void initLuaEngine() {
-        // LuaEngine 会直接输出到 logTextView
-        // 由于我们的 logManager 也使用同一个 logTextView，
-        // 所以输出会自动同步
-        luaEngine = new LuaEngine(this, logTextView);
-        luaEngine.initialize();
     }
 
     private void openLogSheet() {
@@ -1248,217 +1090,32 @@ public class CodeEditorLua extends AppCompatActivity {
     /**
      * 运行当前编辑器中的 Lua 脚本
      */
-    private void runScript() {
-        // 获取当前编辑器中的代码
-        String luaCode = codeEditor.getText().toString();
-
-        if (luaCode == null || luaCode.trim().isEmpty()) {
+    void runScript(boolean selection) {
+        if (runner.running()) {
+            openLogSheet();
+            return;
+        }
+        var cursor = codeEditor.getCursor();
+        if (selection && !cursor.isSelected()) {
+            Toast.makeText(this, "请先选中要运行的代码", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String text = selection ? codeEditor.getText().subSequence(cursor.getLeft(), cursor.getRight()).toString()
+                : codeEditor.getText().toString();
+        if (text.trim().isEmpty()) {
             Toast.makeText(this, "脚本内容为空", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String runner = prefs.getString(PREF_RUNNER, "builtin");
-
-        if ("native_gg".equals(runner)) {
-            executeViaNativeGg(luaCode);
-        } else {
-            executeViaBuiltinLua(luaCode);
+        if (selection) {
+            // Keep runtime line numbers aligned with the original file.
+            StringBuilder padding = new StringBuilder();
+            for (int i = 0; i < cursor.getLeftLine(); i++) padding.append('\n');
+            text = padding.append(text).toString();
         }
-    }
-
-    /**
-     * 使用内置 Lua 虚拟机执行脚本
-     */
-    private void executeViaBuiltinLua(String luaCode) {
-        // 打开日志抽屉
+        boolean external = "native_gg".equals(getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(PREF_RUNNER, "builtin"));
         openLogSheet();
-
-        // 清空之前的日志
-        if (luaEngine != null) {
-            luaEngine.clearLog();
-        }
-
-        // 记录开始执行的日志
-        runOnUiThread(() -> {
-            logTextView.append("[信息] ========== 开始执行脚本（内置Lua虚拟机） ==========\n");
-            logTextView.append("[信息] 时间: " + getCurrentTime() + "\n");
-            logTextView.append("[信息] ------------------------------\n");
-            scrollLogToBottom();
-        });
-
-        // 在新线程中执行脚本
-        new Thread(() -> {
-            try {
-                luaEngine.executeString(luaCode);
-
-                runOnUiThread(() -> {
-                    logTextView.append("\n[成功] ========== 执行完成 ==========\n");
-                    scrollLogToBottom();
-                });
-
-            } catch (Exception e) {
-                e.printStackTrace();
-                runOnUiThread(() -> {
-                    logTextView.append(diagnostics.link("[错误] 执行错误: " + e.getMessage() + "\n"));
-                    logTextView.append("[错误] ========== 执行失败 ==========\n");
-                    scrollLogToBottom();
-                });
-            }
-        }).start();
-    }
-
-    /**
-     * 通过原生GG HTTP接口执行脚本
-     */
-    private void executeViaNativeGg(String luaCode) {
-        openLogSheet();
-
-        runOnUiThread(() -> {
-            logTextView.setText("");
-            logTextView.append("[信息] ========== 开始执行脚本（原生GG接口） ==========\n");
-            logTextView.append("[信息] 时间: " + getCurrentTime() + "\n");
-            logTextView.append("[信息] 目标: http://127.0.0.1:8080/api/gg/runScript\n");
-            logTextView.append("[信息] 脚本长度: " + luaCode.length() + " 字符\n");
-            logTextView.append("[信息] ------------------------------\n");
-            scrollLogToBottom();
-        });
-
-        new Thread(() -> {
-            Socket socket = null;
-            try {
-                // 用原始Socket发HTTP/1.0请求，避免HttpURLConnection在无Content-Length响应时阻塞
-                socket = new Socket();
-                socket.setTcpNoDelay(true);
-                socket.connect(new InetSocketAddress("127.0.0.1", 8080), 3000);
-                socket.setSoTimeout(15000);
-
-                byte[] body = luaCode.getBytes("UTF-8");
-
-                // GG服务器把Content-Length当字符数用（不是字节数），所以用luaCode.length()
-                StringBuilder request = new StringBuilder();
-                request.append("POST /api/gg/runScript HTTP/1.0\r\n");
-                request.append("Host: 127.0.0.1:8080\r\n");
-                request.append("Content-Type: text/plain; charset=utf-8\r\n");
-                request.append("Content-Length: ").append(luaCode.length()).append("\r\n");
-                request.append("Connection: close\r\n");
-                request.append("\r\n");
-
-                OutputStream os = socket.getOutputStream();
-                os.write(request.toString().getBytes("UTF-8"));
-                os.write(body);
-                os.flush();
-                socket.shutdownOutput();
-
-                // 读响应：逐行读到空行（headers结束），然后读body直到EOF
-                BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(socket.getInputStream(), "UTF-8"));
-
-                String statusLine = reader.readLine();
-                if (statusLine == null) {
-                    throw new IOException("服务器未返回状态行");
-                }
-
-                boolean isOk = statusLine.contains("200");
-                runOnUiThread(() -> {
-                    logTextView.append("[调试] 状态: " + statusLine + "\n");
-                    scrollLogToBottom();
-                });
-
-                // 跳过响应头
-                String headerLine;
-                while ((headerLine = reader.readLine()) != null && headerLine.length() > 0) {
-                    // skip headers
-                }
-
-                // 读响应body（读到EOF，因为HTTP/1.0 + Connection: close）
-                StringBuilder responseBody = new StringBuilder();
-                String bodyLine;
-                while ((bodyLine = reader.readLine()) != null) {
-                    responseBody.append(bodyLine);
-                }
-                reader.close();
-
-                String responseStr = responseBody.toString();
-
-                if (isOk) {
-                    try {
-                        JSONObject json = new JSONObject(responseStr);
-                        boolean success = json.optBoolean("success", false);
-                        String result = json.optString("result", "");
-
-                        runOnUiThread(() -> {
-                            if (success) {
-                                logTextView.append("\n[成功] GG返回: " + result + "\n");
-                            } else {
-                                logTextView.append("\n[错误] GG返回失败: " + result + "\n");
-                            }
-                            logTextView.append("[信息] ========== 执行完成 ==========\n");
-                            scrollLogToBottom();
-                        });
-                    } catch (Exception e) {
-                        runOnUiThread(() -> {
-                            logTextView.append("\n[警告] JSON解析异常: " + e.getMessage() + "\n");
-                            logTextView.append("[信息] 原始响应: " + responseStr + "\n");
-                            logTextView.append("[信息] ========== 执行完成 ==========\n");
-                            scrollLogToBottom();
-                        });
-                    }
-                } else {
-                    String finalResp = responseStr;
-                    runOnUiThread(() -> {
-                        logTextView.append("\n[错误] HTTP状态异常: " + statusLine + "\n");
-                        if (!finalResp.isEmpty()) {
-                            logTextView.append("[错误] 响应: " + finalResp + "\n");
-                        }
-                        logTextView.append("[错误] ========== 执行失败 ==========\n");
-                        scrollLogToBottom();
-                    });
-                }
-
-            } catch (java.net.ConnectException e) {
-                runOnUiThread(() -> {
-                    logTextView.append("\n[错误] 连接被拒绝: 127.0.0.1:8080\n");
-                    logTextView.append("[错误] 请确保GG修改器已打开且HTTP服务已启动\n");
-                    logTextView.append("[错误] ========== 执行失败 ==========\n");
-                    scrollLogToBottom();
-                });
-            } catch (java.net.SocketTimeoutException e) {
-                runOnUiThread(() -> {
-                    logTextView.append("\n[错误] 读取超时 (15s)，GG服务器可能正在执行脚本但未响应\n");
-                    logTextView.append("[错误] 请检查GG修改器状态\n");
-                    logTextView.append("[错误] ========== 执行失败 ==========\n");
-                    scrollLogToBottom();
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                runOnUiThread(() -> {
-                    logTextView.append("\n[错误] 网络错误: " + e.getMessage() + "\n");
-                    logTextView.append("[错误] ========== 执行失败 ==========\n");
-                    scrollLogToBottom();
-                });
-            } finally {
-                if (socket != null) {
-                    try { socket.close(); } catch (Exception ignored) {}
-                }
-            }
-        }).start();
-    }
-
-    /**
-     * 获取当前时间字符串
-     */
-    private String getCurrentTime() {
-        java.text.SimpleDateFormat sdf =
-                new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault());
-        return sdf.format(new java.util.Date());
-    }
-
-    /**
-     * 滚动日志到底部
-     */
-    private void scrollLogToBottom() {
-        logScrollView.post(() -> logScrollView.fullScroll(View.FOCUS_DOWN));
+        runner.start(text, external, selection);
     }
 
     @Override protected void onStop() {
@@ -1474,8 +1131,7 @@ public class CodeEditorLua extends AppCompatActivity {
         if (autoSaveHandler != null && autoSaveRunnable != null) {
             autoSaveHandler.removeCallbacks(autoSaveRunnable);
         }
-        if (luaEngine != null) {
-            luaEngine.close();
-        }
+        if (runner != null) runner.close();
+        if (codeEditor != null) codeEditor.release();
     }
 }

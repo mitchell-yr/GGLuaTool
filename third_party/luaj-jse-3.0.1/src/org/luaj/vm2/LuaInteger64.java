@@ -76,7 +76,7 @@ public final class LuaInteger64 extends LuaNumber {
         }
     }
 
-    private static LuaNumber fromLong(long value) {
+    static LuaNumber fromLong(long value) {
         if (value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE) {
             return LuaInteger.valueOf((int) value);
         }
