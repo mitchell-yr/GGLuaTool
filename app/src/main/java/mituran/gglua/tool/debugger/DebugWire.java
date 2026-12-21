@@ -8,7 +8,7 @@ import java.util.*;
 /** One Messenger pair per execution. Send code through a pipe, never a Binder-sized String. */
 final class DebugWire {
     static final int START=1, STOP=2, BREAK=3, PAUSE=4, ACTION=5, ANSWER=6;
-    static final int LOG=10, BOUND=11, HALT=12, VALUES=13, ERROR=14, DONE=15, REQUEST=16, NOTICE=17;
+    static final int LOG=10, BOUND=11, HALT=12, VALUES=13, ERROR=14, DONE=15, REQUEST=16, NOTICE=17, RESULT=18, STATS=19, FUNCTIONS=20;
     static final int MAX_BYTES = 32 * 1024 * 1024;
     private DebugWire() {}
 

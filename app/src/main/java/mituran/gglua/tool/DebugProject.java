@@ -39,7 +39,10 @@ public final class DebugProject {
         pending=null;
         return result;
     }
-    public void release() { active=false; }
+    private boolean released;
+    public void release() {
+        if (!released) { released=true; active=false; }
+    }
 
     private static String name(CodeEditorLua editor) {
         return editor.getIntent().getStringExtra("module")==null ? "code.lua" : "modules/"+editor.scriptName();

@@ -16,6 +16,7 @@ public final class DebugSourceView extends CodeEditor {
     private final float dp;
     private final Path arrow = new Path();
     private final IntConsumer toggle;
+    IntConsumer edit;
     private int execution, selected, pressed;
     private boolean error;
     private float downX,downY;
@@ -91,7 +92,9 @@ public final class DebugSourceView extends CodeEditor {
         if(pressed>0) {
             if(e.getActionMasked()==MotionEvent.ACTION_UP) {
                 if(pressed<=getLineCount() && Math.hypot(e.getX()-downX,e.getY()-downY)<8*dp)
-                    toggle.accept(pressed);
+                    if(edit!=null && e.getEventTime()-e.getDownTime()>=ViewConfiguration.getLongPressTimeout())
+                        edit.accept(pressed);
+                    else toggle.accept(pressed);
                 pressed=0;
             }
             if(e.getActionMasked()==MotionEvent.ACTION_CANCEL) pressed=0;

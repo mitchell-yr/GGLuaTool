@@ -12,6 +12,8 @@ public final class DebugVm extends DebugLib {
         Step paused(Pause pause);
         void failed(String error, List<Location> frames, List<List<DebugValues.Row>> values);
         default void bound(String file, int[] lines) {}
+        default void log(String message) {}
+        default void functions(String file,int[] lines) {}
     }
     public record Location(String file, int line, String name) {}
     static final class Frame {
@@ -21,6 +23,7 @@ public final class DebugVm extends DebugLib {
         final String file;
         final int id;
         int pc = -1, line;
+        boolean live=true, started;
 
         Frame(LuaClosure c, LuaValue[] slots, Varargs extra, int id) {
             this.closure = c;
@@ -45,13 +48,52 @@ public final class DebugVm extends DebugLib {
         public final DebugValues values;
         private Pause(String reason, Deque<Frame> stack) {
             this.reason = reason;
-            frames = locations(stack);
-            values = new DebugValues(globals, new ArrayList<>(stack), protectedTables, systemNames, previous);
+            List<Frame> all=new ArrayList<>();
+            frames=new ArrayList<>();
+            for (Deque<Frame> group : orderedStacks(stack)) {
+                int id=groups.get(group);
+                boolean current=stack==group;
+                for(Frame frame:group) {
+                    if(all.size()>=128) break;
+                    all.add(frame);
+                    Location loc=frame.location();
+                    String prefix=groups.size()==1?"":(current?"当前":"挂起")+"协程 "+id+" · ";
+                    frames.add(new Location(loc.file(),loc.line(),prefix+loc.name()));
+                }
+            }
+            values = new DebugValues(globals, all, protectedTables, systemNames, previous);
+            values.activeFrames=stack.size();
+        }
+        void probe(int frame,String path,DebugProbe.Mode mode,String target) {
+            if(frame<0 || frame>=values.activeFrames) throw new IllegalArgumentException("只能在当前协程设置");
+            if(probes.size()>=16) throw new IllegalArgumentException("最多 16 个数据断点");
+            Frame f=values.frame(frame);
+            DebugExpression.Binding ref=DebugExpression.bind(globals,f,path);
+            LuaValue threshold=switch(mode) {
+                case ABOVE,BELOW,EQUAL -> DebugExpression.evaluate(globals,f,target);
+                default -> LuaValue.NIL;
+            };
+            probes.add(new DebugProbe(ref,path,mode,threshold,f));
         }
     }
     private final Globals globals;
     private final Host host;
-    private final Map<String,Set<Integer>> points = new ConcurrentHashMap<>();
+    final Map<String,Map<Integer,DebugRule>> points=new ConcurrentHashMap<>();
+    private final Map<Prototype,Integer> ordinals=new IdentityHashMap<>();
+    private final Map<Deque<Frame>,Integer> groups=new IdentityHashMap<>();
+    private int groupCount;
+    final List<DebugProbe> probes=new ArrayList<>();
+    private LuaError observedError;
+    private String cursorFile;
+    private int cursorLine;
+    volatile int exceptionPolicy;
+    volatile String include="",exclude="";
+    volatile boolean muted;
+    private List<Deque<Frame>> orderedStacks(Deque<Frame> current) {
+        List<Deque<Frame>> result=new ArrayList<>(groups.keySet());
+        result.sort(Comparator.comparingInt(group->group==current?-1:groups.get(group)));
+        return result;
+    }
     private final ThreadLocal<Deque<Frame>> stacks = ThreadLocal.withInitial(ArrayDeque::new);
     private final ThreadLocal<Deque<Integer>> protectedCalls = ThreadLocal.withInitial(ArrayDeque::new);
     private final Set<LuaValue> protectedTables = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -76,9 +118,20 @@ public final class DebugVm extends DebugLib {
     }
 
     public void breakpoint(String file, int line, boolean enabled) {
-        Set<Integer> lines = points.computeIfAbsent(file, k -> ConcurrentHashMap.newKeySet());
-        if (enabled) lines.add(line);
-        else lines.remove(line);
+        if(enabled) rule(new DebugRule(file,line));
+        else if(points.containsKey(file)) points.get(file).remove(line);
+    }
+    void rule(DebugRule rule) {
+        rule.validate();
+        points.computeIfAbsent(rule.file,k->new ConcurrentHashMap<>()).put(rule.line,rule);
+    }
+    void cursor(String file,int line) { cursorFile=file; cursorLine=line; }
+    private void index(Prototype p,List<Integer> lines,Map<Integer,Integer> counts) {
+        if(p.linedefined>0) {
+            lines.add(p.linedefined);
+            ordinals.put(p,counts.merge(p.linedefined,1,Integer::sum));
+        }
+        if(p.p!=null) for(Prototype child:p.p) index(child,lines,counts);
     }
     public void pause() { pauseRequested = true; }
     public void stop() {
@@ -123,6 +176,9 @@ public final class DebugVm extends DebugLib {
         LuaClosure closure = globals.load(text, "@" + name).checkclosure();
         BitSet lines = new BitSet();
         collect(closure.p, lines);
+        List<Integer> functions=new ArrayList<>();
+        index(closure.p,functions,new HashMap<>());
+        host.functions(name,functions.stream().mapToInt(Integer::intValue).toArray());
         host.bound(name, lines.stream().toArray());
         return closure;
     }
@@ -163,6 +219,8 @@ public final class DebugVm extends DebugLib {
             active = null;
             stacks.remove();
             protectedCalls.remove();
+            groups.clear();
+            probes.clear();
             previous.clear();
         }
     }
@@ -170,6 +228,7 @@ public final class DebugVm extends DebugLib {
         check();
         active = Thread.currentThread();
         if (!globals.running.isMainThread()) coroutines.add(active);
+        if(stacks.get().isEmpty()) groups.put(stacks.get(),++groupCount);
         stacks.get().push(new Frame(closure, stack, args, ++frameIds));
     }
     // pcall and xpcall also produce paired onCall/onReturn callbacks.
@@ -178,7 +237,13 @@ public final class DebugVm extends DebugLib {
         Deque<Frame> stack = stacks.get();
         Deque<Integer> calls = protectedCalls.get();
         if (!calls.isEmpty() && calls.peek() == stack.size()) calls.pop();
-        else if (!stack.isEmpty()) stack.pop();
+        else if (!stack.isEmpty()) {
+            stack.pop().live=false;
+            if(stack.isEmpty()) {
+                groups.remove(stack);
+                coroutines.remove(Thread.currentThread());
+            }
+        }
     }
     @Override public String traceback(int level) { return ""; }
 
@@ -191,18 +256,68 @@ public final class DebugVm extends DebugLib {
         int line = lineAt(f.closure.p, pc);
         boolean entered = f.line != line || pc <= f.pc;
         f.pc = pc;
-        if (line <= 0) return;
-        f.line = line;
-        if (!entered && !pauseRequested) return;
-        String reason = null;
-        if (pauseRequested) reason = "暂停";
-        else if (points.getOrDefault(f.file, Collections.emptySet()).contains(line)) reason = "命中断点";
-        else if (step == Step.INTO || (step != Step.RUN &&
-                (stepping == globals.running ? ((step == Step.OVER && f.id == origin) || stack.size() < depth)
-                        : stepping.state.status == LuaThread.STATUS_DEAD))) {
-            reason = "单步完成";
+        boolean first=!f.started && line>0;
+        if(line>0) {f.line=line;f.started=true;}
+        entered &= line>0;
+        // An empty closure only has an implicit return. Bind its entry to the
+        // definition without adding a fake line event for ordinary stepping.
+        boolean emptyEntry=!f.started && line==0 && pc==0 && f.closure.p.linedefined>0;
+        if(emptyEntry) {
+            f.line=f.closure.p.linedefined;
+            f.started=true;
         }
-        if (reason == null) return;
+        if(!entered && !emptyEntry && !pauseRequested && probes.isEmpty()) return;
+        String reason=null;
+        if(!muted && (entered || emptyEntry)) {
+            Map<Integer,DebugRule> rules=points.get(f.file);
+            if(rules!=null) {
+                DebugRule r=rules.get(line);
+                if(r!=null && !r.function) reason=r.arrive(globals,f,host);
+                if((first || emptyEntry) && f.closure.p.linedefined>0) {
+                    r=rules.get(f.closure.p.linedefined);
+                    if(r!=null && r.function && (r.ordinal==0 || r.ordinal==ordinals.getOrDefault(f.closure.p,0)))
+                        reason=combine(reason,r.arrive(globals,f,host));
+                }
+            }
+        }
+        if(entered && cursorLine==line && f.file.equals(cursorFile)) {
+            cursorFile=null;
+            reason=combine(reason,"到达光标");
+        }
+        if(!probes.isEmpty()) {
+            Iterator<DebugProbe> it=probes.iterator();
+            while(it.hasNext()) {
+                DebugProbe probe=it.next();
+                if(!probe.binding.valid().getAsBoolean()) {
+                    it.remove();
+                    host.log("数据断点已离开作用域 · "+probe.label+"\n");
+                    continue;
+                }
+                try {
+                    String hit=probe.check(f,entered || line==0);
+                    if(!muted) reason=combine(reason,hit);
+                } catch(RuntimeException invalid) {
+                    it.remove();
+                    String message="数据断点已停用 · "+invalid.getMessage();
+                    if(muted) host.log(message+"\n");
+                    else reason=combine(reason,message);
+                }
+            }
+        }
+        if(pauseRequested && line>0) reason=combine(reason,"暂停");
+        if(entered && (step == Step.INTO || (step != Step.RUN &&
+                (stepping == globals.running ? ((step == Step.OVER && f.id == origin) || stack.size() < depth)
+                        : stepping.state.status == LuaThread.STATUS_DEAD))))
+            reason=combine(reason,"单步完成");
+        if(reason!=null) halt(reason,stack);
+        for(DebugProbe probe:probes) probe.before(f);
+    }
+
+    private static String combine(String a,String b) {
+        return a==null?b:b==null?a:a+" · "+b;
+    }
+    private void halt(String reason,Deque<Frame> stack) {
+        Frame f=stack.peek();
         pauseRequested = false;
         depth = stack.size();
         origin = f.id;
@@ -210,15 +325,26 @@ public final class DebugVm extends DebugLib {
         Pause pause = new Pause(reason, stack);
         try {
             step = host.paused(pause);
+            if(step!=Step.RUN) cursorFile=null;
             check();
         } finally {
+            for(DebugProbe probe:probes) probe.reset();
             pause.values.release();
         }
     }
 
     @Override public void onLuaError(LuaError error) {
-        if (cancelled || error == failedError || !protectedCalls.get().isEmpty()) return;
-        Deque<Frame> stack = stacks.get();
+        if(cancelled || observedError==error) return;
+        observedError=error;
+        Deque<Frame> stack=stacks.get();
+        boolean protectedCall=!protectedCalls.get().isEmpty() || !globals.running.isMainThread();
+        String message=String.valueOf(error.getMessage());
+        if(!muted && !stack.isEmpty() && (exceptionPolicy==2 || exceptionPolicy==1 && !protectedCall)
+                && message.contains(include) && (exclude.isEmpty() || !message.contains(exclude))) {
+            host.log("异常抛出 · "+message+"\n");
+            halt("异常抛出 · "+message.substring(0,Math.min(message.length(),256)),stack);
+        }
+        if(protectedCall) return;
         failedError = error;
         failedFrames = locations(stack);
         failedRows = new ArrayList<>();

@@ -28,6 +28,32 @@ public final class DebugService extends Service implements DebugVm.Host {
     private long lastFlush;
     private int logged;
     private boolean failed;
+    private final List<String> watches=new ArrayList<>();
+    private void configure(Bundle data) {
+        if(data.containsKey("policy")) {
+            vm.exceptionPolicy=data.getInt("policy");
+            vm.include=data.getString("include","");
+            vm.exclude=data.getString("exclude","");
+            vm.muted=data.getBoolean("muted");
+        }
+        if(data.containsKey("delete")) vm.breakpoint(data.getString("delete"),data.getInt("line"),false);
+        if(data.containsKey("rule")) vm.rule(DebugRule.unpack(data.getStringArray("rule")));
+    }
+    @Override public void log(String message) { print(message); }
+    @Override public void functions(String file,int[] lines) {
+        if(lines.length>32000 || lines.length==0) return;
+        Bundle data=text(file);
+        data.putIntArray("functions",lines);
+        send(FUNCTIONS,data);
+    }
+    private void stats() {
+        if(vm==null) return;
+        Bundle b=new Bundle();
+        for(Map<Integer,DebugRule> rules:vm.points.values()) for(DebugRule r:rules.values()) {
+            b.putLongArray(r.key(),new long[]{r.visits,r.hits,r.last,r.removed?1:0,r.invalid?1:0});
+        }
+        send(STATS,b);
+    }
 
     @Override public IBinder onBind(Intent intent) {
         return android.os.Process.isIsolated() ? new Messenger(main).getBinder() : null;
@@ -43,7 +69,7 @@ public final class DebugService extends Service implements DebugVm.Host {
             switch (m.what) {
                 case STOP -> stopExecution();
                 case PAUSE -> { if (vm != null) vm.pause(); }
-                case BREAK -> { if (vm != null) vm.breakpoint(data.getString("file"),data.getInt("line"),data.getBoolean("on")); }
+                case BREAK -> { if(vm!=null) configure(data); }
                 case ACTION -> { if (!commands.offer(data)) send(NOTICE,text("请稍后再试")); }
                 case ANSWER -> {
                     if (waiting != 0 && waiting == data.getInt("request") && answers.offer(data)) break;
@@ -85,8 +111,9 @@ public final class DebugService extends Service implements DebugVm.Host {
             interactions(g.get("gg"));
             vm = new DebugVm(g,this,data.getBoolean("first"));
             Bundle points = data.getBundle("points");
-            for (String file : points.keySet())
-                for (int n : points.getIntArray(file)) vm.breakpoint(file,n,true);
+            configure(points);
+            watches.addAll(points.getStringArrayList("watches"));
+            for(int i=0;i<points.getInt("count");i++) vm.rule(DebugRule.unpack(points.getStringArray("r"+i)));
             if (stopping) return;
             vm.run(data.getString("entry"),files);
             if (failed) result="运行异常";
@@ -98,6 +125,7 @@ public final class DebugService extends Service implements DebugVm.Host {
             result="运行失败 · " + e.getMessage();
         } finally {
             flush();
+            stats();
             send(DONE,text(stopping ? "已停止" : limit(result)));
         }
     }
@@ -106,12 +134,17 @@ public final class DebugService extends Service implements DebugVm.Host {
         return s.length() > 8192 ? s.substring(0,8192)+"…" : s;
     }
     private void print(String s) {
-        if (logged >= 65536) return;
-        s = limit(s);
-        log.append(s);
-        logged += s.length();
-        if (logged >= 65536) log.append("\n输出已截断\n");
-        if (log.length() >= 8192 || SystemClock.uptimeMillis()-lastFlush>120) flush();
+        int remaining=65536-logged;
+        if (remaining<=0) return;
+        s=limit(s);
+        int count=Math.min(remaining,s.length());
+        log.append(s,0,count);
+        logged+=count;
+        if (logged>=65536) {
+            // No further writes will trigger a flush, even if the script keeps running.
+            log.append("\n输出已截断\n");
+            flush();
+        } else if (log.length()>=8192 || SystemClock.uptimeMillis()-lastFlush>120) flush();
     }
     private void flush() {
         if (log.length()==0) return;
@@ -150,12 +183,26 @@ public final class DebugService extends Service implements DebugVm.Host {
         data.putBoolean("more",values.more());
         data.putBoolean("add",values.addable());
         data.putBoolean("undo",p.values.canUndo());
+        data.putBoolean("suspended",frame>=p.values.activeFrames);
+        ArrayList<DebugValues.Row> observed=new ArrayList<>();
+        for(String name:watches) {
+            try { observed.add(p.values.evaluate(frame,name)); }
+            catch(RuntimeException e) {
+                observed.add(new DebugValues.Row("监视",name,"不可用",e.getMessage(),"",0,false,false));
+            }
+        }
+        Bundle watch=new Bundle();
+        rows(watch,observed);
+        data.putBundle("watch",watch);
+        data.putStringArrayList("probes",new ArrayList<>());
+        for(DebugProbe probe:vm.probes) data.getStringArrayList("probes").add(probe.description());
         rows(data,values.rows());
         send(VALUES,data);
     }
     @Override public DebugVm.Step paused(DebugVm.Pause p) {
         flush();
-        Bundle pause = text(p.reason);
+        stats();
+        Bundle pause = text(limit(p.reason));
         locations(pause,p.frames);
         pause.putInt("seq",p.sequence);
         send(HALT,pause);
@@ -168,8 +215,39 @@ public final class DebugService extends Service implements DebugVm.Host {
                 String op = cmd.getString("op");
                 int parent = cmd.getInt("parent");
                 String type = cmd.getString("type"), value = cmd.getString("value");
+                int frame=cmd.getInt("frame");
+                if(Arrays.asList("set","add","apply","undo").contains(op)) p.values.editing(frame);
                 switch (op) {
-                    case "resume": return DebugVm.Step.valueOf(cmd.getString("step"));
+                    case "resume":
+                        if(cmd.containsKey("cursor")) vm.cursor(cmd.getString("cursor"),cmd.getInt("line"));
+                        return DebugVm.Step.valueOf(cmd.getString("step"));
+                    case "watches":
+                        watches.clear();
+                        watches.addAll(cmd.getStringArrayList("watches"));
+                        break;
+                    case "probe":
+                        p.probe(frame,value,DebugProbe.Mode.valueOf(type),cmd.getString("target"));
+                        break;
+                    case "removeProbe": vm.probes.remove(cmd.getInt("id")); break;
+                    case "eval": case "preview": case "history":
+                        Bundle response=new Bundle(cmd);
+                        try {
+                            if(op.equals("preview")) {
+                                DebugValues.Preview preview=p.values.preview(frame,value);
+                                response.putString("text",preview.summary());
+                                response.putInt("id",preview.id());
+                            } else if(op.equals("eval")) {
+                                DebugValues.Row result=p.values.evaluate(frame,value);
+                                response.putString("text",result.type()+"  "+result.text());
+                                if(result.table()) response.putInt("table",result.handle());
+                            } else response.putString("text",p.values.report());
+                        } catch(RuntimeException invalid) {
+                            response.putString("op","evalError");
+                            response.putString("text",limit(invalid.getMessage()));
+                        }
+                        send(RESULT,response);
+                        continue;
+                    case "apply": p.values.applyPreview(cmd.getInt("id")); break;
                     case "set": p.values.set(cmd.getInt("id"),type,value); break;
                     case "add": p.values.add(parent,cmd.getBoolean("numeric"),cmd.getString("key"),type,value); break;
                     case "undo": p.values.undo(); break;

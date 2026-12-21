@@ -108,7 +108,11 @@ public class DebugWorkflowTest {
                 return;
             }
             while (!target.isClickable() && target.getParent() instanceof View) target=(View)target.getParent();
-            assertTrue(label,target.performClick());
+            if(target instanceof CheckBox box) {
+                boolean before=box.isChecked();
+                box.performClick();
+                assertNotEquals(before,box.isChecked());
+            } else assertTrue(label,target.performClick());
         });
         test.waitForIdleSync();
     }
@@ -344,4 +348,273 @@ public class DebugWorkflowTest {
         tap("停止调试");
         await("已停止");
     }
+
+    private void input(String hint,String text) {
+        EditText field=(EditText)waitView(hint,v->v instanceof EditText e && e.getHint()!=null &&
+                e.getHint().toString().contains(hint));
+        test.runOnMainSync(()->field.setText(text));
+    }
+    private void options() {
+        View settings=waitView("settings",v->"调试设置".equals(v.getContentDescription()));
+        test.runOnMainSync(settings::performClick);
+    }
+    @Test public void advancedWatchAndConsoleApply() throws Exception {
+        launch("local n=3\nn=n+2\nprint(n)",null);
+        point(2);
+        tap("开始");
+        await("命中断点");
+        tap("监视");
+        tap("＋ 监视");
+        input("只读表达式","n * 2");
+        tap("添加");
+        await("n * 2\n6");
+        tap("控制台");
+        input("例如 total","n + 4");
+        tap("执行");
+        await("整数  7");
+        tap("继续求值");
+        input("例如 total","n = 11");
+        Spinner mode=(Spinner)waitView("spinner",v->v instanceof Spinner);
+        test.runOnMainSync(()->mode.setSelection(1));
+        tap("执行");
+        await("确认赋值");
+        tap("应用");
+        await("n * 2\n6 → 22");
+        capture("advanced-watch");
+        tap("修改历史");
+        await("3 → 11");
+        tap("关闭");
+        tap("变量");
+        await("3 → 11");
+        tap("撤销修改");
+        await("3");
+        tap("继续");
+        await("运行完成");
+        tap("日志");
+        await("5\n");
+    }
+
+    @Test public void conditionLogOnceAndCounts() throws Exception {
+        launch("for i=1,5 do\n print(i)\nend",null);
+        point(2);
+        tap("断点");
+        tap("设置");
+        input("条件，例如","i == 3");
+        input("日志模板","第 {i} 次");
+        tap("首次命中后移除");
+        capture("advanced-rule");
+        tap("保存");
+        tap("开始");
+        await("命中断点");
+        tap("日志");
+        await("第 3 次");
+        tap("断点");
+        await("点击行号设置断点，长按");
+        tap("继续");
+        await("运行完成");
+    }
+
+    @Test public void dataBreakAndCursorRun() throws Exception {
+        launch("local x=7\nx=x+2\nx=x+3\nprint(x)\nprint('done')",null);
+        point(2);
+        tap("开始");
+        await("命中断点");
+        tap("监视");
+        tap("数据断点");
+        input("变量或表路径","x");
+        tap("添加");
+        await("数据断点 · x");
+        tap("继续");
+        await("数据断点 · x  7 → 9");
+        tap("监视");
+        tap("移除");
+        await("添加表达式");
+        DebugSourceView source=(DebugSourceView)waitView("source",v->v instanceof DebugSourceView);
+        test.runOnMainSync(()->source.setSelection(4,0));
+        options();
+        tap("运行到光标 · 第 5 行");
+        await("到达光标");
+        await("第 5 行");
+        tap("继续");
+        await("运行完成");
+    }
+
+    @Test public void automaticSteppingStopsAtBreakpoint() throws Exception {
+        launch("local x=1\nx=x+1\nx=x+2\nprint(x)",null);
+        point(4);
+        tap("首行暂停");
+        await("第 1 行");
+        options();
+        tap("自动逐行运行");
+        input("间隔毫秒","100");
+        tap("启动");
+        await("命中断点");
+        await("第 4 行");
+        SystemClock.sleep(350);
+        tap("继续");
+        await("运行完成");
+    }
+
+    @Test public void reopenRebindsSavedBreakpointAndWatch() throws Exception {
+        String text="local score=44\nprint(score)";
+        launch(text,null);
+        point(2);
+        tap("监视");
+        tap("＋ 监视");
+        input("只读表达式","score");
+        tap("添加");
+        tap("‹ 编辑");
+        Instrumentation.ActivityMonitor monitor=test.addMonitor(DebugActivity.class.getName(),null,false);
+        editor.onActivity(a->{
+            CodeEditor e=a.findViewById(R.id.editor);
+            e.getText().replace(0,e.getText().length(),"-- inserted\n"+text);
+            assertTrue(a.findViewById(R.id.editor_debug).performClick());
+        });
+        debug=(DebugActivity)monitor.waitForActivityWithTimeout(5000);
+        test.removeMonitor(monitor);
+        assertNotNull(debug);
+        await("准备就绪");
+        tap("开始");
+        await("命中断点");
+        await("第 3 行");
+        tap("监视");
+        await("score\n44");
+    }
+
+    @Test public void protectedErrorBreakResumesIntoPcall() throws Exception {
+        launch("local ok,msg=pcall(function()\n local marker=71\n error('selected')\nend)\n"+
+                "assert(not ok and string.find(msg,'selected'))\nprint('caught')",null);
+        options();
+        tap("异常断点");
+        Spinner policy=(Spinner)waitView("policy",v->v instanceof Spinner);
+        test.runOnMainSync(()->policy.setSelection(2));
+        input("仅匹配","selected");
+        tap("保存");
+        tap("开始");
+        await("异常抛出");
+        await("marker");
+        await("71");
+        tap("继续");
+        await("运行完成");
+        tap("日志");
+        await("caught\n");
+    }
+
+    @Test public void suspendedCallerReadOnlyAndStepFollowsCoroutine() throws Exception {
+        launch("local co=coroutine.create(function()\n local inner=7\n coroutine.yield(inner)\n return inner+1\nend)\n"+
+                "local outer=23\nprint(coroutine.resume(co))\nprint(coroutine.resume(co))\nprint(outer)",null);
+        point(3);
+        tap("开始");
+        await("命中断点");
+        await("inner");
+        tap("调用栈");
+        await("当前协程 2");
+        tap("挂起协程 1 · 主程序  #1\ncode.lua  ·  第 7 行");
+        await("该协程已挂起，只能查看");
+        tap("outer");
+        await("outer · 整数");
+        tap("关闭");
+        tap("单步");
+        await("第 4 行");
+        await("inner");
+        tap("继续");
+        await("运行完成");
+        tap("日志");
+        await("true\t7\ntrue\t8\n23\n");
+    }
+
+    @Test public void selectionAddsWatchAndReordersIt() throws Exception {
+        launch("local a,b=2,3\nprint(a,b)",null);
+        point(2);
+        tap("开始");
+        await("命中断点");
+        DebugSourceView view=(DebugSourceView)waitView("source",v->v instanceof DebugSourceView);
+        test.runOnMainSync(()->view.setSelectionRegion(1,6,1,7));
+        tap("＋ 监视选区");
+        tap("添加");
+        await("a\n2");
+        tap("＋ 监视");
+        input("只读表达式","b");
+        tap("添加");
+        await("b\n3");
+        View first=waitView("a",v->v instanceof TextView t && "a\n2".contentEquals(t.getText()));
+        test.runOnMainSync(()->assertTrue(first.performLongClick()));
+        tap("置顶");
+        test.runOnMainSync(()->assertEquals(Arrays.asList("a","b"),debug.config.watches));
+        tap("继续");
+        await("运行完成");
+    }
+
+
+    @Test public void renamedOrConflictingRulesStayDisabledAcrossSaves() {
+        String id="relocate-"+UUID.randomUUID();
+        try {
+            DebugSettings initial=new DebugSettings(app,id);
+            Map<String,String> files=new HashMap<>();
+            files.put("code.lua","print(1)\nprint(2)\nprint(3)");
+            files.put("old.lua","return true");
+            initial.load(files);
+            for(DebugRule rule:Arrays.asList(new DebugRule("code.lua",1),new DebugRule("code.lua",2),
+                    new DebugRule("old.lua",1))) initial.rules.put(rule.key(),rule);
+            DebugRule once=new DebugRule("code.lua",3);
+            once.once=true;
+            initial.rules.put(once.key(),once);
+            initial.save();
+            files.put("code.lua","-- changed\nprint(1)\nprint(3)");
+            files.put("new.lua",files.remove("old.lua"));
+            for(int round=0;round<2;round++) {
+                DebugSettings next=new DebugSettings(app,id);
+                next.load(files);
+                assertEquals(3,next.rules.size());
+                assertEquals(next.rules.keySet(),next.pending.keySet());
+                assertEquals(0,next.start().getInt("count"));
+                next.save();
+            }
+        } finally {
+            app.deleteSharedPreferences("debug-rules-"+id);
+        }
+    }
+
+    @Test public void repeatedStopAfterLogLimitStartsFresh() throws Exception {
+        launch("for i=1,100 do print(string.rep('x',800)) end\ngg.sleep(60000)",null);
+        for(int i=0;i<2;i++) {
+            tap(i==0?"开始":"重新调试");
+            await("输出已截断");
+            tap("停止");
+            await("已停止");
+        }
+        tap("首行暂停");
+        await("第 1 行");
+        tap("日志");
+        await("内置 GGLua");
+        test.runOnMainSync(()->{
+            for(View window:WindowInspector.getGlobalWindowViews())
+                assertNull(find(window,v->v instanceof TextView t && t.getText().toString().contains("输出已截断")));
+        });
+        tap("停止");
+        await("已停止");
+    }
+
+    @Test public void consoleRejectsCallsAndCanRetry() throws Exception {
+        launch("local n=7\nprint(n)",null);
+        point(2);
+        tap("开始");
+        await("命中断点");
+        tap("监视");
+        tap("控制台");
+        input("例如 total","print(n)");
+        tap("执行");
+        await("求值失败");
+        await("禁止函数调用");
+        tap("修改表达式");
+        input("例如 total","n+1");
+        tap("执行");
+        await("整数  8");
+        tap("添加监视");
+        tap("添加");
+        await("n+1\n8");
+        tap("继续");
+        await("运行完成");
+    }
+
 }

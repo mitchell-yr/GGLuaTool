@@ -1,7 +1,8 @@
 package org.luaj.vm2;
 
 /** Execution of the extended instructions already emitted by the GG compiler. */
-final class GgOperators {
+public final class GgOperators {
+    private GgOperators() {}
     private static long integer(LuaValue value) {
         if (value instanceof LuaInteger64) return value.tolong();
         double number = value.checkdouble();
@@ -17,11 +18,11 @@ final class GgOperators {
         return LuaInteger64.fromLong(n);
     }
 
-    static LuaNumber not(LuaValue value) {
+    public static LuaNumber not(LuaValue value) {
         return result(~integer(value));
     }
 
-    static LuaNumber binary(int opcode, LuaValue left, LuaValue right) {
+    public static LuaNumber binary(int opcode, LuaValue left, LuaValue right) {
         if (opcode == Lua.OP_IDIV && (!left.islong() || !right.islong())) {
             return LuaDouble.valueOf(Math.floor(left.checkdouble() / right.checkdouble()));
         }

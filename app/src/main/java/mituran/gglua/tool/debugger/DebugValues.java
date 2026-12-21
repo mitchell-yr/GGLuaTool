@@ -12,12 +12,24 @@ public final class DebugValues {
     public record Page(List<Row> rows, boolean more, boolean addable) {}
     private record Field(int table, LuaValue key) {}
     private record Display(String type, String text) {}
-    private record Slot(Object key, Supplier<LuaValue> read, Consumer<LuaValue> write) {}
+    private record Slot(Object key, String name, Supplier<LuaValue> read, Consumer<LuaValue> write) {}
     static final class History {
         private final Map<Object,Display> last = new HashMap<>();
         private final Map<LuaTable,Integer> ids = new WeakHashMap<>();
-        private int next;
-        void clear() { last.clear(); ids.clear(); }
+        private int next,serial;
+        final Deque<String> edits=new ArrayDeque<>();
+        void record(String location,String action,String name,LuaValue old,LuaValue now) {
+            if(edits.size()>=100) edits.removeFirst();
+            String row="#"+(++serial)+"  "+action+" · "+location+"\n"+name+"  "+display(old)+" → "+display(now);
+            edits.addLast(shortText(row,512));
+        }
+        private String display(LuaValue value) {
+            return value instanceof LuaString ? "\""+describe(value)+"\"" : describe(value);
+        }
+        String report() {
+            return (serial>edits.size()?"只显示最近 100 项\n":"")+String.join("\n\n",edits);
+        }
+        void clear() { last.clear(); ids.clear(); edits.clear(); serial=0; }
     }
     public static final int PAGE = 100;
     private final Globals globals;
@@ -30,6 +42,64 @@ public final class DebugValues {
     private final List<Slot> slots = new ArrayList<>();
     private final Deque<Runnable> undo = new ArrayDeque<>();
     private boolean live = true;
+    int activeFrames=Integer.MAX_VALUE;
+    private int editingFrame;
+    private Preview pending;
+    private int previewSerial,previewHandle,previewFrame;
+    private final Map<String,Display> lastWatch=new HashMap<>();
+    record Preview(int id,String type,String text,String summary) {}
+    DebugVm.Frame frame(int frame) {
+        valid();
+        if(frame<0 || frame>=stack.size()) throw new IllegalArgumentException("栈帧不可用");
+        return stack.get(frame);
+    }
+    void editing(int index) {
+        frame(index);
+        if(index>=activeFrames) throw new IllegalArgumentException("挂起协程只读");
+        editingFrame=index;
+    }
+    private String location() {
+        DebugVm.Location loc=frame(editingFrame).location();
+        return loc.file()+":"+loc.line()+" · "+loc.name();
+    }
+    String report() { return previous.report(); }
+    Row evaluate(int index,String input) {
+        LuaValue value=DebugExpression.evaluate(globals,frame(index),input);
+        String key="E/"+frame(index).id+"/"+input;
+        Display last=lastWatch.get(key);
+        if(last!=null && !last.equals(new Display(kind(value),describe(value)))) previous.last.put(key,last);
+        Row result=row("监视",input,key,()->value,null);
+        lastWatch.put(key,displayed.get(key));
+        return result;
+    }
+    Preview preview(int index,String input) {
+        editing(index);
+        pending=null;
+        DebugExpression.Assignment a=DebugExpression.assignment(globals,frame(index),input);
+        DebugExpression.Binding ref=a.target();
+        LuaValue value=a.value();
+        String type=kind(value), text=describe(value);
+        if(value instanceof LuaString s && (s.m_length>512 || !LuaValue.valueOf(text).raweq(s)))
+            throw new IllegalArgumentException("无法无损设置此字符串");
+        if(!parse(type,text).raweq(value)) throw new IllegalArgumentException("值不能无损转换");
+        if(ref.table()!=null && protectedTables.contains(ref.table())
+                && (ref.table()!=globals || systemNames.contains(ref.key().tojstring())))
+            throw new IllegalArgumentException("系统表只读");
+        LuaValue old=ref.get().get();
+        Object key=ref.table()!=null ? new Field(objectId(ref.table()),ref.key()) :
+                ref.owner()!=null ? localKey(ref.owner(),ref.slot()) : ref.up();
+        Row row=row("控制台",ref.name(),key,ref.get(),ref.set());
+        if(!row.editable() || "_ENV".equals(ref.name())) throw new IllegalArgumentException("目标只读");
+        previewHandle=row.handle();
+        previewFrame=index;
+        pending=new Preview(++previewSerial,type,text,input+"\n"+kind(old)+" "+describe(old)+" → "+type+" "+text);
+        return pending;
+    }
+    void applyPreview(int id) {
+        if(pending==null || pending.id()!=id || editingFrame!=previewFrame) throw new IllegalArgumentException("预览已失效");
+        Preview p=pending;
+        set(previewHandle,p.type(),p.text());
+    }
 
     DebugValues(Globals g, List<DebugVm.Frame> stack, Set<LuaValue> tables,
                 Set<String> names, History previous) {
@@ -85,7 +155,7 @@ public final class DebugValues {
                 (s.m_length <= 512 && LuaValue.valueOf(text).raweq(s)));
         if (slots.size() >= 8192 && !handles.containsKey(key)) throw new IllegalArgumentException("本次暂停查看的变量过多");
         Integer id = handles.get(key);
-        Slot ref = new Slot(key, read, writable ? write : null);
+        Slot ref = new Slot(key, name, read, writable ? write : null);
         if (id == null) {
             slots.add(ref);
             id = slots.size();
@@ -93,6 +163,18 @@ public final class DebugValues {
         } else slots.set(id - 1, ref);
         return new Row(group, shortText(name, 100), kind(value), text, before,
                 id, table, writable);
+    }
+
+    // Share the inspector key with console changes without confusing two
+    // locals that reuse a register in disjoint lexical scopes.
+    private String localKey(DebugVm.Frame frame,int slot) {
+        LocVars[] locals=frame.closure.p.locvars;
+        for(int n=0;n<locals.length;n++) {
+            LocVars local=locals[n];
+            if(local==null || local.startpc>frame.pc) break;
+            if(frame.pc<local.endpc && slot--==0) return frame.id+"/L"+n;
+        }
+        throw new IllegalArgumentException("变量已离开作用域");
     }
 
     private void locals(int frame, List<Row> rows) {
@@ -110,14 +192,14 @@ public final class DebugValues {
                 String name = local.varname.tojstring();
                 if (name.startsWith("(")) continue;
                 rows.add(row(i < p.numparams ? "参数" : "局部", name, prefix + "L" + n,
-                        () -> f.slots[i], v -> f.slots[i] = v));
+                        () -> f.slots[i], "_ENV".equals(name)?null:v -> f.slots[i] = v));
             }
         }
         for (int n = 0; n < f.closure.upValues.length; n++) {
             UpValue up = f.closure.upValues[n];
             if (up == null || p.upvalues[n].name == null) continue;
             String name = p.upvalues[n].name.tojstring();
-            if (!"_ENV".equals(name)) rows.add(row("闭包", name, prefix + "U" + n, up::getValue, up::setValue));
+            if (!"_ENV".equals(name)) rows.add(row("闭包", name, up, up::getValue, up::setValue));
         }
         for (int n = 1; n <= Math.min(100, f.extra.narg()); n++) {
             int i = n;
@@ -156,8 +238,12 @@ public final class DebugValues {
             rows.add(row(table == globals ? "全局" : "字段", name, key,
                     () -> table.rawget(k), writable || table == globals ? v -> table.rawset(k, v) : null));
         }
-        return new Page(new ArrayList<>(rows.subList(skip, Math.min(rows.size(), skip + PAGE))),
-                index > offset + PAGE, parent != 0 && writable);
+        List<Row> page=new ArrayList<>(rows.subList(skip,Math.min(rows.size(),skip+PAGE)));
+        if(frame>=activeFrames) {
+            page.replaceAll(r->new Row(r.group,r.name,r.type,r.text,r.old,r.handle,r.table,false));
+            writable=false;
+        }
+        return new Page(page,index>offset+PAGE,parent!=0 && writable);
     }
 
     List<Row> readOnly(int frame) {
@@ -194,6 +280,7 @@ public final class DebugValues {
         }
     }
     public void set(int handle, String type, String text) {
+        pending=null;
         Slot s = slot(handle);
         if (s.write == null) throw new IllegalArgumentException("该值只读");
         LuaValue value = parse(type, text);
@@ -201,7 +288,12 @@ public final class DebugValues {
         if (undo.size() >= 100) throw new IllegalArgumentException("单次暂停最多修改 100 次");
         previous.last.put(s.key, new Display(kind(old),describe(old)));
         s.write.accept(value);
-        undo.push(() -> s.write.accept(old));
+        String loc=location();
+        previous.record(loc,"修改",s.name,old,value);
+        undo.push(() -> {
+            s.write.accept(old);
+            previous.record(loc,"撤销",s.name,value,old);
+        });
     }
     public void add(int parent, boolean numeric, String key, String type, String text) {
         LuaTable table = slot(parent).read.get().checktable();
@@ -212,11 +304,18 @@ public final class DebugValues {
         if (value.isnil()) throw new IllegalArgumentException("新增字段不能是 nil");
         if (undo.size() >= 100) throw new IllegalArgumentException("单次暂停最多修改 100 次");
         table.rawset(k, value);
-        undo.push(() -> table.rawset(k, LuaValue.NIL));
+        pending=null;
+        String loc=location();
+        previous.record(loc,"新增",field(k),LuaValue.NIL,value);
+        undo.push(() -> {
+            table.rawset(k,LuaValue.NIL);
+            previous.record(loc,"撤销",field(k),value,LuaValue.NIL);
+        });
     }
     public void undo() {
         valid();
         if (undo.isEmpty()) throw new IllegalArgumentException("暂无可撤销的修改");
+        pending=null;
         undo.pop().run();
     }
     public boolean canUndo() { return !undo.isEmpty(); }
