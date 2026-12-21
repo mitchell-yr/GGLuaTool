@@ -39,19 +39,19 @@ public class LuaCompletionPopupTest {
     private static final String SOURCE = "local a = 1\nlocal b = 2\nif (a=1) end\n";
 
     @Test public void imeDotShowsGgMembers() throws Exception {
-        checkPopup("gg", ".", "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)");
+        checkPopup("gg", ".", "searchNumber", "gg.searchNumber(\"|\", gg.TYPE_AUTO)");
     }
 
     @Test public void symbolBarDotShowsGgMembers() throws Exception {
-        checkPopup("gg", null, "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)");
+        checkPopup("gg", null, "searchNumber", "gg.searchNumber(\"|\", gg.TYPE_AUTO)");
     }
 
     @Test public void rapidTypingShowsGgMembers() throws Exception {
-        checkPopup("", "gg.", "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)");
+        checkPopup("", "gg.", "searchNumber", "gg.searchNumber(\"|\", gg.TYPE_AUTO)");
     }
 
     @Test public void rapidTypingFiltersByInitials() throws Exception {
-        checkPopup("", "gg.sN", "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)");
+        checkPopup("", "gg.sN", "searchNumber", "gg.searchNumber(\"|\", gg.TYPE_AUTO)");
     }
 
     @Test public void rapidTypingInsertsConstantWithoutParentheses() throws Exception {
@@ -62,13 +62,45 @@ public class LuaCompletionPopupTest {
         checkPopup("", "prin", "print", "print");
     }
 
+    @Test public void customIdentifiersStillComplete() throws Exception {
+        checkPopup("", "customCou", "customCounter", "customCounter");
+    }
+
+    @Test public void singleLetterPrioritizesIf() throws Exception {
+        checkPopup("", "i", "if", "if");
+    }
+
+    @Test public void endKeywordIsInsertedWithoutParentheses() throws Exception {
+        checkPopup("", "en", "end", "end", scenario ->
+                tap(scenario, "end", R.id.completion_summary));
+    }
+
+    @Test public void thenAndElseifAreAvailable() throws Exception {
+        checkPopup("", "th", "then", "then");
+        checkPopup("", "elsei", "elseif", "elseif");
+    }
+
+    @Test public void ioDotOffersFileOpenWithEditableFilename() throws Exception {
+        checkPopup("io", ".", "open", "io.open(\"|\")", scenario ->
+                tap(scenario, "open", R.id.completion_name));
+    }
+
+    @Test public void stringFormatPlacesCaretInsideParentheses() throws Exception {
+        checkPopup("", "string.for", "format", "string.format(|)");
+    }
+
+    @Test public void moduleFieldsAndNoArgCallsPutCaretAtEnd() throws Exception {
+        checkPopup("", "math.pi", "pi", "math.pi");
+        checkPopup("", "os.cl", "clock", "os.clock()");
+    }
+
     @Test public void tappingSecondRowInsertsThatTemplate() throws Exception {
-        checkPopup("gg", ".", "searchAddress", "gg.searchAddress(\"\", -1, gg.TYPE_AUTO)", scenario ->
+        checkPopup("gg", ".", "searchAddress", "gg.searchAddress(\"|\", -1, gg.TYPE_AUTO)", scenario ->
                 tap(scenario, "searchAddress", R.id.completion_name));
     }
 
     @Test public void parameterToggleDoesNotInsertOrDismissSingleMatch() throws Exception {
-        checkPopup("", "gg.searchN", "searchNumber", "gg.searchNumber(\"\", gg.TYPE_AUTO)", scenario -> {
+        checkPopup("", "gg.searchN", "searchNumber", "gg.searchNumber(\"|\", gg.TYPE_AUTO)", scenario -> {
             checkDetails(scenario, false);
             tap(scenario, "searchNumber", R.id.completion_toggle);
             checkDetails(scenario, true);
@@ -130,7 +162,10 @@ public class LuaCompletionPopupTest {
         Context context = ApplicationProvider.getApplicationContext();
         File project = Files.createTempDirectory(context.getCacheDir().toPath(), "completion").toFile();
         File script = new File(project, "code.lua");
-        Files.write(script.toPath(), (SOURCE + initial).getBytes(StandardCharsets.UTF_8));
+        // Keep if/end out of the keyword tests so they cannot come from previous words.
+        String source = initial.equals("gg") || (keys != null && keys.startsWith("gg.")) ? SOURCE
+                : "local a = 1\nlocal b = 2\nlocal customCounter = 3\n";
+        Files.write(script.toPath(), (source + initial).getBytes(StandardCharsets.UTF_8));
         Intent intent = new Intent(context, CodeEditorLua.class).putExtra("path", project.getPath());
         try (ActivityScenario<CodeEditorLua> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -171,8 +206,8 @@ public class LuaCompletionPopupTest {
             scenario.onActivity(activity -> {
                 CodeEditor editor = activity.findViewById(R.id.editor);
                 if (touchSelection == null) assertTrue(editor.getComponent(EditorAutoCompletion.class).select(0));
-                assertEquals(SOURCE + expected, editor.getText().toString());
-                int caret = expected.contains("\"") ? expected.indexOf('"') + 1 : expected.length();
+                assertEquals(source + expected.replace("|", ""), editor.getText().toString());
+                int caret = expected.contains("|") ? expected.indexOf('|') : expected.length();
                 assertEquals(caret, editor.getCursor().getLeftColumn());
             });
         } finally {

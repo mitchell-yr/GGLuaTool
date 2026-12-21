@@ -3,7 +3,10 @@ package mituran.gglua.tool.editor;
 import android.os.Bundle;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import io.github.rosemoe.sora.lang.Language;
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager;
@@ -21,7 +24,7 @@ import io.github.rosemoe.sora.widget.CodeEditor;
 import io.github.rosemoe.sora.widget.SymbolPairMatch;
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion;
 
-/** Keeps TextMate analysis while adding context-aware gg.* completions. */
+/** Keeps TextMate analysis while adding context-aware GG and Lua library completions. */
 public final class LuaCompletionLanguage implements Language {
 
     private final TextMateLanguage delegate;
@@ -47,23 +50,64 @@ public final class LuaCompletionLanguage implements Language {
                                     CompletionPublisher publisher, Bundle extraArguments)
             throws CompletionCancelledException {
         String line = content.getLine(position.line);
-        String ggPrefix = LuaCompletionCatalog.ggMemberPrefix(line, position.column);
-        if (ggPrefix == null) {
-            delegate.requireAutoComplete(content, position, publisher, extraArguments);
+        LuaCompletionCatalog.Query query = LuaCompletionCatalog.query(line, position.column);
+        if (query == null) return;
+        if (query.library.isEmpty()) {
+            // TextMate does not always index local variable declarations.
+            // Merge nearby Lua identifiers with its keyword list before publishing a single result.
+            List<CompletionItem> items = delegate.getAutoCompleter().createCompletionItemList(
+                    query.prefix, (prefix, names) -> collectNames(content, position, prefix, names, publisher));
+            items.sort(Comparator.comparingInt(item -> rank(item, query.prefix)));
+            publisher.addItems(items);
+            publisher.updateList();
             return;
         }
 
         publisher.checkCancelled();
-        List<LuaCompletionCatalog.Entry> matches = LuaCompletionCatalog.ggMembers(ggPrefix);
+        List<LuaCompletionCatalog.Entry> matches = query.members();
         List<CompletionItem> items = new ArrayList<>(matches.size());
         for (LuaCompletionCatalog.Entry entry : matches) {
             LuaMemberCompletionItem item = new LuaMemberCompletionItem(entry);
-            item.prefixLength = ggPrefix.length();
+            item.prefixLength = query.prefix.length();
             items.add(item);
         }
         publisher.setUpdateThreshold(0);
         publisher.addItems(items);
         publisher.updateList();
+    }
+
+    private static void collectNames(ContentReference content, CharPosition cursor, String prefix,
+                                     List<String> output, CompletionPublisher publisher) {
+        Set<String> matches = new LinkedHashSet<>();
+        // Bound work on large scripts and skip very long lines of generated code.
+        int remaining = 65536;
+        int lines = content.getLineCount();
+        int steps = Math.min(1001, lines * 2);
+        for (int step = 0; step < steps && remaining > 0 && matches.size() < 64; step++) {
+            int line = cursor.line + (step % 2 == 0 ? step / 2 : -(step + 1) / 2);
+            if (line < 0 || line >= lines) continue;
+            publisher.checkCancelled();
+            int length = content.getColumnCount(line);
+            if (length > 8192) {
+                remaining -= 8192;
+                continue;
+            }
+            remaining -= length + 1;
+            LuaCompletionCatalog.scanLine(content.getLine(line),
+                    line == cursor.line ? cursor.column : -1, prefix, matches);
+        }
+        output.addAll(matches);
+    }
+
+    private static int rank(CompletionItem item, String prefix) {
+        String label = item.label.toString();
+        if (label.equals(prefix)) return 0;
+        if (!label.regionMatches(true, 0, prefix, 0, prefix.length())) return 4;
+        LuaCompletionCatalog.Entry entry = LuaBuiltins.global(label);
+        if (entry != null && entry.kind == LuaCompletionCatalog.Kind.KEYWORD) {
+            return "if".equals(label) || "end".equals(label) ? 1 : 2;
+        }
+        return 3;
     }
 
     @Override

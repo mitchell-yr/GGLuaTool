@@ -5,24 +5,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.CodeBlockStructure;
 import mituran.gglua.tool.VisualLuaScriptEditor.luaksh.CodeBlockType;
 
 /** Built-in Lua and GameGuardian completion data for the text editor. */
 public final class LuaCompletionCatalog {
-
-    private static final String[] LUA_WORDS = {
-            "and", "break", "do", "else", "elseif", "end", "false", "for",
-            "function", "goto", "if", "in", "local", "nil", "not", "or",
-            "repeat", "return", "then", "true", "until", "while",
-            "assert", "collectgarbage", "dofile", "error", "getmetatable",
-            "ipairs", "load", "loadfile", "next", "pairs", "pcall", "print",
-            "rawequal", "rawget", "rawlen", "rawset", "require", "select",
-            "setmetatable", "tonumber", "tostring", "type", "xpcall",
-            "coroutine", "io", "math", "os", "package", "string", "table",
-            "utf8", "_ENV", "_G", "_VERSION", "gg"
-    };
 
     private static final String[] GG_CONSTANTS = {
             "TYPE_AUTO", "TYPE_BYTE", "TYPE_WORD", "TYPE_DWORD", "TYPE_XOR",
@@ -112,11 +101,11 @@ public final class LuaCompletionCatalog {
                 if (type == CodeBlockType.GG_GET_SELECTED_LIST_ITEMS) summary = "已选列表项";
                 String call = signature == null ? null : displayName + "(" + signature + ")";
                 members.add(new Entry(name, snippet, summary, call,
-                        "函数 · " + (call == null ? displayName : call), true, functionCursor(name, snippet)));
+                        "函数 · " + (call == null ? displayName : call), Kind.FUNCTION, functionCursor(name, snippet)));
             }
         }
         for (String constant : GG_CONSTANTS) {
-            members.add(new Entry(constant, constant, "常量", null, "GG Lua 常量", false, constant.length()));
+            members.add(new Entry(constant, constant, "常量", null, "GG Lua 常量", Kind.CONSTANT, constant.length()));
         }
         GG_MEMBERS = Collections.unmodifiableList(members);
     }
@@ -124,7 +113,7 @@ public final class LuaCompletionCatalog {
     private LuaCompletionCatalog() {}
 
     public static String[] luaWords() {
-        return LUA_WORDS.clone();
+        return LuaBuiltins.names();
     }
 
     public static List<Entry> ggMembers(String prefix) {
@@ -137,21 +126,65 @@ public final class LuaCompletionCatalog {
         return matches;
     }
 
-    public static String ggMemberPrefix(String line, int cursorColumn) {
-        if (line == null || cursorColumn < 0 || cursorColumn > line.length()) return null;
-        String beforeCursor = line.substring(0, cursorColumn);
-        if (!isCodeContext(beforeCursor)) return null;
+    static final class Query {
+        final String library;
+        final String prefix;
 
-        int memberStart = beforeCursor.length();
-        while (memberStart > 0 && isIdentifierPart(beforeCursor.charAt(memberStart - 1))) {
-            memberStart--;
+        Query(String library, String prefix) {
+            this.library = library;
+            this.prefix = prefix;
         }
-        int dot = memberStart - 1;
-        if (dot < 2 || beforeCursor.charAt(dot) != '.') return null;
-        int ggStart = dot - 2;
-        if (!beforeCursor.regionMatches(ggStart, "gg", 0, 2)) return null;
-        if (ggStart > 0 && isIdentifierPart(beforeCursor.charAt(ggStart - 1))) return null;
-        return beforeCursor.substring(memberStart);
+
+        List<Entry> members() {
+            if ("gg".equals(library)) return ggMembers(prefix);
+            List<Entry> matches = new ArrayList<>();
+            for (Entry entry : LuaBuiltins.members(library)) {
+                if (entry.label.regionMatches(true, 0, prefix, 0, prefix.length())) matches.add(entry);
+            }
+            return matches;
+        }
+    }
+
+    public static String ggMemberPrefix(String line, int column) {
+        Query query = query(line, column);
+        return query != null && "gg".equals(query.library) ? query.prefix : null;
+    }
+
+    /** An empty library denotes an unqualified name. Ignore unrelated object members. */
+    static Query query(String line, int column) {
+        if (line == null || column < 0 || column > line.length()) return null;
+        String text = line.substring(0, column);
+        if (!isCodeContext(text)) return null;
+        int start = column;
+        while (start > 0 && isIdentifierPart(text.charAt(start - 1))) start--;
+        String prefix = text.substring(start);
+        int dot = skipSpaces(text, start) - 1;
+        if (dot < 0 || text.charAt(dot) != '.') {
+            if (prefix.isEmpty() || Character.isDigit(prefix.charAt(0))
+                    || (dot >= 0 && text.charAt(dot) == ':')) return null;
+            return new Query("", prefix);
+        }
+        // Concatenation (..) is not field access.
+        if (dot > 0 && text.charAt(dot - 1) == '.') {
+            return prefix.isEmpty() ? null : new Query("", prefix);
+        }
+        int end = skipSpaces(text, dot);
+        int begin = end;
+        while (begin > 0 && isIdentifierPart(text.charAt(begin - 1))) begin--;
+        String library = text.substring(begin, end);
+        Entry global = LuaBuiltins.global(library);
+        if (global == null || global.kind != Kind.MODULE) return null;
+        int previous = skipSpaces(text, begin) - 1;
+        if (previous >= 0 && (text.charAt(previous) == ':'
+                || (text.charAt(previous) == '.' && (previous == 0 || text.charAt(previous - 1) != '.')))) {
+            return null;
+        }
+        return new Query(library, prefix);
+    }
+
+    private static int skipSpaces(String text, int end) {
+        while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
+        return end;
     }
 
     private static boolean matches(String name, String prefix) {
@@ -181,6 +214,11 @@ public final class LuaCompletionCatalog {
     }
 
     private static boolean isCodeContext(String text) {
+        return scanLine(text, -1, "", null);
+    }
+
+    /** Visit identifiers once per line, skipping quoted text and comments. */
+    static boolean scanLine(String text, int cursor, String prefix, Set<String> matches) {
         char quote = 0;
         boolean escaped = false;
         for (int i = 0; i < text.length(); i++) {
@@ -198,7 +236,7 @@ public final class LuaCompletionCatalog {
             if (ch == '-' && i + 1 < text.length() && text.charAt(i + 1) == '-') {
                 int open = longBracketEquals(text, i + 2);
                 if (open < 0) return false;
-                int close = findLongBracketClose(text, open + 2, open);
+                int close = findLongBracketClose(text, i + 4 + open, open);
                 if (close < 0) return false;
                 i = close + open + 1;
                 continue;
@@ -213,6 +251,14 @@ public final class LuaCompletionCatalog {
                     int close = findLongBracketClose(text, i + equals + 2, equals);
                     if (close < 0) return false;
                     i = close + equals + 1;
+                }
+            } else if (matches != null && isIdentifierPart(ch)) {
+                int start = i;
+                while (i + 1 < text.length() && isIdentifierPart(text.charAt(i + 1))) i++;
+                if (start <= cursor && cursor <= i + 1) continue;
+                if (i + 1 - start > prefix.length() && text.regionMatches(true, start, prefix, 0, prefix.length())) {
+                    matches.add(text.substring(start, i + 1));
+                    if (matches.size() >= 64) break;
                 }
             }
         }
@@ -240,7 +286,10 @@ public final class LuaCompletionCatalog {
         return -1;
     }
 
+    public enum Kind { KEYWORD, MODULE, FUNCTION, CONSTANT }
+
     public static final class Entry {
+        public final Kind kind;
         public final String label;
         public final String insertion;
         public final String summary;
@@ -249,14 +298,15 @@ public final class LuaCompletionCatalog {
         public final boolean callable;
         public final int cursorOffset;
 
-        private Entry(String label, String insertion, String summary, String signature,
-                      String detail, boolean callable, int cursorOffset) {
+        Entry(String label, String insertion, String summary, String signature,
+              String detail, Kind kind, int cursorOffset) {
             this.label = label;
             this.insertion = insertion;
             this.summary = summary;
             this.signature = signature;
             this.detail = detail;
-            this.callable = callable;
+            this.kind = kind;
+            this.callable = kind == Kind.FUNCTION;
             this.cursorOffset = cursorOffset;
         }
     }

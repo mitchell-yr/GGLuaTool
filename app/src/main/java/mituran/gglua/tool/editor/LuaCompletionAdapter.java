@@ -57,19 +57,24 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         }
         CompletionItem item = getItem(position);
         boolean dark = getColorScheme().isDark();
-        boolean function = item.kind == CompletionItemKind.Function;
-        boolean constant = item.kind == CompletionItemKind.Constant;
-        boolean keyword = item.kind == CompletionItemKind.Keyword;
+        LuaCompletionCatalog.Entry entry = item instanceof LuaCompletionLanguage.LuaMemberCompletionItem
+                ? ((LuaCompletionLanguage.LuaMemberCompletionItem) item).entry
+                : item.kind == CompletionItemKind.Keyword ? LuaBuiltins.global(item.label.toString()) : null;
+        LuaCompletionCatalog.Kind type = entry == null ? null : entry.kind;
+        boolean constant = type == LuaCompletionCatalog.Kind.CONSTANT;
+        boolean keyword = type == LuaCompletionCatalog.Kind.KEYWORD;
         boolean open = expanded == item;
         int ink = dark ? 0xfff0f4ff : getContext().getColor(R.color.ink);
         int muted = dark ? 0xffbac5da : getContext().getColor(R.color.muted);
         int blue = dark ? 0xff99baff : getContext().getColor(R.color.accent_blue);
-        int tint = constant ? (dark ? 0xff6be4cc : 0xff007560) : blue;
+        int tint = constant ? (dark ? 0xff6be4cc : 0xff007560)
+                : keyword ? (dark ? 0xffc4adff : 0xff7041c4) : blue;
         int wash = dark ? 0xff283752 : getContext().getColor(R.color.blue_wash);
         view.setBackgroundColor(current || open ? wash : Color.TRANSPARENT);
 
         TextView kind = view.findViewById(R.id.completion_kind);
-        kind.setText(function ? "ƒ" : constant ? "#" : keyword ? "K" : "a");
+        kind.setText(type == LuaCompletionCatalog.Kind.FUNCTION ? "ƒ"
+                : type == LuaCompletionCatalog.Kind.MODULE ? "M" : constant ? "#" : keyword ? "K" : "a");
         kind.setTextColor(tint);
         GradientDrawable badge = new GradientDrawable();
         badge.setCornerRadius(6 * getContext().getResources().getDisplayMetrics().density);
@@ -85,9 +90,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         signature.setTextColor(ink);
         signature.setVisibility(open ? View.VISIBLE : View.GONE);
         ImageButton toggle = view.findViewById(R.id.completion_toggle);
-        LuaCompletionCatalog.Entry entry = item instanceof LuaCompletionLanguage.LuaMemberCompletionItem
-                ? ((LuaCompletionLanguage.LuaMemberCompletionItem) item).entry : null;
-        summary.setText(entry != null ? entry.summary : keyword ? "关键字" : "标识符");
+        summary.setText(entry != null ? entry.summary : "标识符");
         boolean hasSignature = entry != null && entry.signature != null;
         toggle.setVisibility(hasSignature ? View.VISIBLE : View.GONE);
         View header = view.findViewById(R.id.completion_header);
