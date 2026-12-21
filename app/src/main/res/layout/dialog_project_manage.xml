@@ -64,7 +64,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/bp_filecode"
+                    android:src="@drawable/bp_info"
                     android:tint="@color/accent_blue" />
                 <TextView
                     android:layout_width="wrap_content"
@@ -88,7 +88,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/bp_filecode"
+                    android:src="@drawable/bp_history"
                     android:tint="@color/accent_blue" />
                 <TextView
                     android:layout_width="wrap_content"
@@ -136,7 +136,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/bp_fileinput"
+                    android:src="@drawable/bp_copy"
                     android:tint="@color/accent_blue" />
                 <TextView
                     android:layout_width="wrap_content"

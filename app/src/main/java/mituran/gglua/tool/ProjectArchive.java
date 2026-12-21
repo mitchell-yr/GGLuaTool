@@ -21,7 +21,7 @@ final class ProjectArchive {
         if (name.equals(ProjectStore.ID) || name.equals(ProjectStore.OPENED)
                 || name.endsWith(".pending") || name.equals("temp_compiled.luac")) return false;
         if (mode == Mode.BACKUP) return true;
-        if (backup(name) || name.equals(ProjectStore.HISTORY)) return false;
+        if (backup(name) || name.equals(ProjectStore.HISTORY) || name.equals(".module-backups")) return false;
         if (mode == Mode.SNAPSHOT) return true;
         return path.equals("project_info.json") || path.equals("code.lua") || path.equals("code.cpp")
                 || path.equals("code.json") || path.equals("modules")
@@ -37,6 +37,7 @@ final class ProjectArchive {
     private static void walk(File dir, Mode mode, String prefix, Visit visit, int depth) throws IOException {
         if (depth > 128) throw new IOException("项目目录层级过深");
         for (File child : ProjectStore.children(dir)) {
+             if (mode == Mode.SHARE && child.isHidden()) continue;
             String path = prefix + child.getName();
             if (!include(path, mode)) continue;
             visit.accept(child, path);

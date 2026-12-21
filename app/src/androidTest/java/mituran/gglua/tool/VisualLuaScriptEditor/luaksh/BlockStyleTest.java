@@ -429,7 +429,6 @@ public class BlockStyleTest {
             }
             host.onActivity(a -> ((mituran.gglua.tool.ProjectFragment)a.getSupportFragmentManager()
                     .findFragmentById(R.id.fragment_container)).previewImport(android.net.Uri.fromFile(zip)));
-            androidx.test.espresso.Espresso.onIdle();
             long deadline = android.os.SystemClock.uptimeMillis() + 5000;
             while (true) {
                 try { check("GGtool/project/星图", false); break; }
@@ -453,6 +452,16 @@ public class BlockStyleTest {
             });
             check("成绩统计", false);
             capture("projects");
+            tap(R.id.project_filter);
+            check("类型 · C++", true);
+            check("计时器", false);
+            tap(R.id.project_batch);
+            check("全选", true);
+            check("下一步", true);
+            check("设置分组", false);
+            capture("batchActions");
+            tap(R.id.sheet_close);
+            tap(R.id.project_filter);
             tap(R.id.btn_manage_top);
             check("项目工具", false);
             capture("projectTools");

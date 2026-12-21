@@ -59,7 +59,11 @@ public class ProjectStoreTest {
     @Test public void versionsAreReversibleAndNeverRecursive() throws Exception {
         String id = ProjectStore.key(project);
         File entry = new File(project,"code.lua");
+        File module = LuaModules.create(project,"lib");
+        LuaDocument document = new LuaDocument(module,root.newFolder());
+        File manual = document.backup("library",true);
         File initial = ProjectVersions.snapshot(project);
+        assertFalse(new File(initial,".module-backups").exists());
         LuaDocument.write(entry,"return 42");
         LuaDocument.write(new File(project,"modules/api.lua"),"return true");
         LuaDocument.write(new File(project,"code_backup_123.lua"),"old");
@@ -69,6 +73,7 @@ public class ProjectStoreTest {
         ProjectVersions.restore(store,project,initial);
         assertEquals("return 1",LuaDocument.read(entry));
         assertEquals(id,ProjectStore.key(project));
+        assertEquals("library",LuaDocument.read(manual));
         assertFalse(new File(project,"modules/api.lua").exists());
         assertTrue(new File(project,"code_backup_123.lua").isFile());
         List<File> snapshots = ProjectVersions.list(project);

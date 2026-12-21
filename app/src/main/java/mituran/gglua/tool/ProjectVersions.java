@@ -109,6 +109,12 @@ final class ProjectVersions {
                 if (f.isFile() && ProjectArchive.backup(f.getName()))
                     SafeFileWriter.copyAtomic(f,new File(staging,f.getName()));
             }
+            File backups = new File(project,".module-backups");
+            if (backups.isDirectory()) {
+                File saved = new File(staging,".module-backups");
+                ProjectStore.ensure(saved);
+                ProjectArchive.copy(backups,saved,ProjectArchive.Mode.BACKUP);
+            }
             ProjectStore.setKey(staging,ProjectStore.key(project));
             // A failed swap or process interruption leaves the original accessible in the recycle bin.
             File original = store.recycle(project);

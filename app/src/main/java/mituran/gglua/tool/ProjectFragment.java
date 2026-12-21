@@ -302,7 +302,7 @@ public class ProjectFragment extends Fragment {
         String[] options = {"新建项目", "导入 Lua 或 ZIP", "插件管理", "模板管理", "回收站"};
 
 
-        AlertDialog.Builder builder = new SheetBuilder(requireContext()).icons(R.drawable.bp_plus, R.drawable.bp_fileinput, R.drawable.bp_puzzle, R.drawable.bp_filecode);
+        AlertDialog.Builder builder = new SheetBuilder(requireContext()).icons(R.drawable.bp_plus, R.drawable.bp_fileinput, R.drawable.bp_puzzle, R.drawable.bp_filecode, R.drawable.bp_trash2);
         builder.setTitle("项目工具")
                 .setItems(options, (dialog, which) -> projectAction(which))
                 .show();
@@ -609,7 +609,8 @@ public class ProjectFragment extends Fragment {
             if (chosen.isEmpty()) { toast("请先选择项目"); return; }
             dialog.dismiss();
             String title = "已选 " + chosen.size() + " 个项目";
-            new SheetBuilder(requireContext()).setTitle(title)
+            new SheetBuilder(requireContext()).icons(R.drawable.bp_copy, R.drawable.bp_network,
+                    R.drawable.bp_archive, R.drawable.bp_trash2).setTitle(title)
                     .setItems(new String[]{"复制项目","设置分组","完整备份","移入回收站"},(d,i) -> {
                         if (i == 0) bulk(chosen,"复制项目", p -> ProjectInfo.copy(store,p.dir()));
                         if (i == 1) classify(chosen);
@@ -723,13 +724,11 @@ public class ProjectFragment extends Fragment {
     }
 
     private void showManageDialog(ProjectItem item) {
-        // 使用 BottomSheetDialog 创建底部弹窗
         android.app.Dialog bottomSheetDialog = new android.app.Dialog(requireContext(), R.style.BlueprintDialog);
         bottomSheetDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         View bottomSheetView = LayoutInflater.from(getContext())
                 .inflate(R.layout.dialog_project_manage, null);
 
-        // 获取弹窗中的各个选项视图
         LinearLayout renameOption = bottomSheetView.findViewById(R.id.option_rename);
         LinearLayout shareOption = bottomSheetView.findViewById(R.id.option_share);
         LinearLayout exportOption = bottomSheetView.findViewById(R.id.option_export);
@@ -755,10 +754,8 @@ public class ProjectFragment extends Fragment {
             bottomSheetDialog.dismiss();
             bulk(Collections.singletonList(item),"复制项目", p -> ProjectInfo.copy(store,p.dir()));
         });
-        // 设置项目标题
         projectTitle.setText(item.getTitle());
 
-        // 根据置顶状态更新文字和图标
         if (item.pinned) {
             tvPinText.setText("取消置顶");
             ivPinIcon.setColorFilter(requireContext().getColor(R.color.accent_blue));
@@ -922,13 +919,22 @@ public class ProjectFragment extends Fragment {
 
     private void confirmPurge(File item) {
         File privateRoot = requireContext().getNoBackupFilesDir();
+        SharedPreferences recent = preferences();
+        SharedPreferences positions = requireContext().getSharedPreferences("lua_positions",0);
         new SheetBuilder(requireContext()).destructive().setTitle("永久删除项目")
                 .setMessage("“" + item.getName() + "”的代码和所有版本将彻底删除，无法撤销。")
                 .setNegativeButton("取消",null)
                 .setPositiveButton("永久删除",(d,i) -> task("永久删除", () -> {
                     String key = ProjectStore.key(item);
                     store.purge(item);
-                    java.nio.file.Files.deleteIfExists(new File(privateRoot, "lua-drafts/" + key + ".lua").toPath());
+                    recent.edit().remove("opened." + key).apply();
+                    SharedPreferences.Editor edit = positions.edit();
+                    for (String id : positions.getAll().keySet())
+                        if (id.startsWith(key + ".") || id.startsWith(key + "-")) edit.remove(id);
+                    edit.apply();
+                    File[] drafts = new File(privateRoot,"lua-drafts").listFiles((dir,name) ->
+                            name.equals(key + ".lua") || (name.startsWith(key + "-") && name.endsWith(".lua")));
+                    if (drafts != null) for (File draft : drafts) java.nio.file.Files.deleteIfExists(draft.toPath());
                     return "已永久删除";
                 },this::toast)).show();
     }
