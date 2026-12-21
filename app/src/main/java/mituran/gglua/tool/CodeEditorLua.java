@@ -87,6 +87,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private LinearLayout symbolContainer;
 
     private LuaDiagnostics diagnostics;
+    private LuaNavigation navigation;
     private LuaFunctionSearchPopup searchPopup;
     private List<Template> templates;
 
@@ -99,8 +100,8 @@ public class CodeEditorLua extends AppCompatActivity {
     private LuaEngine luaEngine;
 
     private String[] symbols = {
-            ",", ".","-","(",  "[", "{", "=", "<", ">",
-            "Tab", "+",  "*", "/", "%", "^", "..", ":",")", "]", "}"
+            ",", ".", "Tab", "←", "→", "↑", "↓", "缩进", "减缩进", "--", "-","(",  "[", "{", "=", "<", ">",
+            "+",  "*", "/", "%", "^", "..", ":",")", "]", "}"
     };
 
     @Override
@@ -181,6 +182,10 @@ public class CodeEditorLua extends AppCompatActivity {
         initSymbolBar();
         initTemplates();
         diagnostics = new LuaDiagnostics(this, codeEditor);
+        navigation = new LuaNavigation(this, codeEditor, diagnostics);
+        codeEditor.setHighlightBracketPair(true);
+        codeEditor.getProps().highlightMatchingDelimiters = true;
+        codeEditor.getProps().boldMatchingDelimiters = true;
         searchPopup = new LuaFunctionSearchPopup(this);
 
         logTextView = findViewById(R.id.log_text_view);
@@ -366,6 +371,15 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void insertSymbol(String symbol) {
+        switch (symbol) {
+            case "←": codeEditor.moveSelection(io.github.rosemoe.sora.widget.SelectionMovement.LEFT); return;
+            case "→": codeEditor.moveSelection(io.github.rosemoe.sora.widget.SelectionMovement.RIGHT); return;
+            case "↑": codeEditor.moveSelection(io.github.rosemoe.sora.widget.SelectionMovement.UP); return;
+            case "↓": codeEditor.moveSelection(io.github.rosemoe.sora.widget.SelectionMovement.DOWN); return;
+            case "缩进": codeEditor.indentSelection(); return;
+            case "减缩进": codeEditor.unindentSelection(); return;
+            case "--": LuaLineActions.apply(codeEditor, LuaLineActions.Action.COMMENT); return;
+        }
         if ("Tab".equals(symbol)) {
             if (codeEditor.getSnippetController().isInSnippet()) codeEditor.getSnippetController().shiftToNextTabStop();
             else codeEditor.indentOrCommitTab();
@@ -401,6 +415,12 @@ public class CodeEditorLua extends AppCompatActivity {
         PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑");
 
         popupMenu.getMenu().add(0, 1, 0, "全选");
+        popupMenu.getMenu().add(0, 2, 0, "函数大纲");
+        popupMenu.getMenu().add(0, 3, 0, "跳转到定义");
+        popupMenu.getMenu().add(0, 4, 0, "折叠浏览");
+        SubMenu lines = popupMenu.getMenu().addSubMenu(0, 5, 0, "行操作");
+        String[] actions = {"切换注释", "复制当前行", "删除行", "上移一行", "下移一行"};
+        for (int i = 0; i < actions.length; i++) lines.add(0, 20 + i, i, actions[i]);
         popupMenu.getMenu().add(0, 7, 0, "跳转到行");
         popupMenu.getMenu().add(0, 8, 0, "格式化代码");
         popupMenu.getMenu().add(0, 9, 0, "语法检查");
@@ -409,6 +429,12 @@ public class CodeEditorLua extends AppCompatActivity {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
                 switch (item.getItemId()) {
+                    case 2: navigation.outline(); break;
+                    case 3: navigation.definition(); break;
+                    case 4: navigation.folds(); break;
+                    case 20: case 21: case 22: case 23: case 24:
+                        LuaLineActions.apply(codeEditor, LuaLineActions.Action.values()[item.getItemId() - 20]);
+                        break;
                     case 1:
                         codeEditor.selectAll();
                         break;

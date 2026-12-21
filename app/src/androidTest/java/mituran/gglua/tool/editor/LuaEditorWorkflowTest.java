@@ -53,6 +53,22 @@ public class LuaEditorWorkflowTest {
         }
     }
 
+    @Test public void multiLineCommentsAreReversible() throws Exception {
+        String source = "alpha\n  beta\ngamma";
+        try (ActivityScenario<CodeEditorLua> s = launch(source)) {
+            s.onActivity(a -> {
+                CodeEditor e = editor(a);
+                e.setSelectionRegion(0, 0, 2, 0);
+                ArrayList<View> keys = new ArrayList<>();
+                a.findViewById(R.id.symbol_container).findViewsWithText(keys, "--", View.FIND_VIEWS_WITH_TEXT);
+                keys.get(0).performClick();
+                assertEquals("-- alpha\n  -- beta\ngamma", e.getText().toString());
+                keys.get(0).performClick();
+                assertEquals(source, e.getText().toString());
+            });
+        }
+    }
+
     @Test public void dirtyUndoAndSave() throws Exception {
         try (ActivityScenario<CodeEditorLua> s = launch("a=1")) {
             s.onActivity(a -> {
