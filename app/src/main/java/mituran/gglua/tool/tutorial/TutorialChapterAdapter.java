@@ -27,7 +27,7 @@ public class TutorialChapterAdapter extends RecyclerView.Adapter<TutorialChapter
         this.chapters = chapters;
         this.listener = listener;
         for (TutorialChapter chapter : chapters) {
-            String content = chapter.getContent().replaceAll("data:image/[^)]*", "");
+            String content = chapter.getContent().replaceAll("!\\[([^\\]]*)\\]\\(asset://[^)]*\\)", "$1");
             index.add((chapter.getTitle() + "\n" + content).toLowerCase(java.util.Locale.ROOT));
         }
         filter("");

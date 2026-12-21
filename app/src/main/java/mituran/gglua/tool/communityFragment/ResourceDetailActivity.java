@@ -34,6 +34,7 @@ import io.noties.markwon.image.ImagesPlugin;
 import io.noties.markwon.html.HtmlPlugin;
 import io.noties.markwon.linkify.LinkifyPlugin;
 import mituran.gglua.tool.R;
+import mituran.gglua.tool.tutorial.MarkdownPreview;
 import mituran.gglua.tool.util.HttpHelper;
 
 public class ResourceDetailActivity extends AppCompatActivity {
@@ -51,7 +52,7 @@ public class ResourceDetailActivity extends AppCompatActivity {
     private TextView detailAuthor, detailDate, detailDesc;
     private ProgressBar mdLoading;
     private TextView mdError;
-    private TextView markdownView;
+    private MarkdownPreview markdownView;
     private TextView downloadBtn;
     private TextView priceLabel, sizeBottom;
 
@@ -366,14 +367,11 @@ public class ResourceDetailActivity extends AppCompatActivity {
         });
     }
 
-    /**
-     * 渲染Markdown到TextView
-     */
     private void renderMarkdown(String mdContent) {
         mdLoading.setVisibility(View.GONE);
         mdError.setVisibility(View.GONE);
         markdownView.setVisibility(View.VISIBLE);
-        markwon.setMarkdown(markdownView, mdContent);
+        markdownView.render(this, markwon, markwon.parse(mdContent), mdContent);
     }
 
     /**

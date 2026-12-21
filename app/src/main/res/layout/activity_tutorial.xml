@@ -197,14 +197,11 @@
                 android:background="@color/white"
                 android:scrollbars="none"
                 android:paddingEnd="20dp">
-                <TextView
-                    android:id="@+id/content_text"
+                <mituran.gglua.tool.tutorial.MarkdownPreview
+                    android:id="@+id/tutorial_preview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:padding="16dp"
-                    android:textSize="16sp"
-                    android:textColor="@color/ink"
-                    android:lineSpacingMultiplier="1.25" />
+                    android:padding="16dp" />
             </ScrollView>
             <!-- 可拖动的滚动条 -->
             <mituran.gglua.tool.DraggableScrollBar

@@ -288,14 +288,11 @@
                 android:textSize="16sp"
                 android:lineSpacingExtra="5dp"
                 android:paddingVertical="10dp" />
-            <TextView
+            <mituran.gglua.tool.tutorial.MarkdownPreview
                 android:id="@+id/detail_markdown_view"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
-                android:textColor="@color/ink"
-                android:textSize="16sp"
-                android:lineSpacingExtra="5dp"
                 android:paddingVertical="10dp" />
         </LinearLayout>
     </ScrollView>

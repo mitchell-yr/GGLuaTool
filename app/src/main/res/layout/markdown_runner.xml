@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginVertical="14dp"
+    android:background="@drawable/practice_panel"
+    android:orientation="vertical"
+    android:padding="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawableStart="@drawable/bp_squareterminal"
+            android:drawablePadding="8dp"
+            android:gravity="center_vertical"
+            android:text="运行器"
+            android:textColor="@color/ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:text="Lua"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/practice_reset"
+            style="@style/BpLink"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="还原示例"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/practice_source"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/blue_wash"
+        android:fontFamily="monospace"
+        android:gravity="top|start"
+        android:hint="在这里输入 Lua 代码"
+        android:imeOptions="flagNoExtractUi"
+        android:inputType="textMultiLine|textNoSuggestions"
+        android:lineSpacingExtra="4dp"
+        android:minLines="4"
+        android:padding="14dp"
+        android:scrollbars="vertical"
+        android:textColor="@color/ink"
+        android:textColorHint="@color/muted"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/practice_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/practice_run"
+            style="@style/BpPrimary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="88dp"
+            android:text="运行" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/practice_output"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:lineSpacingExtra="3dp"
+        android:paddingHorizontal="14dp"
+        android:paddingBottom="14dp"
+        android:textIsSelectable="true"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</LinearLayout>

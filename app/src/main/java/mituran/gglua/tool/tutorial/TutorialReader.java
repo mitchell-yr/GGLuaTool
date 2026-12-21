@@ -2,8 +2,8 @@ package mituran.gglua.tool.tutorial;
 
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.NoCopySpan;
 import android.text.Spannable;
-import android.text.SpannableString;
 import android.text.TextWatcher;
 import android.text.style.BackgroundColorSpan;
 import android.view.View;
@@ -30,12 +30,12 @@ final class TutorialReader {
     private final List<TutorialChapter> chapters;
     private final Markwon markdown;
     private final View directory, body, findBar, previous, next;
-    private final TextView text, counter;
+    private final MarkdownPreview preview;
+    private final TextView counter;
     private final EditText query, find;
     private final Toolbar toolbar;
     private final ScrollView scroll;
-    private final ArrayList<Integer> hits = new ArrayList<>();
-    private CharSequence rendered;
+    private final ArrayList<Hit> hits = new ArrayList<>();
     private int current, selected;
 
     TutorialReader(AppCompatActivity host, String title, List<TutorialChapter> chapters,
@@ -45,7 +45,7 @@ final class TutorialReader {
         this.markdown = markdown;
         directory = host.findViewById(R.id.nav_view);
         body = host.findViewById(R.id.reader_body);
-        text = host.findViewById(R.id.content_text);
+        preview = host.findViewById(R.id.tutorial_preview);
         scroll = host.findViewById(R.id.scroll_view);
         DraggableScrollBar thumb = host.findViewById(R.id.draggable_scrollbar);
         scroll.post(() -> thumb.attachToScrollView(scroll));
@@ -57,7 +57,11 @@ final class TutorialReader {
         find = host.findViewById(R.id.search_input);
         toolbar.inflateMenu(R.menu.menu_tutorial);
         toolbar.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == R.id.action_search) {
+            if (item.getItemId() == R.id.action_practice) {
+                hideFind();
+                View panel = preview.practice();
+                panel.post(() -> scroll.smoothScrollTo(0, Math.max(0, panel.getTop() - preview.getPaddingTop())));
+            } else if (item.getItemId() == R.id.action_search) {
                 findBar.setVisibility(View.VISIBLE);
                 find.requestFocus();
                 find.post(() -> host.getSystemService(InputMethodManager.class).showSoftInput(find, 0));
@@ -131,6 +135,7 @@ final class TutorialReader {
 
     private void showIndex() {
         hideFind();
+        preview.stop();
         body.setVisibility(View.GONE);
         directory.setVisibility(View.VISIBLE);
     }
@@ -143,8 +148,8 @@ final class TutorialReader {
         body.setVisibility(View.VISIBLE);
         toolbar.setTitle(chapters.get(i).getTitle());
         toolbar.setSubtitle("第 " + (i + 1) + " 章  /  共 " + chapters.size() + " 章");
-        markdown.setMarkdown(text, chapters.get(i).getContent());
-        rendered = text.getText();
+        String content = chapters.get(i).getContent();
+        preview.render(host, markdown, markdown.parse(content), content);
         ((View) previous.getParent()).setVisibility(chapters.size() > 1 ? View.VISIBLE : View.GONE);
         previous.setEnabled(i > 0);
         next.setEnabled(i + 1 < chapters.size());
@@ -163,25 +168,55 @@ final class TutorialReader {
         highlight(find.getText().toString());
     }
 
+    private static final class Highlight extends BackgroundColorSpan implements NoCopySpan {
+        Highlight(int color) { super(color); }
+    }
+
+    private static final class Hit {
+        final TextView view;
+        final int start, end;
+
+        Hit(TextView view, Matcher match) {
+            this.view = view;
+            start = match.start();
+            end = match.end();
+        }
+    }
+
     private void highlight(String key) {
-        if (rendered == null) return;
         hits.clear();
         counter.setText("");
-        if (key.isEmpty()) { text.setText(rendered); return; }
-        SpannableString highlighted = new SpannableString(rendered);
-        Matcher match = Pattern.compile(Pattern.quote(key), Pattern.CASE_INSENSITIVE).matcher(rendered);
-        while (match.find()) {
-            int color = hits.size() == selected ? 0xff94baff : 0xffe1ebff;
-            hits.add(match.start());
-            highlighted.setSpan(new BackgroundColorSpan(color), match.start(), match.end(),
+        Pattern pattern = Pattern.compile(Pattern.quote(key), Pattern.CASE_INSENSITIVE);
+        for (TextView view : preview.searchableText()) {
+            if (!(view.getText() instanceof Spannable)) {
+                if (key.isEmpty()) continue;
+                view.setText(view.getText(), TextView.BufferType.SPANNABLE);
+            }
+            Spannable text = (Spannable) view.getText();
+            for (Highlight span : text.getSpans(0, text.length(), Highlight.class)) text.removeSpan(span);
+            if (key.isEmpty()) continue;
+            Matcher match = pattern.matcher(text);
+            while (match.find()) hits.add(new Hit(view, match));
+        }
+        if (key.isEmpty()) return;
+        if (selected >= hits.size()) selected = 0;
+        for (int i = 0; i < hits.size(); i++) {
+            Hit hit = hits.get(i);
+            int color = i == selected ? 0xff94baff : 0xffe1ebff;
+            ((Spannable) hit.view.getText()).setSpan(new Highlight(color), hit.start, hit.end,
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        text.setText(highlighted);
         counter.setText(hits.isEmpty() ? "0/0" : (selected + 1) + "/" + hits.size());
-        text.post(() -> {
-            if (hits.isEmpty() || text.getLayout() == null) return;
-            int line = text.getLayout().getLineForOffset(hits.get(selected));
-            scroll.smoothScrollTo(0, Math.max(0, text.getLayout().getLineTop(line) - scroll.getHeight() / 3));
+        preview.post(() -> {
+            if (hits.isEmpty()) return;
+            Hit hit = hits.get(selected);
+            TextView view = hit.view;
+            if (view.getLayout() == null) return;
+            int line = view.getLayout().getLineForOffset(Math.min(hit.start, view.length()));
+            android.graphics.Rect rect = new android.graphics.Rect();
+            rect.top = view.getTotalPaddingTop() + view.getLayout().getLineTop(line);
+            preview.offsetDescendantRectToMyCoords(view, rect);
+            scroll.smoothScrollTo(0, Math.max(0, rect.top - scroll.getHeight() / 3));
         });
     }
 }

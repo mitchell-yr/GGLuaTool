@@ -3,12 +3,18 @@ package mituran.gglua.tool;
 // Markdown文档查看器
 
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import mituran.gglua.tool.R;
+import org.commonmark.node.Node;
+import io.noties.markwon.Markwon;
+import io.noties.markwon.html.HtmlPlugin;
+import io.noties.markwon.image.ImagesPlugin;
+import io.noties.markwon.linkify.LinkifyPlugin;
+import mituran.gglua.tool.tutorial.MarkdownPreview;
 
 public class MarkdownViewerActivity extends AppCompatActivity {
     private WebView webView;
@@ -28,6 +34,20 @@ public class MarkdownViewerActivity extends AppCompatActivity {
             getSupportActionBar().setTitle(title);
         }
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+
+        // Interactive documents stay entirely native. No JavaScript bridge is exposed to plugins.
+        if (content != null) {
+            Markwon markdown = Markwon.builder(this).usePlugin(ImagesPlugin.create())
+                    .usePlugin(HtmlPlugin.create()).usePlugin(LinkifyPlugin.create()).build();
+            Node document = markdown.parse(content);
+            if (MarkdownPreview.hasRunner(document)) {
+                findViewById(R.id.webview).setVisibility(View.GONE);
+                findViewById(R.id.practice_scroll).setVisibility(View.VISIBLE);
+                MarkdownPreview preview = findViewById(R.id.plugin_preview);
+                preview.render(this, markdown, document, content);
+                return;
+            }
+        }
 
         webView = findViewById(R.id.webview);
         webView.setWebViewClient(new WebViewClient());

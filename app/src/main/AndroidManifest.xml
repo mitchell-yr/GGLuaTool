@@ -53,6 +53,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <service
+            android:name=".tutorial.PracticeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":practice" />
         <activity android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

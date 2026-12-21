@@ -71,6 +71,17 @@ public class GGFunctionDocumentViewActivity extends AppCompatActivity {
 
 反复试验运行的脚本的效果，将使您更容易理解底层的关键思想和概念，然后根据自己的需要回头阅读文档的相关内容。
 
+### 动手练习
+
+修改下面的名字，点「运行」查看输出。也可以点章节顶部的「运行器」随时练习。
+
+```lua runner
+local name = "Lua"
+print("你好，" .. name .. "！")
+```
+
+练习在本地运行。`gg.alert` 和 `gg.toast` 会把消息写到输出区，其他 GG 接口需要在对应环境中使用。
+
 你们也可能想要阅读 Lua 文档，并在 GameGuardian 论坛开始提问。
 
 ### 列出所有 API 方法
@@ -124,7 +135,9 @@ int alert(
 **返回值：** 对话框取消返回值 0，选择 positive 按钮返回值 1，选择 negative 按钮返回值 2，选择 neutral 按钮返回值 3。
 
 **使用例子：**
-```lua
+练习时，提示内容会显示在输出区，`gg.alert` 模拟点击第一个按钮并返回 1。
+
+```lua runner
 gg.alert("script ended") -- 只显示一个 ok 按钮
 gg.alert("script ended", "Yes") -- 最右边只显示一个 yes 按钮
 gg.alert('A or B?', 'A', 'B') -- 从左至右显示按钮 B，显示按钮 A
@@ -1237,7 +1250,9 @@ toast(
 - `fast`：短时间内，显示一段提示信息
 
 **例子代码：**
-```lua
+练习时，提示内容会显示在输出区。
+
+```lua runner
 gg.toast('This is toast')
 -- Show text notification for a long period of time
 
