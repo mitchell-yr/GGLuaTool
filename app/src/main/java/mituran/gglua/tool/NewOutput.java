@@ -23,6 +23,10 @@ final class NewOutput {
     }
 
     static File publish(File directory, String name, String suffix, Writer writer) throws IOException {
+        return publish(directory, name, suffix, Long.MAX_VALUE, writer);
+    }
+
+    static File publish(File directory, String name, String suffix, long limit, Writer writer) throws IOException {
         File target = new File(directory, filename(name, suffix));
         if (!directory.isDirectory()) throw new IOException("输出目录不存在");
         if (target.exists()) throw new IOException("同名文件已存在，请更改文件名");
@@ -38,6 +42,7 @@ final class NewOutput {
                 out.getFD().sync();
             }
             if (temp.length() == 0) throw new IOException("没有生成文件内容");
+            if (temp.length() > limit) throw new IOException("压缩包超出可导入大小");
             Files.move(temp.toPath(), target.toPath());
             return target;
         } finally {

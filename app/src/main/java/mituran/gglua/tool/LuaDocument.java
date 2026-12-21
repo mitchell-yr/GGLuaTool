@@ -9,7 +9,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.Locale;
-import java.util.UUID;
 
 import mituran.gglua.tool.storage.SafeFileWriter;
 
@@ -24,7 +23,7 @@ final class LuaDocument {
 
     LuaDocument(File source, File privateDir) throws IOException {
         this.source = source;
-        key = UUID.nameUUIDFromBytes(source.getCanonicalPath().getBytes(StandardCharsets.UTF_8)).toString();
+        key = ProjectStore.key(source.getParentFile());
         draft = new File(privateDir, "lua-drafts/" + key + ".lua");
         saved = read(source);
     }
