@@ -4,9 +4,10 @@ import android.os.Bundle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.List;
-import java.util.Set;
+
 
 import io.github.rosemoe.sora.lang.Language;
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager;
@@ -28,6 +29,8 @@ import io.github.rosemoe.sora.widget.component.EditorAutoCompletion;
 public final class LuaCompletionLanguage implements Language {
 
     private final TextMateLanguage delegate;
+    private static final Pattern MEMBER = Pattern.compile(
+            "(?<![\\p{L}\\d_.:])([\\p{L}_][\\p{L}\\d_]*)\\s*[.:]\\s*([\\p{L}\\d_]*)$");
 
     public LuaCompletionLanguage(TextMateLanguage delegate) {
         if (delegate == null) throw new IllegalArgumentException("TextMate language is required");
@@ -50,58 +53,57 @@ public final class LuaCompletionLanguage implements Language {
                                     CompletionPublisher publisher, Bundle extraArguments)
             throws CompletionCancelledException {
         String line = content.getLine(position.line);
+        String before = line.substring(0, position.column);
+        Matcher member = MEMBER.matcher(before);
+        boolean qualified = member.find();
         LuaCompletionCatalog.Query query = LuaCompletionCatalog.query(line, position.column);
-        if (query == null) return;
-        if (query.library.isEmpty()) {
-            // TextMate does not always index local variable declarations.
-            // Merge nearby Lua identifiers with its keyword list before publishing a single result.
-            List<CompletionItem> items = delegate.getAutoCompleter().createCompletionItemList(
-                    query.prefix, (prefix, names) -> collectNames(content, position, prefix, names, publisher));
-            items.sort(Comparator.comparingInt(item -> rank(item, query.prefix)));
-            publisher.addItems(items);
-            publisher.updateList();
-            return;
+        if (!qualified && query == null) return;
+        String prefix = qualified ? member.group(2) : query.prefix;
+        StringBuilder source = new StringBuilder();
+        for (int i = 0; i < position.line; i++) {
+            publisher.checkCancelled();
+            source.append(content.getLine(i)).append('\n');
         }
-
+        source.append(before);
+        LuaStructure scope = new LuaStructure(source.toString());
+        if (!scope.inCode()) return;
         publisher.checkCancelled();
-        List<LuaCompletionCatalog.Entry> matches = query.members();
-        List<CompletionItem> items = new ArrayList<>(matches.size());
-        for (LuaCompletionCatalog.Entry entry : matches) {
-            LuaMemberCompletionItem item = new LuaMemberCompletionItem(entry);
-            item.prefixLength = query.prefix.length();
-            items.add(item);
+        List<CompletionItem> items = new ArrayList<>();
+        if (qualified) {
+            for (LuaCompletionCatalog.Entry entry : scope.members(member.group(1), prefix)) {
+                items.add(memberItem(entry, prefix));
+            }
+            String priority = scope.priority();
+            if (!priority.isEmpty()) items.sort(Comparator.comparingInt(
+                    item -> item.label.toString().startsWith(priority) ? 0 : 1));
+        } else {
+            for (LuaCompletionCatalog.Entry entry : scope.names(prefix)) {
+                items.add(memberItem(entry, prefix));
+            }
+            for (String name : LuaCompletionCatalog.luaWords()) {
+                if (name.regionMatches(true, 0, prefix, 0, prefix.length())
+                        && items.stream().noneMatch(item -> name.contentEquals(item.label))) {
+                    items.add(memberItem(LuaBuiltins.global(name), prefix));
+                }
+            }
+            LuaSnippets.add(items, prefix);
+            items.sort(Comparator.comparingInt(item -> rank(item, prefix)));
         }
         publisher.setUpdateThreshold(0);
         publisher.addItems(items);
         publisher.updateList();
     }
 
-    private static void collectNames(ContentReference content, CharPosition cursor, String prefix,
-                                     List<String> output, CompletionPublisher publisher) {
-        Set<String> matches = new LinkedHashSet<>();
-        // Bound work on large scripts and skip very long lines of generated code.
-        int remaining = 65536;
-        int lines = content.getLineCount();
-        int steps = Math.min(1001, lines * 2);
-        for (int step = 0; step < steps && remaining > 0 && matches.size() < 64; step++) {
-            int line = cursor.line + (step % 2 == 0 ? step / 2 : -(step + 1) / 2);
-            if (line < 0 || line >= lines) continue;
-            publisher.checkCancelled();
-            int length = content.getColumnCount(line);
-            if (length > 8192) {
-                remaining -= 8192;
-                continue;
-            }
-            remaining -= length + 1;
-            LuaCompletionCatalog.scanLine(content.getLine(line),
-                    line == cursor.line ? cursor.column : -1, prefix, matches);
-        }
-        output.addAll(matches);
+    private static CompletionItem memberItem(LuaCompletionCatalog.Entry entry, String prefix) {
+        LuaMemberCompletionItem item = new LuaMemberCompletionItem(entry);
+        item.prefixLength = prefix.length();
+        return item;
     }
 
     private static int rank(CompletionItem item, String prefix) {
         String label = item.label.toString();
         if (label.equals(prefix)) return 0;
+        if (item instanceof io.github.rosemoe.sora.lang.completion.SimpleSnippetCompletionItem) return 2;
         if (!label.regionMatches(true, 0, prefix, 0, prefix.length())) return 4;
         LuaCompletionCatalog.Entry entry = LuaBuiltins.global(label);
         if (entry != null && entry.kind == LuaCompletionCatalog.Kind.KEYWORD) {
@@ -154,7 +156,8 @@ public final class LuaCompletionLanguage implements Language {
         private LuaMemberCompletionItem(LuaCompletionCatalog.Entry entry) {
             super(entry.label, entry.detail);
             this.entry = entry;
-            this.kind = entry.callable ? CompletionItemKind.Function : CompletionItemKind.Constant;
+            this.kind = entry.kind == LuaCompletionCatalog.Kind.KEYWORD ? CompletionItemKind.Keyword :
+                    entry.callable ? CompletionItemKind.Function : CompletionItemKind.Constant;
             this.sortText = entry.callable ? "0_" + entry.label : "1_" + entry.label;
         }
 

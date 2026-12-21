@@ -30,7 +30,7 @@ public final class LuaCompletionCatalog {
             "POINTER_NO", "POINTER_READ_ONLY", "POINTER_WRITABLE",
             "POINTER_EXECUTABLE", "POINTER_EXECUTABLE_WRITABLE", "DUMP_SKIP_SYSTEM_LIBS",
             "ASM_ARM", "ASM_THUMB", "ASM_ARM64",
-            "VERSION", "VERSION_INT", "BUILD", "PACKAGE", "FILES_DIR", "CACHE_DIR",
+            "ANDROID_SDK_INT", "VERSION", "VERSION_INT", "BUILD", "PACKAGE", "FILES_DIR", "CACHE_DIR",
             "EXT_FILES_DIR", "EXT_CACHE_DIR", "EXT_STORAGE"
     };
 
@@ -66,6 +66,49 @@ public final class LuaCompletionCatalog {
         signatures.put("bytes", "text, encoding = 'UTF-8'");
         signatures.put("require", "version = nil, build = 0");
         signatures.put("makeRequest", "url, headers = {}, data = nil");
+        // https://docs.gameguardian.net/classgg.html
+        signatures.put("allocatePage", "mode = gg.PROT_READ | gg.PROT_EXEC, address = 0");
+        signatures.put("copyMemory", "from, to, bytes");
+        signatures.put("disasm", "type, address, opcode");
+        signatures.put("dumpMemory", "from, to, dir, flags = nil");
+        signatures.put("getRangesList", "filter = ''");
+        signatures.put("isPackageInstalled", "pkg");
+        signatures.put("saveVariable", "variable, filename");
+        signatures.put("unrandomizer", "qword = nil, qincr = nil, double_ = nil, dincr = nil");
+        signatures.put("setVisible", "visible");
+        signatures.put("removeResults", "results");
+        signatures.put("loadResults", "results");
+        signatures.put("getValuesRange", "values");
+        signatures.put("gotoAddress", "address");
+        signatures.put("timeJump", "time");
+        signatures.put("setSpeed", "speed");
+        signatures.put("loadList", "file, flags = 0");
+        signatures.put("saveList", "file, flags = 0");
+        signatures.put("addListItems", "items");
+        signatures.put("removeListItems", "items");
+        signatures.put("numberFromLocale", "num");
+        signatures.put("numberToLocale", "num");
+        signatures.put("clearList", "");
+        signatures.put("clearResults", "");
+        signatures.put("getActiveTab", "");
+        signatures.put("getFile", "");
+        signatures.put("getLine", "");
+        signatures.put("getListItems", "");
+        signatures.put("getLocale", "");
+        signatures.put("getSelectedElements", "");
+        signatures.put("getSelectedListItems", "");
+        signatures.put("getSelectedResults", "");
+        signatures.put("getSpeed", "");
+        signatures.put("hideUiButton", "");
+        signatures.put("isClickedUiButton", "");
+        signatures.put("isProcessPaused", "");
+        signatures.put("isVisible", "");
+        signatures.put("processKill", "");
+        signatures.put("processPause", "");
+        signatures.put("processResume", "");
+        signatures.put("processToggle", "");
+        signatures.put("showUiButton", "");
+        signatures.put("skipRestoreState", "");
         SIGNATURES = Collections.unmodifiableMap(signatures);
 
         Map<String, String> snippets = new HashMap<>();
@@ -101,7 +144,7 @@ public final class LuaCompletionCatalog {
                 if (type == CodeBlockType.GG_GET_SELECTED_LIST_ITEMS) summary = "已选列表项";
                 String call = signature == null ? null : displayName + "(" + signature + ")";
                 members.add(new Entry(name, snippet, summary, call,
-                        "函数 · " + (call == null ? displayName : call), Kind.FUNCTION, functionCursor(name, snippet)));
+                        "函数 · " + (call == null ? displayName : call), Kind.FUNCTION, "".equals(signature) ? snippet.length() : functionCursor(name, snippet)));
             }
         }
         for (String constant : GG_CONSTANTS) {
@@ -286,7 +329,7 @@ public final class LuaCompletionCatalog {
         return -1;
     }
 
-    public enum Kind { KEYWORD, MODULE, FUNCTION, CONSTANT }
+    public enum Kind { KEYWORD, MODULE, FUNCTION, CONSTANT, FIELD }
 
     public static final class Entry {
         public final Kind kind;

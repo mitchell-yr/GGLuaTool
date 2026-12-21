@@ -261,12 +261,9 @@ public class LuaCompletionPopupTest {
             scenario.onActivity(activity -> {
                 CodeEditor editor = activity.findViewById(R.id.editor);
                 editor.requestFocus();
-                if (initial.isEmpty()) {
-                    editor.setSelection(2, editor.getText().getColumnCount(2));
-                    editor.insertText("\n", 1);
-                } else {
-                    editor.setSelection(3, initial.length());
-                }
+                // Reading the source now preserves its trailing newline.
+                assertEquals(source + initial, editor.getText().toString());
+                editor.setSelection(3, initial.length());
                 if (keys == null) {
                     LinearLayout symbols = activity.findViewById(R.id.symbol_container);
                     assertTrue(symbols.getChildAt(1).performClick());

@@ -100,7 +100,7 @@ public class CodeEditorLua extends AppCompatActivity {
 
     private String[] symbols = {
             ",", ".","-","(",  "[", "{", "=", "<", ">",
-            "+",  "*", "/", "%", "^", "..", ":",")", "]", "}"
+            "Tab", "+",  "*", "/", "%", "^", "..", ":",")", "]", "}"
     };
 
     @Override
@@ -173,6 +173,7 @@ public class CodeEditorLua extends AppCompatActivity {
         }
         codeEditor.setPinLineNumber(true);
         EditorChrome.attach(this, codeEditor);
+        LuaHints.attach(codeEditor, findViewById(R.id.lua_parameter_hint));
 
         // 加载并应用保存的设置
         loadEditorSettings();
@@ -363,6 +364,11 @@ public class CodeEditorLua extends AppCompatActivity {
     }
 
     private void insertSymbol(String symbol) {
+        if ("Tab".equals(symbol)) {
+            if (codeEditor.getSnippetController().isInSnippet()) codeEditor.getSnippetController().shiftToNextTabStop();
+            else codeEditor.indentOrCommitTab();
+            return;
+        }
         codeEditor.insertText(symbol, symbol.length());
         switch (symbol) {
             case "(":

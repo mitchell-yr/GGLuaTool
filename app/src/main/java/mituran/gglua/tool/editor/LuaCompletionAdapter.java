@@ -62,6 +62,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
                 ? ((LuaCompletionLanguage.LuaMemberCompletionItem) item).entry
                 : item.kind == CompletionItemKind.Keyword ? LuaBuiltins.global(item.label.toString()) : null;
         LuaCompletionCatalog.Kind type = entry == null ? null : entry.kind;
+        boolean snippet = item instanceof io.github.rosemoe.sora.lang.completion.SimpleSnippetCompletionItem;
         boolean constant = type == LuaCompletionCatalog.Kind.CONSTANT;
         boolean keyword = type == LuaCompletionCatalog.Kind.KEYWORD;
         boolean open = expanded == item;
@@ -74,7 +75,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         view.setBackgroundColor(current || open ? wash : Color.TRANSPARENT);
 
         TextView kind = view.findViewById(R.id.completion_kind);
-        kind.setText(type == LuaCompletionCatalog.Kind.FUNCTION ? "ƒ"
+        kind.setText(snippet ? "{}" : type == LuaCompletionCatalog.Kind.FUNCTION ? "ƒ"
                 : type == LuaCompletionCatalog.Kind.MODULE ? "M" : constant ? "#" : keyword ? "K" : "a");
         kind.setTextColor(tint);
         GradientDrawable badge = new GradientDrawable();
@@ -90,7 +91,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         LuaParameterPanel signature = view.findViewById(R.id.completion_signature);
         signature.setVisibility(open ? View.VISIBLE : View.GONE);
         ImageButton toggle = view.findViewById(R.id.completion_toggle);
-        summary.setText(entry != null ? entry.summary : "标识符");
+        summary.setText(snippet ? "代码块" : entry != null ? entry.summary : "标识符");
         boolean hasSignature = entry != null && entry.signature != null;
         toggle.setVisibility(hasSignature ? View.VISIBLE : View.GONE);
         View header = view.findViewById(R.id.completion_header);
