@@ -45,7 +45,7 @@ public class LicenseAdapter extends RecyclerView.Adapter<LicenseAdapter.ViewHold
 
         holder.tvLibraryName.setText(license.getLibraryName());
         holder.tvAuthor.setText(license.getAuthor());
-        holder.tvVersion.setText("v" + license.getVersion());
+        holder.tvVersion.setText(license.getVersion().isEmpty() ? "源码副本" : "v" + license.getVersion());
         holder.tvLicenseType.setText(license.getLicenseType());
 
         // 修正1：确保文本不为空，否则占位

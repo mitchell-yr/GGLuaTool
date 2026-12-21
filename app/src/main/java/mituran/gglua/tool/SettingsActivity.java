@@ -53,8 +53,8 @@ public class SettingsActivity extends AppCompatActivity {
     private static final String PREFS_APP = "AppSettings";
     private static final String PREFS_EDITOR = "EditorSettings";
     private static final String PREFS_VISUAL_EDITOR = "visual_lua_editor_settings";
-    private static final String KEY_CARDS_VISIBLE = "home_cards_visible";
-    private static final String KEY_CARDS_ORDER = "home_cards_order";
+    static final String KEY_CARDS_VISIBLE = AppEdition.MODIFIER == null ? "review_cards_visible" : "home_cards_visible";
+    static final String KEY_CARDS_ORDER = AppEdition.MODIFIER == null ? "review_cards_order" : "home_cards_order";
     private static final String KEY_PROJECT_SORT = "project_sort_mode";
     private static final String KEY_SERVER_URL = "community_server_url";
     private static final String DEFAULT_SERVER_URL = "http://localhost:8080";
@@ -270,7 +270,7 @@ public class SettingsActivity extends AppCompatActivity {
             if ("card2".equals(id)) {
                 card2.visible = visibleIds.contains("card2");
                 items.add(card2);
-            } else if ("card3".equals(id)) {
+            } else if ("card3".equals(id) && AppEdition.MODIFIER != null) {
                 card3.visible = visibleIds.contains("card3");
                 items.add(card3);
             } else if ("card4".equals(id)) {

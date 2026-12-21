@@ -14,9 +14,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import mituran.gglua.tool.AppEdition;
 import mituran.gglua.tool.R;
 import mituran.gglua.tool.licenseModel.LicenseAdapter;
 import mituran.gglua.tool.licenseModel.LicenseInfo;
@@ -53,46 +58,61 @@ public class OpenSourceActivity extends AppCompatActivity {
         ivBack.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
     }
 
+    private String licenseText(String file) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getAssets().open("licenses/" + file), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) text.append(line).append('\n');
+            return text.toString();
+        } catch (IOException e) {
+            android.util.Log.e("OpenSource", "Cannot read " + file, e);
+            return "许可文件读取失败，请查看下方项目地址。";
+        }
+    }
+
     private void initData() {
         licenseList = new ArrayList<>();
 
-        // 添加开源库示例数据
         licenseList.add(new LicenseInfo(
-                "sora-editor",
+                "Sora Editor 和 TextMate",
                 "Rosemoe",
-                "0.0.0",
-                "GNU Lesser General Public",
-                "Copyright (C) 2020-2024  Rosemoe"+
-                        "This library is free software; you can redistribute it and/or"+
-                        "modify it under the terms of the GNU Lesser General Public"+
-                        "License as published by the Free Software Foundation; either"+
-                        "version 2.1 of the License, or (at your option) any later version." + "This library is distributed in the hope that it will be useful," +
-                        "but WITHOUT ANY WARRANTY; without even the implied warranty of"+
-                        "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU"+
-                        "Lesser General Public License for more details."+
-                        "You should have received a copy of the GNU Lesser General Public"+
-                        "License along with this library; if not, write to the Free Software"+
-                        "Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA"+
-                        "Please contact Rosemoe by email 2073412493@qq.com if you need"+
-                        "additional information or have any questions",
-                "https://github.com/Rosemoe/sora-editor"
+                "0.23.7",
+                "LGPL-2.1-or-later",
+                "Copyright (C) 2020-2024  Rosemoe\n\n本应用使用 Sora Editor 及其 language-textmate 模块，"
+                        + "这两个库及其使用受 GNU LGPL 2.1 或更高版本约束。\n\n"
+                        + licenseText("LGPL-2.1.txt"),
+                "https://github.com/Rosemoe/sora-editor/tree/0.23.7"
+        ));
+        licenseList.add(new LicenseInfo(
+                "LuaJ（本地修改版）", "Luaj.org", "3.0.1", "MIT",
+                licenseText("LuaJ.txt"), "https://github.com/luaj/luaj"
         ));
 
         licenseList.add(new LicenseInfo(
-                "unluac",
-                "Thomas Klaeger",
-                "0.0.0",
-                "",
-                "Copyright (c) 2011-2020 tehtmi"+
-                        "With Portions Copyright (c) 2014 Thomas Klaeger"+
-                        " Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: " + "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."+"THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
-                "https://github.com/Jeong-Min-Cho/unluac"
+                "unluac", "tehtmi 和 Thomas Klaeger", unluac.Main.version, "MIT",
+                licenseText("unluac.txt"), "https://github.com/Jeong-Min-Cho/unluac"
         ));
+        licenseList.add(new LicenseInfo(
+                "Lua 语法定义", "最萌小汐", "", "MIT",
+                licenseText("lua.tmbundle.txt"),
+                "https://github.com/LuaLS/lua.tmbundle/tree/3a18700941737c3ab66ac5964696f141aee61800"
+        ));
+        licenseList.add(new LicenseInfo(
+                "C++ 语法定义", "Jeff Hykin", "", "MIT",
+                licenseText("better-cpp-syntax.txt"),
+                "https://github.com/jeff-hykin/better-cpp-syntax/tree/f1d127a8af2b184db570345f0bb179503c47fdf6"
+        ));
+        if (AppEdition.MODIFIER != null) addApkToolLicenses();
+        tvSubtitle.setText("已列出 " + licenseList.size() + " 项第三方许可");
+    }
+
+    private void addApkToolLicenses() {
         licenseList.add(new LicenseInfo(
                 "aXML",
                 "APK Explorer & Editor",
-                "0.0.0",
-                "GPL",
+                "",
+                "GPL-3.0-or-later",
                 "Copyright (C) 2023-2026 APK Explorer & Editor <apkeditor@protonmail.com>\n" +
                         "\n" +
                         "aXML is free software: you can redistribute it and/or modify it\n" +
@@ -106,15 +126,16 @@ public class OpenSourceActivity extends AppCompatActivity {
                         "See the GNU General Public License for more details.\n" +
                         "\n" +
                         "You should have received a copy of the GNU General Public License\n" +
-                        "along with this program. If not, see <https://www.gnu.org/licenses/>.",
+                        "along with this program. If not, see <https://www.gnu.org/licenses/>.\n\n" +
+                        licenseText("GPL-3.0.txt"),
                 "https://github.com/apk-editor/aXML"
         ));
         licenseList.add(new LicenseInfo(
                 "ArscEditor",
                 "ha1vk",
-                "0.0.0",
+                "",
                 "Apache-2.0",
-                " Copyright [yyyy] [name of copyright owner]\n" +
+                "Copyright 2011 Ryszard Wiśniewski\nModified Copyright 2015 ZhaoHai\n" +
                         "\n" +
                         "   Licensed under the Apache License, Version 2.0 (the \"License\");\n" +
                         "   you may not use this file except in compliance with the License.\n" +
@@ -127,12 +148,12 @@ public class OpenSourceActivity extends AppCompatActivity {
                         "   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n" +
                         "   See the License for the specific language governing permissions and\n" +
                         "   limitations under the License.",
-                "https://github.com/Jeong-Min-Cho/unluac"
+                "https://github.com/ha1vk/ArscEditor"
         ));
         licenseList.add(new LicenseInfo(
                 "smali",
                 "Ben Gruver（JesusFreke）& Google LLC & Android Open Source Project & Google Guava",
-                "0.0.0",
+                "3.0.9",
                 "",
                 "The majority of smali/baksmali is written and copyrighted by me (Ben Gruver)\n" +
                         "and released under the following license:\n" +
@@ -445,8 +466,6 @@ public class OpenSourceActivity extends AppCompatActivity {
                 ,"https://github.com/iBotPeaches/Apktool/"
         ));*/
 
-        // 更新副标题显示库的数量
-        tvSubtitle.setText("本应用使用了 " + licenseList.size() + " 个开源项目");
     }
 
     private void initRecyclerView() {

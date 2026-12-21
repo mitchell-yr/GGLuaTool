@@ -21,7 +21,6 @@ import java.util.concurrent.Executors;
 
 import io.github.rosemoe.sora.event.ContentChangeEvent;
 import io.github.rosemoe.sora.widget.CodeEditor;
-import mituran.gglua.tool.luaTool.LuaFormatterWrapper;
 
 final class LuaFiles {
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
@@ -258,12 +257,8 @@ final class LuaFiles {
         int snapshot = version;
         String source = editor.getText().toString();
         IO.execute(() -> {
-            File temp = null;
             try {
-                temp = File.createTempFile("lua-format-", ".lua", activity.getCacheDir());
-                LuaDocument.write(temp, source);
-                if (!LuaFormatterWrapper.formatLuaFile(temp.getPath(), "UTF-8", true)) throw new IOException();
-                String result = LuaDocument.read(temp);
+                String result = AppEdition.formatLua(source, activity.getCacheDir());
                 if (result.trim().isEmpty() && !source.trim().isEmpty()) throw new IOException();
                 post(() -> {
                     if (snapshot != version) toast("格式化期间已修改，保留最新输入");
@@ -276,7 +271,6 @@ final class LuaFiles {
             } catch (Exception e) {
                 post(() -> toast("格式化失败，原文已保留"));
             } finally {
-                if (temp != null) temp.delete();
                 post(() -> formatting = false);
             }
         });
