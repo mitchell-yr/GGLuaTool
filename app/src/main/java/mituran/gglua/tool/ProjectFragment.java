@@ -52,7 +52,7 @@ public class ProjectFragment extends Fragment {
 
     private final androidx.activity.result.ActivityResultLauncher<String[]> picker = registerForActivityResult(
             new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null) task("检查导入文件", () -> transfer.prepare(uri), this::confirmImport);
+                if (uri != null) previewImport(uri);
             });
 
     private final androidx.activity.result.ActivityResultLauncher<String> destination = registerForActivityResult(
@@ -346,6 +346,16 @@ public class ProjectFragment extends Fragment {
     private void importProject() {
         try { picker.launch(new String[]{"*/*"}); }
         catch (android.content.ActivityNotFoundException e) { toast("没有可用的文件选择器"); }
+    }
+
+    public void previewImport(android.net.Uri uri) {
+        task("检查导入文件", () -> transfer.prepare(uri), this::confirmImport);
+    }
+
+    public void addProject(String title,String description,String path,String type,long lastModified) {
+        projectList.add(new ProjectItem(title,description,path,type,lastModified));
+        sortProjectList();
+        filterProjects(searchEditText.getText().toString());
     }
 
     private void confirmImport(ProjectTransfer.Preview preview) {
@@ -938,8 +948,8 @@ public class ProjectFragment extends Fragment {
         private long lastModified;
         private boolean pinned;
         long opened, created;
-        String group;
-        List<String> tags;
+        String group = "";
+        List<String> tags = Collections.emptyList();
 
         List<String> categories() {
             List<String> entries = new ArrayList<>();

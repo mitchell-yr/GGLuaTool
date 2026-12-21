@@ -43,7 +43,6 @@ public final class FrameworkDialog extends DialogFragment {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        setStyle(STYLE_NO_TITLE, R.style.BlueprintDialog);
         installer = new ViewModelProvider(requireActivity()).get(FrameworkInstaller.class);
         if (state != null) {
             requestId = state.getString("request_id");
@@ -125,6 +124,7 @@ public final class FrameworkDialog extends DialogFragment {
     @Override
     public Dialog onCreateDialog(Bundle state) {
         Dialog dialog = new Dialog(requireContext(), R.style.BlueprintDialog);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.bp_framework);
         dialog.setCanceledOnTouchOutside(true);
         dialog.setOnShowListener(ignored -> {

@@ -58,7 +58,7 @@ final class LuaRunner {
         active = new Thread(() -> {
             String error = null;
             try {
-                if (external) sendToGg(text);
+                if (external) sendToGg(LuaModules.bundle(activity.projectDir(),text));
                 else engine.runInEditor(text, this::output);
             } catch (LuaEngine.EndRun exit) {
                 if (exit.code != 0) error = "退出码 " + exit.code;

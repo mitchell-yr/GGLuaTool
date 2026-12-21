@@ -125,12 +125,14 @@ public class LuaCompiler {
 
     public File export(File directory, String filename, String sourceName, String code,
                        boolean bundle, boolean encrypted, boolean[] options) {
-        if (!(encrypted ? compileWithEncryption(code, true, options) : compile(code))) return null;
         try {
+            code = LuaModules.bundle(directory,code);
+            if (!(encrypted ? compileWithEncryption(code, true, options) : compile(code))) return null;
+            String bundledSource = code;
             String base = sourceName.substring(0, sourceName.length() - 4);
             String info = createInfoContent(sourceName, new java.util.Date().toString(), encrypted, options);
             File result = NewOutput.publish(directory, filename, bundle ? ".zip" : ".luac", out -> {
-                if (bundle) NewOutput.bundle(out, base, code, info,
+                if (bundle) NewOutput.bundle(out, base, bundledSource, info,
                         encrypted ? createEncryptionInfo(options) : null, this::dump);
                 else dump(out);
             });

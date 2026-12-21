@@ -108,8 +108,16 @@ public class CodeEditorLua extends AppCompatActivity {
         symbolContainer = findViewById(R.id.symbol_container);
 
         Bundle bundle = getIntent().getExtras();
-        path = bundle.getString("path")+"/code.lua";
         dirPath = bundle.getString("path");
+        String module = bundle.getString("module");
+        try {
+            path = (module == null ? new File(dirPath,"code.lua") :
+                    LuaModules.resolve(projectDir(),module)).getAbsolutePath();
+        } catch (IOException invalid) {
+            Toast.makeText(this,"无效的模块名称",Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         ((android.widget.TextView) findViewById(R.id.editor_project)).setText(new java.io.File(dirPath).getName());
         findViewById(R.id.editor_back).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         findViewById(R.id.editor_run).setOnClickListener(v -> runScript(false));
@@ -357,9 +365,67 @@ public class CodeEditorLua extends AppCompatActivity {
         popupMenu.show();
     }
 
+    File projectDir() { return new File(dirPath); }
+    String scriptName() { return new File(path).getName(); }
+
+    private void showModules() {
+        try {
+            java.util.List<String> names = LuaModules.list(projectDir());
+            String[] choices = new String[names.size()+2];
+            choices[0] = "新建 Lua 模块";
+            choices[1] = "code.lua  ·  入口";
+            for (int i=0;i<names.size();i++) choices[i+2] = "modules/" + names.get(i) + ".lua";
+            new SheetBuilder(this).setTitle("项目文件 · " + scriptName()).setItems(choices,(d,i) -> {
+                if (i == 0) createModule();
+                else if (i == 1) openModule(null);
+                else {
+                    String name = names.get(i-2);
+                    new SheetBuilder(this).setTitle(name + ".lua")
+                            .setItems(new String[]{"打开模块","在光标处插入 require"}, (dialog,action) -> {
+                                if (action == 0) openModule(name);
+                                else if (scriptName().equals(name + ".lua"))
+                                    Toast.makeText(this,"模块不能引用自身",Toast.LENGTH_SHORT).show();
+                                else codeEditor.insertText("local " + name + " = require(\"" + name + "\")\n",0);
+                            }).show();
+                }
+            }).show();
+        } catch (IOException error) { Toast.makeText(this,error.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    private void createModule() {
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine();
+        input.setHint("模块名，例如 utils");
+        input.setTextSize(16);
+        int inset = SheetBuilder.px(this,20);
+        input.setPadding(inset,inset,inset,inset);
+        androidx.appcompat.app.AlertDialog dialog = new SheetBuilder(this).setTitle("新建 Lua 模块")
+                .setView(input).setNegativeButton("取消",null).setPositiveButton("创建并打开",null).show();
+        dialog.getButton(-1).setOnClickListener(v -> {
+            String name = input.getText().toString().trim();
+            try {
+                LuaModules.create(projectDir(),name);
+                updateProjectLastModified(dirPath);
+                dialog.dismiss();
+                openModule(name);
+            } catch (IOException error) { input.setError(error.getMessage()); }
+        });
+    }
+
+    private void openModule(String name) {
+        String current = getIntent().getStringExtra("module");
+        if (java.util.Objects.equals(current,name)) return;
+        // A child editor returns to the entry, keeping its unsaved buffer and undo stack.
+        if (current != null && !files.save()) { showSaveFailure(false); return; }
+        if (name != null) startActivity(new android.content.Intent(this,CodeEditorLua.class)
+                .putExtra("path",dirPath).putExtra("module",name));
+        if (current != null) finish();
+    }
+
     private void showManageMenu(View anchor) {
         PopupMenu popupMenu = new SheetBuilder.MenuSheet(this, anchor, "编辑器菜单");
 
+        popupMenu.getMenu().add(0, 16, 0, "项目文件与模块");
         popupMenu.getMenu().add(0, 2, 0, "另存为");
         popupMenu.getMenu().add(0, 3, 0, "导入模板");
         popupMenu.getMenu().add(0, 11, 0, "手动备份");
@@ -380,6 +446,9 @@ public class CodeEditorLua extends AppCompatActivity {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
                 switch (item.getItemId()) {
+                    case 16:
+                        showModules();
+                        break;
                     case 2:
                         files.saveAs();
                         break;

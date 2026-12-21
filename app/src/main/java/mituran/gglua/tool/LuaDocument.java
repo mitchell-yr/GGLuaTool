@@ -23,7 +23,7 @@ final class LuaDocument {
 
     LuaDocument(File source, File privateDir) throws IOException {
         this.source = source;
-        key = ProjectStore.key(source.getParentFile());
+        key = LuaModules.documentKey(source);
         draft = new File(privateDir, "lua-drafts/" + key + ".lua");
         saved = read(source);
     }
@@ -54,7 +54,7 @@ final class LuaDocument {
     }
 
     File[] history() {
-        File[] entries = source.getParentFile().listFiles(file -> file.isFile()
+        File[] entries = LuaModules.history(source).listFiles(file -> file.isFile()
                 && file.getName().matches("code_(auto|backup)_\\d{8}_\\d{6}_\\d{3}\\.lua"));
         if (entries == null) return new File[0];
         Arrays.sort(entries, Comparator.comparingLong(File::lastModified).reversed());
@@ -73,7 +73,7 @@ final class LuaDocument {
         long time = System.currentTimeMillis();
         File file;
         do {
-            file = new File(source.getParent(), prefix + format.format(new Date(time++)) + ".lua");
+            file = new File(LuaModules.history(source), prefix + format.format(new Date(time++)) + ".lua");
         } while (file.exists());
         write(file, text);
         lastBackup = text;

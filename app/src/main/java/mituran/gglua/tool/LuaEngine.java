@@ -56,7 +56,12 @@ public class LuaEngine {
                 if (cancelled) throw new EndRun(-1);
             }
         };
-        globals.load(source, "@code.lua").call();
+        if (activity instanceof CodeEditorLua) {
+            CodeEditorLua editor = (CodeEditorLua)activity;
+            try { LuaModules.install(globals,editor.projectDir()); }
+            catch (java.io.IOException e) { throw new LuaError("无法加载模块 " + e.getMessage()); }
+            globals.load(source,"@" + editor.scriptName()).call();
+        } else globals.load(source, "@code.lua").call();
     }
     private final Activity activity;
     private final TextView tvLogOutput;

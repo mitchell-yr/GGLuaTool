@@ -48,11 +48,12 @@ final class LuaFiles {
         copy = activity.registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), this::export);
         editor.setText(doc.saved());
         TextView title = activity.findViewById(R.id.editor_filename);
+        title.setText(doc.source.getName());
         editor.subscribeAlways(ContentChangeEvent.class, event -> {
             version++;
             changed = true;
             boolean now = doc.dirty(editor.getText());
-            if (now != dirty) title.setText(now ? "code.lua  •" : "code.lua");
+            if (now != dirty) title.setText(doc.source.getName() + (now ? "  •" : ""));
             dirty = now;
             main.removeCallbacks(draft);
             main.postDelayed(draft, 1200);
@@ -98,8 +99,8 @@ final class LuaFiles {
         try {
             if (doc.save(editor.getText().toString())) {
                 dirty = false;
-                activity.<TextView>findViewById(R.id.editor_filename).setText("code.lua");
-                activity.updateProjectLastModified(doc.source.getParent());
+                activity.<TextView>findViewById(R.id.editor_filename).setText(doc.source.getName());
+                activity.updateProjectLastModified(activity.projectDir().getAbsolutePath());
                 checkpoint();
             }
             return true;
@@ -165,7 +166,7 @@ final class LuaFiles {
     }
 
     void saveAs() {
-        copy.launch(doc.source.getParentFile().getName() + ".lua");
+        copy.launch(doc.source.getParentFile().equals(activity.projectDir()) ? activity.projectDir().getName() + ".lua" : doc.source.getName());
     }
 
     private void export(Uri uri) {

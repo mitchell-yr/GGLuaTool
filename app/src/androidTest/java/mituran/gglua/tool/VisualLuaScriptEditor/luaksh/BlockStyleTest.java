@@ -136,10 +136,11 @@ public class BlockStyleTest {
         Class<?>[] pages = {mituran.gglua.tool.licenseModel.OpenSourceActivity.class,
                 mituran.gglua.tool.LuaExecutorActivity.class, mituran.gglua.tool.LogDecompileActivity.class,
                 mituran.gglua.tool.template.TemplateManagerActivity.class,
-                mituran.gglua.tool.apktools.FunctionManagerActivity.class,
-                mituran.gglua.tool.apktools.ModifierActivity.class};
+                mituran.gglua.tool.AppEdition.FUNCTION_MANAGER,
+                mituran.gglua.tool.AppEdition.MODIFIER};
         String[] names = {"licenses", "executor", "logs", "templates", "packages", "source"};
         for (int i = 0; i < pages.length; i++) {
+            if (pages[i] == null) continue;
             try (ActivityScenario<android.app.Activity> scene = ActivityScenario.launch(
                     new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), pages[i]))) {
                 capture(names[i]);
@@ -424,10 +425,20 @@ public class BlockStyleTest {
                 out.putNextEntry(new java.util.zip.ZipEntry("星图/project_info.json"));
                 out.write("{\"type\":\"标准lua项目\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 out.closeEntry();
+                out.putNextEntry(new java.util.zip.ZipEntry("星图/code.lua"));
+                out.closeEntry();
             }
-            host.onActivity(a -> a.getSupportFragmentManager().findFragmentById(R.id.fragment_container)
-                    .onActivityResult(1001, android.app.Activity.RESULT_OK, new Intent().setData(android.net.Uri.fromFile(zip))));
-            check("GGtool/project/星图", false);
+            host.onActivity(a -> ((mituran.gglua.tool.ProjectFragment)a.getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment_container)).previewImport(android.net.Uri.fromFile(zip)));
+            androidx.test.espresso.Espresso.onIdle();
+            long deadline = android.os.SystemClock.uptimeMillis() + 5000;
+            while (true) {
+                try { check("GGtool/project/星图", false); break; }
+                catch (AssertionError waiting) {
+                    if (android.os.SystemClock.uptimeMillis() > deadline) throw waiting;
+                    android.os.SystemClock.sleep(50);
+                }
+            }
             capture("importConfirm");
             tap(R.id.sheet_close);
             zip.delete();
