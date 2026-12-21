@@ -24,6 +24,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
     private EditorAutoCompletion popup;
     private CompletionItem expanded;
     private int maxHeight;
+    private int detailHeight;
 
     LuaCompletionAdapter(CodeEditor editor) {
         float density = editor.getResources().getDisplayMetrics().density;
@@ -86,8 +87,7 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         name.setTextColor(current || open ? blue : ink);
         TextView summary = view.findViewById(R.id.completion_summary);
         summary.setTextColor(muted);
-        TextView signature = view.findViewById(R.id.completion_signature);
-        signature.setTextColor(ink);
+        LuaParameterPanel signature = view.findViewById(R.id.completion_signature);
         signature.setVisibility(open ? View.VISIBLE : View.GONE);
         ImageButton toggle = view.findViewById(R.id.completion_toggle);
         summary.setText(entry != null ? entry.summary : "标识符");
@@ -99,11 +99,17 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
             if (position < getCount() && getItem(position) == item) popup.select(position);
         });
         if (hasSignature) {
-            signature.setText(entry.signature);
+            if (open) {
+                signature.bind(entry.signature, dark, ink, muted, blue);
+                signature.getLayoutParams().height = detailHeight;
+            }
             toggle.setRotation(open ? 180 : 0);
             toggle.setColorFilter(open ? blue : muted);
             toggle.setContentDescription((open ? "收起参数 " : "查看参数 ") + item.label);
-            toggle.setOnClickListener(v -> toggleSignature((ListView) parent, position, item, signature));
+            toggle.setOnClickListener(v -> {
+                if (!open) signature.bind(entry.signature, dark, ink, muted, blue);
+                toggleSignature((ListView) parent, position, item, signature);
+            });
         } else {
             toggle.setOnClickListener(null);
         }
@@ -114,19 +120,22 @@ final class LuaCompletionAdapter extends EditorCompletionAdapter {
         return Math.round(size * getContext().getResources().getDisplayMetrics().density);
     }
 
-    private void toggleSignature(ListView list, int position, CompletionItem item, TextView signature) {
+    private void toggleSignature(ListView list, int position, CompletionItem item, LuaParameterPanel signature) {
         if (position >= getCount() || getItem(position) != item) return;
         expanded = expanded == item ? null : item;
         int height = rowHeight * getCount();
         if (expanded != null) {
-            signature.measure(View.MeasureSpec.makeMeasureSpec(list.getWidth(), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.UNSPECIFIED);
-            int detail = signature.getMeasuredHeight();
-            int wholeRows = Math.max(1, (maxHeight - detail) / rowHeight);
-            height = Math.min(height, wholeRows * rowHeight) + detail;
+            detailHeight = signature.fitHeight(list.getWidth(), Math.max(0, maxHeight - rowHeight));
+            int wholeRows = Math.max(1, (maxHeight - detailHeight) / rowHeight);
+            height = Math.min(height, wholeRows * rowHeight) + detailHeight;
         }
         popup.setSize(popup.getWidth(), Math.min(maxHeight, height));
         notifyDataSetChanged();
-        if (expanded != null) list.setSelectionFromTop(position, 0);
+        if (expanded != null) {
+            // ListView can restore its old first row when the popup resizes.
+            list.post(() -> {
+                if (expanded == item) list.setSelectionFromTop(position, 0);
+            });
+        }
     }
 }

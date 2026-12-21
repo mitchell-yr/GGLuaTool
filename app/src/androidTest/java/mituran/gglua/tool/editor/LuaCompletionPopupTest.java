@@ -9,6 +9,8 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
@@ -104,10 +106,98 @@ public class LuaCompletionPopupTest {
             checkDetails(scenario, false);
             tap(scenario, "searchNumber", R.id.completion_toggle);
             checkDetails(scenario, true);
+            scenario.onActivity(activity -> {
+                LinearLayout rows = popupContent(activity).findViewById(R.id.completion_parameters);
+                assertEquals(7, rows.getChildCount());
+                checkParameter(rows, 0, "text", "必填", "");
+                checkParameter(rows, 1, "type", "默认", "gg.TYPE_AUTO");
+                checkParameter(rows, 2, "encrypted", "默认", "false");
+                checkParameter(rows, 3, "sign", "默认", "gg.SIGN_EQUAL");
+                checkParameter(rows, 6, "limit", "默认", "0");
+            });
             tap(scenario, "searchNumber", R.id.completion_toggle);
             checkDetails(scenario, false);
             tap(scenario, "searchNumber", R.id.completion_summary);
         });
+    }
+
+    @Test public void expandingSecondCandidateUsesItsOwnParameters() throws Exception {
+        checkPopup("gg", ".", "searchAddress", "gg.searchAddress(\"|\", -1, gg.TYPE_AUTO)", scenario -> {
+            tap(scenario, "searchNumber", R.id.completion_toggle);
+            tap(scenario, "searchNumber", R.id.completion_toggle);
+            tap(scenario, "searchAddress", R.id.completion_toggle);
+            scenario.onActivity(activity -> {
+                ArrayList<View> panels = new ArrayList<>();
+                popupContent(activity).findViewsWithText(panels, "mask", View.FIND_VIEWS_WITH_TEXT);
+                assertTrue(panels.stream().anyMatch(View::isShown));
+                View panel = panels.get(0);
+                while (panel.getId() != R.id.completion_signature) panel = (View) panel.getParent();
+                android.graphics.Rect visible = new android.graphics.Rect();
+                assertTrue(panel.getLocalVisibleRect(visible));
+                assertEquals(panel.getHeight(), visible.height());
+            });
+            tap(scenario, "searchAddress", R.id.completion_name);
+        });
+    }
+
+    @Test public void optionalLibraryArgumentUsesItsOwnRow() throws Exception {
+        checkPopup("", "io.op", "open", "io.open(\"|\")", scenario -> {
+            tap(scenario, "open", R.id.completion_toggle);
+            scenario.onActivity(activity -> {
+                LinearLayout rows = popupContent(activity).findViewById(R.id.completion_parameters);
+                assertEquals(2, rows.getChildCount());
+                checkParameter(rows, 0, "filename", "必填", "");
+                checkParameter(rows, 1, "mode", "可选", "");
+            });
+            tap(scenario, "open", R.id.completion_name);
+        });
+    }
+
+    @Test public void longSignatureKeepsHeaderAccessible() throws Exception {
+        checkPopup("", "gg.getResults", "getResults", "gg.getResults(|100)", scenario -> {
+            tap(scenario, "getResults", R.id.completion_toggle);
+            swipeParameters(scenario);
+            scenario.onActivity(activity -> {
+                ScrollView panel = popupContent(activity).findViewById(R.id.completion_signature);
+                LinearLayout rows = panel.findViewById(R.id.completion_parameters);
+                assertEquals(9, rows.getChildCount());
+                checkParameter(rows, 8, "pointer", "默认", "nil");
+                assertTrue(panel.getScrollY() > 0);
+                assertTrue(rows.getChildAt(8).getLocalVisibleRect(new android.graphics.Rect()));
+            });
+            tap(scenario, "getResults", R.id.completion_toggle);
+            tap(scenario, "getResults", R.id.completion_name);
+        });
+    }
+
+    private static void swipeParameters(ActivityScenario<CodeEditorLua> scenario) {
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        scenario.onActivity(activity -> {
+            View panel = popupContent(activity).findViewById(R.id.completion_signature);
+            int[] origin = new int[2];
+            panel.getLocationOnScreen(origin);
+            bounds.set(origin[0], origin[1], origin[0] + panel.getWidth(), origin[1] + panel.getHeight());
+        });
+        long start = SystemClock.uptimeMillis();
+        for (int i = 0; i <= 10; i++) {
+            int action = i == 0 ? MotionEvent.ACTION_DOWN
+                    : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+                    bounds.centerX(), bounds.bottom - bounds.height() * (i + 1) / 12f, 0);
+            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            getInstrumentation().sendPointerSync(event);
+            event.recycle();
+            SystemClock.sleep(12);
+        }
+        SystemClock.sleep(450);
+        getInstrumentation().waitForIdleSync();
+    }
+
+    private static void checkParameter(LinearLayout rows, int index, String name, String status, String value) {
+        View row = rows.getChildAt(index);
+        assertEquals(name, row.<TextView>findViewById(R.id.parameter_name).getText().toString());
+        assertEquals(status, row.<TextView>findViewById(R.id.parameter_status).getText().toString());
+        assertEquals(value, row.<TextView>findViewById(R.id.parameter_default).getText().toString());
     }
 
     private static View popupContent(CodeEditorLua activity) {

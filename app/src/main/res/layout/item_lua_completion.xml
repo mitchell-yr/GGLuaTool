@@ -60,15 +60,21 @@
             android:src="@drawable/bp_chevrondown" />
     </LinearLayout>
 
-    <TextView
+    <mituran.gglua.tool.editor.LuaParameterPanel
         android:id="@+id/completion_signature"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="10dp"
-        android:fontFamily="monospace"
-        android:lineSpacingExtra="3dp"
-        android:textSize="12sp"
-        android:visibility="gone" />
+        android:focusable="false"
+        android:paddingVertical="5dp"
+        android:scrollbarSize="2dp"
+        android:fadeScrollbars="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/completion_parameters"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp" />
+    </mituran.gglua.tool.editor.LuaParameterPanel>
 </LinearLayout>
