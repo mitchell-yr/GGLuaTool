@@ -674,6 +674,44 @@ public class ProjectFragment extends Fragment {
                 }).show();
     }
 
+    private void versions(ProjectItem item) {
+        task("读取项目历史", () -> ProjectVersions.list(item.dir()), entries -> {
+            String[] labels = new String[entries.size()+1];
+            labels[0] = "保存当前项目快照";
+            for (int i=0;i<entries.size();i++)
+                labels[i+1] = timestamp(Long.parseLong(entries.get(i).getName()));
+            new SheetBuilder(requireContext()).setTitle("项目历史 · " + item.title)
+                    .setItems(labels,(d,i) -> {
+                        if (i == 0) task("保存快照", () -> ProjectVersions.snapshot(item.dir()), saved -> versions(item));
+                        else compareVersion(item,entries.get(i-1),labels[i]);
+                    }).show();
+        });
+    }
+
+    private void compareVersion(ProjectItem item, File version, String label) {
+        task("比较文件",() -> ProjectVersions.compare(item.dir(),version), diff ->
+            new SheetBuilder(requireContext()).setTitle(label).setMessage(diff)
+                    .setNegativeButton("关闭",null)
+                    .setNeutralButton("删除此版本",(d,i) -> new SheetBuilder(requireContext()).destructive()
+                            .setTitle("删除这份快照").setMessage(label + "\n当前项目保持不变。")
+                            .setNegativeButton("取消",null).setPositiveButton("删除",(a,b) ->
+                                    task("删除快照",() -> {
+                                        ProjectVersions.delete(item.dir(),version);
+                                        return "已删除快照";
+                                    },this::toast)).show())
+                    .setPositiveButton("恢复此版本",(d,i) -> new SheetBuilder(requireContext())
+                            .setTitle("恢复整个项目").setMessage("将先保存当前项目快照，再替换源码、模块和附件。现有历史会保留。")
+                            .setNegativeButton("取消",null)
+                            .setPositiveButton("保存并恢复",(a,b) -> task("恢复版本",() -> {
+                                if (!item.type.equals(ProjectInfo.read(version).getString("type")))
+                                    throw new IOException("版本类型不匹配");
+                                if ("标准lua项目".equals(item.type) && !new File(version,"code.lua").isFile())
+                                    throw new IOException("快照缺少入口");
+                                ProjectVersions.restore(store,item.dir(),version);
+                                return "已恢复 " + label;
+                            },status -> { refresh(); toast(status); })).show()).show());
+    }
+
     private void showManageDialog(ProjectItem item) {
         // 使用 BottomSheetDialog 创建底部弹窗
         android.app.Dialog bottomSheetDialog = new android.app.Dialog(requireContext(), R.style.BlueprintDialog);
@@ -691,6 +729,10 @@ public class ProjectFragment extends Fragment {
         LinearLayout deleteOption = bottomSheetView.findViewById(R.id.option_delete);
         TextView projectTitle = bottomSheetView.findViewById(R.id.dialog_project_title);
 
+        bottomSheetView.findViewById(R.id.option_history).setOnClickListener(v -> {
+            bottomSheetDialog.dismiss();
+            versions(item);
+        });
         bottomSheetView.findViewById(R.id.option_details).setOnClickListener(v -> {
             bottomSheetDialog.dismiss();
             details(item);

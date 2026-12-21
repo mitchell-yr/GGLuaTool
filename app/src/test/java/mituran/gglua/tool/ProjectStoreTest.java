@@ -56,6 +56,32 @@ public class ProjectStoreTest {
         }
     }
 
+    @Test public void versionsAreReversibleAndNeverRecursive() throws Exception {
+        String id = ProjectStore.key(project);
+        File entry = new File(project,"code.lua");
+        File initial = ProjectVersions.snapshot(project);
+        LuaDocument.write(entry,"return 42");
+        LuaDocument.write(new File(project,"modules/api.lua"),"return true");
+        LuaDocument.write(new File(project,"code_backup_123.lua"),"old");
+        String diff = ProjectVersions.compare(project,initial);
+        assertTrue(diff.contains("return 42") && diff.contains("return 1") && diff.contains("新增  modules/api.lua"));
+        assertFalse(diff.contains("backup"));
+        ProjectVersions.restore(store,project,initial);
+        assertEquals("return 1",LuaDocument.read(entry));
+        assertEquals(id,ProjectStore.key(project));
+        assertFalse(new File(project,"modules/api.lua").exists());
+        assertTrue(new File(project,"code_backup_123.lua").isFile());
+        List<File> snapshots = ProjectVersions.list(project);
+        assertEquals(2,snapshots.size());
+        assertFalse(new File(snapshots.get(0),ProjectStore.HISTORY).exists());
+        ProjectVersions.restore(store,project,snapshots.get(0));
+        assertEquals("return 42",LuaDocument.read(entry));
+        assertTrue(new File(project,"modules/api.lua").isFile());
+        assertThrows(IOException.class,() -> ProjectVersions.delete(project,project));
+        ProjectVersions.delete(project,initial);
+        assertFalse(initial.exists());
+    }
+
     @Test public void detailsExcludeBackupsAndDeduplicateTags() throws Exception {
         LuaDocument.write(new File(project,"code_backup_123.lua"),"old");
         LuaDocument.write(new File(project,"modules/one.lua"),"a\nb\n");

@@ -84,6 +84,30 @@
                 android:orientation="horizontal"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
+                android:id="@+id/option_history">
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/bp_filecode"
+                    android:tint="@color/accent_blue" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="项目历史"
+                    android:textSize="16sp"
+                    android:textColor="@color/ink"
+                    android:paddingStart="16dp" />
+            </LinearLayout>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/hairline" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:orientation="horizontal"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
                 android:id="@+id/option_classify">
                 <ImageView
                     android:layout_width="22dp"
