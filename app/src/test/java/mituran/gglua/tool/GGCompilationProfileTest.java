@@ -3,6 +3,8 @@ package mituran.gglua.tool;
 import org.junit.Test;
 import org.luaj.vm2.Lua;
 import org.luaj.vm2.LuaError;
+import org.luaj.vm2.LuaInteger64;
+import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Prototype;
 import org.luaj.vm2.compiler.DumpState;
 import org.luaj.vm2.compiler.LuaC;
@@ -120,6 +122,58 @@ public class GGCompilationProfileTest {
     }
 
     @Test
+    public void ggProfileLowersLargeIntegerLiteralsToSupportedBitwiseInstructions() throws Exception {
+        Prototype prototype = compile(LuaC.ggInstance,
+                "return 9007199254740993, 0x7fffffffffffffff, "
+                        + "0x8000000000000000, 0xffffffffffffffff");
+
+        assertTrue("The three values outside Lua's 32-bit integer range must be built with a shift, emitted "
+                        + countOpcode(prototype, Lua.OP_SHL),
+                countOpcode(prototype, Lua.OP_SHL) == 3);
+        assertTrue("The three values outside Lua's 32-bit integer range must be combined with bitwise OR, emitted "
+                        + countOpcode(prototype, Lua.OP_BOR),
+                countOpcode(prototype, Lua.OP_BOR) == 3);
+        for (LuaValue constant : prototype.k) {
+            assertFalse("GG chunks must not contain unsupported 64-bit constants",
+                    constant instanceof LuaInteger64);
+        }
+        assertHasNumberConstant(prototype, 2097152.0d);
+        assertHasNumberConstant(prototype, 1.0d);
+        assertHasNumberConstant(prototype, 2147483647.0d);
+        assertHasNumberConstant(prototype, 4294967295.0d);
+        assertHasNumberConstant(prototype, 2147483648.0d);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        DumpState.dump(prototype, output, true, 0, true);
+        byte[] chunk = output.toByteArray();
+        assertEquals("The serialized chunk must keep the Lua 5.2 header", 0x52, chunk[4] & 0xff);
+    }
+
+    @Test
+    public void ggProfileKeepsUnaryMinusExactForLargeIntegerLiterals() throws Exception {
+        Prototype prototype = compile(LuaC.ggInstance,
+                "return -9007199254740993, -0x8000000000000000");
+
+        assertEquals(2, countOpcode(prototype, Lua.OP_SHL));
+        assertEquals(2, countOpcode(prototype, Lua.OP_BOR));
+        for (LuaValue constant : prototype.k) {
+            assertFalse("GG chunks must not contain unsupported 64-bit constants",
+                    constant instanceof LuaInteger64);
+        }
+    }
+
+    @Test
+    public void standardLuaProfileKeepsItsLua52NumberRepresentation() throws Exception {
+        Prototype prototype = compile(LuaC.instance, "return 9007199254740993");
+        boolean foundInteger64 = false;
+        for (LuaValue constant : prototype.k) {
+            foundInteger64 |= constant instanceof LuaInteger64;
+        }
+        assertFalse("The Lua 5.2 compiler profile must keep its existing number representation",
+                foundInteger64);
+    }
+
+    @Test
     public void expandedAppProbeSourceCompilesWithGgProfile() throws Exception {
         java.nio.file.Path sourcePath = Paths.get("..", "tools", "gg_lua_app_compiler_probe_source.lua");
         byte[] sourceBytes = Files.readAllBytes(sourcePath);
@@ -170,7 +224,7 @@ public class GGCompilationProfileTest {
         Set<String> oracleNames = extractCaseNames(oracle,
                 Pattern.compile("\\{\\s*name\\s*=\\s*\"([^\"]+)\""));
 
-        assertEquals(45, sourceNames.size());
+        assertEquals(55, sourceNames.size());
         assertEquals(sourceNames, runnerNames);
         assertEquals(sourceNames, oracleNames);
     }
@@ -231,6 +285,28 @@ public class GGCompilationProfileTest {
             }
         }
         throw new AssertionError("Opcode " + opcode + " was not emitted");
+    }
+
+    private static void assertHasNumberConstant(Prototype prototype, double expected) {
+        for (LuaValue constant : prototype.k) {
+            if (constant.isnumber() && constant.todouble() == expected) {
+                return;
+            }
+        }
+        throw new AssertionError("Missing exact 32-bit word constant " + expected);
+    }
+
+    private static int countOpcode(Prototype prototype, int opcode) {
+        int count = 0;
+        for (int instruction : prototype.code) {
+            if (Lua.GET_OPCODE(instruction) == opcode) {
+                count++;
+            }
+        }
+        for (Prototype child : prototype.p) {
+            count += countOpcode(child, opcode);
+        }
+        return count;
     }
 
     private static int findOpcodeIndex(Prototype prototype, int opcode) {

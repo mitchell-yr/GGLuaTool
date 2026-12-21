@@ -28,7 +28,9 @@ import java.util.Hashtable;
 import org.luaj.vm2.LocVars;
 import org.luaj.vm2.Lua;
 import org.luaj.vm2.LuaError;
+import org.luaj.vm2.LuaDouble;
 import org.luaj.vm2.LuaInteger;
+import org.luaj.vm2.LuaInteger64;
 import org.luaj.vm2.LuaString;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Prototype;
@@ -388,6 +390,13 @@ public class LexState extends Constants {
 	}
 	
 	boolean str2d(String str, SemInfo seminfo) {
+		if (L.ggLua) {
+			LuaValue integer = LuaInteger64.parseLiteral(str);
+			if (integer != null) {
+				seminfo.r = integer;
+				return true;
+			}
+		}
 		if (str.indexOf('n')>=0 || str.indexOf('N')>=0)
 			seminfo.r = LuaValue.ZERO;
 		else if (str.indexOf('x')>=0 || str.indexOf('X')>=0)
@@ -1461,6 +1470,8 @@ public class LexState extends Constants {
 		case TK_NUMBER: {
 			v.init(VKNUM, 0);
 			v.u.setNval(this.t.seminfo.r);
+			if (L.ggLua && this.t.seminfo.r instanceof LuaInteger64)
+				codeInteger64Literal(v, (LuaInteger64) this.t.seminfo.r);
 			break;
 		}
 		case TK_STRING: {
@@ -1501,6 +1512,30 @@ public class LexState extends Constants {
 		}
 		}
 		this.next();
+	}
+
+	/**
+	 * Build a 64-bit integer from two exactly representable 32-bit words.
+	 * GG 101.1 accepts the Lua 5.2 number constants used here and evaluates
+	 * the existing Lua 5.3 bitwise opcodes as integer operations. Its chunk
+	 * reader rejects the newer integer constant tag, so keep the value in
+	 * bytecode instead of adding a nonstandard constant type.
+	 */
+	void codeInteger64Literal(expdesc result, LuaInteger64 integer) {
+		long bits = integer.longValue();
+		expdesc high = new expdesc();
+		expdesc shift = new expdesc();
+		expdesc low = new expdesc();
+		high.init(VKNUM, 0);
+		high.u.setNval(LuaDouble.valueOf((double) (bits >>> 32)));
+		shift.init(VKNUM, 0);
+		shift.u.setNval(LuaInteger.valueOf(32));
+		low.init(VKNUM, 0);
+		low.u.setNval(LuaDouble.valueOf((double) (bits & 0xffffffffL)));
+
+		fs.codearith(Lua.OP_SHL, high, shift, linenumber);
+		fs.codearith(Lua.OP_BOR, high, low, linenumber);
+		result.setvalue(high);
 	}
 
 

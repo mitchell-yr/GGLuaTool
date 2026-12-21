@@ -1,7 +1,7 @@
 -- Compile this file with the app's GG Lua profile to produce
 -- gg_lua_app_compiler_probe.luac for the GG-side differential runner.
 return {
-  suite = "gg-diff-45-v1",
+  suite = "gg-diff-55-v1",
   idiv_positive = function(a, b) return a // b end,
   idiv_negative_positive = function(a, b) return a // b end,
   idiv_positive_negative = function(a, b) return a // b end,
@@ -44,7 +44,17 @@ return {
   precedence_shift = function() return 1 + 2 << 3 end,
   precedence_xor = function() return 1 | 3 ~ 1 & 2 end,
   large_integer_literal = function() return 9007199254740993 // 1 end,
+  negative_large_integer = function() return -9007199254740993 end,
+  large_integer_add = function() return 9007199254740993 + 1 end,
+  large_integer_compare = function() return 9007199254740993 == 9007199254740992 end,
   hex_integer_literal = function() return 0x7fffffffffffffff & 255 end,
+  hex_integer_min = function() return 0x8000000000000000 end,
+  negative_hex_integer_min = function() return -0x8000000000000000 end,
+  integer_max_overflow = function() return 0x7fffffffffffffff + 1 end,
+  hex_integer_all_ones = function() return 0xffffffffffffffff end,
+  hex_integer_32_boundary = function() return 0x100000000 end,
+  hex_integer_low_word = function() return 0xffffffff end,
+  decimal_integer_min = function() return -9223372036854775808 end,
   scientific_literal = function() return 1e20 // 3 end,
   control_flow_closure = function(limit, delta)
     local total = 0

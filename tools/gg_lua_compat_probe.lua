@@ -44,7 +44,17 @@ local cases = {
   { name = "add_first_float", source = "return function(a, b) return a + b end", args = { 2.5, 3 } },
   { name = "div_by_zero", source = "return function(a, b) return a / b end", args = { 1.0, 0.0 } },
   { name = "large_integer_literal", source = "return function() return 9007199254740993 // 1 end", args = {} },
+  { name = "negative_large_integer", source = "return function() return -9007199254740993 end", args = {} },
+  { name = "large_integer_add", source = "return function() return 9007199254740993 + 1 end", args = {} },
+  { name = "large_integer_compare", source = "return function() return 9007199254740993 == 9007199254740992 end", args = {} },
   { name = "hex_integer_literal", source = "return function() return 0x7fffffffffffffff & 255 end", args = {} },
+  { name = "hex_integer_min", source = "return function() return 0x8000000000000000 end", args = {} },
+  { name = "negative_hex_integer_min", source = "return function() return -0x8000000000000000 end", args = {} },
+  { name = "integer_max_overflow", source = "return function() return 0x7fffffffffffffff + 1 end", args = {} },
+  { name = "hex_integer_all_ones", source = "return function() return 0xffffffffffffffff end", args = {} },
+  { name = "hex_integer_32_boundary", source = "return function() return 0x100000000 end", args = {} },
+  { name = "hex_integer_low_word", source = "return function() return 0xffffffff end", args = {} },
+  { name = "decimal_integer_min", source = "return function() return -9223372036854775808 end", args = {} },
   { name = "scientific_literal", source = "return function() return 1e20 // 3 end", args = {} },
   {
     name = "control_flow_closure",
@@ -73,16 +83,22 @@ local outputPath = "/sdcard/Download/gg_lua_compat_probe_results.lua"
 
 local function saveReport(stage)
   report.stage = stage
+  report.saveError = nil
   local callOk, saved, saveError = pcall(gg.saveVariable, report, outputPath)
   if not callOk then
     report.saveError = tostring(saved)
     return false
   end
-  if not saved then
+  -- GG 101.1 writes the file successfully but returns nil instead of true.
+  if saved == false or type(saved) == "string" or saveError ~= nil then
     report.saveError = tostring(saveError)
+    if saveError == nil then report.saveError = tostring(saved) end
     return false
   end
-  report.saveError = nil
+  if saved ~= nil and saved ~= true then
+    report.saveError = tostring(saved)
+    return false
+  end
   return true
 end
 

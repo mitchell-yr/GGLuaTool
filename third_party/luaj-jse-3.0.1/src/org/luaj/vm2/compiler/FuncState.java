@@ -27,6 +27,7 @@ import org.luaj.vm2.LocVars;
 import org.luaj.vm2.Lua;
 import org.luaj.vm2.LuaDouble;
 import org.luaj.vm2.LuaInteger;
+import org.luaj.vm2.LuaInteger64;
 import org.luaj.vm2.LuaString;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Prototype;
@@ -875,6 +876,9 @@ public class FuncState extends Constants {
 				|| op == OP_SHL || op == OP_SHR))
 			return false;
 		if (!e1.isnumeral() || !e2.isnumeral())
+			return false;
+		if (ls.L.ggLua && (e1.u.nval() instanceof LuaInteger64
+				|| e2.u.nval() instanceof LuaInteger64))
 			return false;
 		if ((op == OP_DIV || op == OP_MOD) && e2.u.nval().eq_b(LuaValue.ZERO))
 			    return false;  /* do not attempt to divide by 0 */
