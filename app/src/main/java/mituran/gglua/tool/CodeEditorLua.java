@@ -86,7 +86,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private LuaFiles files;
     private LinearLayout symbolContainer;
 
-    private LuaSyntaxChecker luaChecker;
+    private LuaDiagnostics diagnostics;
     private LuaFunctionSearchPopup searchPopup;
     private List<Template> templates;
 
@@ -180,12 +180,14 @@ public class CodeEditorLua extends AppCompatActivity {
 
         initSymbolBar();
         initTemplates();
-        luaChecker = new LuaSyntaxChecker();
+        diagnostics = new LuaDiagnostics(this, codeEditor);
         searchPopup = new LuaFunctionSearchPopup(this);
 
         logTextView = findViewById(R.id.log_text_view);
         logScrollView = findViewById(R.id.log_scroll_view);
         btnLog = findViewById(R.id.btn_log);
+        logTextView.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        findViewById(R.id.sheet_close).setOnClickListener(v -> closeLog());
         initLogManager();
         initLuaCompiler();
         initLuaEngine();
@@ -417,7 +419,7 @@ public class CodeEditorLua extends AppCompatActivity {
                         files.format();
                         break;
                     case 9:
-                        checkLuaSyntax();
+                        diagnostics.show();
                         break;
                 }
                 return true;
@@ -626,7 +628,7 @@ public class CodeEditorLua extends AppCompatActivity {
                     try {
                         int line = Integer.parseInt(lineNumber);
                         if (line > 0 && line <= codeEditor.getLineCount()) {
-                            codeEditor.jumpToLine(line);
+                            diagnostics.jump(line);
                         } else {
                             Toast.makeText(CodeEditorLua.this, "请输入有效的行号", Toast.LENGTH_SHORT).show();
                         }
@@ -916,64 +918,8 @@ public class CodeEditorLua extends AppCompatActivity {
         builder.show();
     }
 
-    private void checkLuaSyntax() {
-        String luaCode = codeEditor.getText().toString();
-
-        showLoadingDialog("正在检查语法...");
-
-        new Thread(() -> {
-            LuaSyntaxChecker.CheckResult result = luaChecker.checkSyntax(luaCode);
-
-            runOnUiThread(() -> {
-                dismissLoadingDialog();
-                showResultDialog(result);
-            });
-        }).start();
-    }
-
-    private void showResultDialog(LuaSyntaxChecker.CheckResult result) {
-        LuaCheckResultDialog dialog = new LuaCheckResultDialog(this);
-
-        dialog.setOnJumpToErrorListener(line -> {
-            jumpToErrorLine(line);
-        });
-
-        dialog.showResult(result);
-    }
-
-    private void jumpToErrorLine(int lineNumber) {
-        String text = codeEditor.getText().toString();
-        String[] lines = text.split("\n", -1);
-
-        if (lineNumber > 0 && lineNumber <= lines.length) {
-            int start = 0;
-            for (int i = 0; i < lineNumber - 1; i++) {
-                start += lines[i].length() + 1;
-            }
-            int end = start + lines[lineNumber - 1].length();
-
-            codeEditor.post(() -> {
-                int lineHeight = codeEditor.getHeight();
-                int scrollY = (lineNumber - 1) ;
-                codeEditor.scrollTo(0, scrollY);
-            });
-        }
-    }
-
-    private LoadingDialog loadingDialog;
-
-    private void showLoadingDialog(String msg) {
-        if (loadingDialog == null) {
-            loadingDialog = new LoadingDialog(this);
-        }
-        loadingDialog.setMessage(msg);
-        loadingDialog.show();
-    }
-
-    private void dismissLoadingDialog() {
-        if (loadingDialog != null && loadingDialog.isShowing()) {
-            loadingDialog.dismiss();
-        }
+    void closeLog() {
+        if (logSheet != null) logSheet.dismiss();
     }
 
     private void initTemplates() {
@@ -1216,7 +1162,7 @@ public class CodeEditorLua extends AppCompatActivity {
         logManager = new BuildOutputLogManager();
         logManager.setCallback(log -> {
             runOnUiThread(() -> {
-                logTextView.setText(log);
+                logTextView.setText(diagnostics.link(log));
                 logScrollView.post(() ->
                         logScrollView.fullScroll(ScrollView.FOCUS_DOWN)
                 );
@@ -1328,7 +1274,7 @@ public class CodeEditorLua extends AppCompatActivity {
             } catch (Exception e) {
                 e.printStackTrace();
                 runOnUiThread(() -> {
-                    logTextView.append("\n[错误] 执行错误: " + e.getMessage() + "\n");
+                    logTextView.append(diagnostics.link("[错误] 执行错误: " + e.getMessage() + "\n"));
                     logTextView.append("[错误] ========== 执行失败 ==========\n");
                     scrollLogToBottom();
                 });
@@ -1497,6 +1443,7 @@ public class CodeEditorLua extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         if (logSheet != null) logSheet.dismiss();
+        if (diagnostics != null) diagnostics.close();
         super.onDestroy();
         if (autoSaveHandler != null && autoSaveRunnable != null) {
             autoSaveHandler.removeCallbacks(autoSaveRunnable);

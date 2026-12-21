@@ -39,6 +39,20 @@ public class LuaEditorWorkflowTest {
 
     private static CodeEditor editor(CodeEditorLua a) { return a.findViewById(R.id.editor); }
 
+    @Test public void diagnosticsClearAfterCorrection() throws Exception {
+        try (ActivityScenario<CodeEditorLua> s = launch("local x = 2\nif x then\n")) {
+            SystemClock.sleep(950);
+            s.onActivity(a -> {
+                assertEquals("1 错误", a.<TextView>findViewById(R.id.lua_issues).getText().toString());
+                assertNotNull(editor(a).getDiagnostics());
+                editor(a).setSelection(2, 0);
+                editor(a).insertText("end", 3);
+            });
+            SystemClock.sleep(900);
+            s.onActivity(a -> assertEquals("0 错误", a.<TextView>findViewById(R.id.lua_issues).getText().toString()));
+        }
+    }
+
     @Test public void dirtyUndoAndSave() throws Exception {
         try (ActivityScenario<CodeEditorLua> s = launch("a=1")) {
             s.onActivity(a -> {
