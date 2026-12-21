@@ -2,7 +2,7 @@
 
 These probes verify the app's Lua 5.3-style compiler output against GameGuardian.
 
-## Reference results
+## Existing reference results
 
 The captured oracle in `gg_lua_compat_probe_results_101_1.lua` was produced by GG 101.1 on a rooted Android 10 device. It confirms the appended opcode IDs and RK operand layout shown below.
 
@@ -16,12 +16,16 @@ The captured oracle in `gg_lua_compat_probe_results_101_1.lua` was produced by G
 | `OP_SHL` | 45 |
 | `OP_SHR` | 46 |
 
-The 18-case app-compiler result is recorded in `gg_lua_app_compiler_probe_results_101_1.lua`. It includes integer division, GG's operand-sensitive `/` behavior, bitwise operations, shifts, and register/constant operand order. All 18 cases loaded and matched their expected values on GG 101.1.
+The checked-in `gg_lua_app_compiler_probe_results_101_1.lua` is the earlier 18-case baseline. It includes integer division, GG's operand-sensitive `/` behavior, bitwise operations, shifts, and register/constant operand order. All 18 baseline cases loaded and matched their recorded values on GG 101.1. The expanded edge cases described below still need a fresh GG run.
 
-## Run the probes
+## Run the GG-native oracle
 
-Push `gg_lua_compat_probe.lua` to the device and run it from GG to capture GG-generated chunks and runtime behavior.
+Run `gg_lua_compat_probe.lua` from GG to capture GG-generated chunks and runtime results. The probe now saves its progress after each case to `/sdcard/Download/gg_lua_compat_probe_results.lua`. Its report includes a run ID, current stage, per-case result or error, final counts, and a completion marker. A report without `status = "completed"` is an interrupted run.
 
-Push `gg_lua_app_compiler_probe.luac` and `gg_lua_app_compiler_probe.lua` to the device, then run the Lua runner from GG. The runner loads the app-compiler chunk and writes a results file to the Download directory.
+## Run the app-compiler comparison
 
-The checked-in `.luac` is a compatibility fixture generated with the app's `LuaC.ggInstance` profile. Regenerate the app build and fixture when compiler code changes before treating the recorded GG result as validation of a newer build.
+Compile `gg_lua_app_compiler_probe_source.lua` with the app's GG profile. Put the resulting chunk at `/sdcard/Download/gg_lua_app_compiler_probe.luac`, then run `gg_lua_app_compiler_probe.lua` in GG. For every case, the runner compares the app-compiled function with the same source compiled natively by GG in that run. Results are saved incrementally to `/sdcard/Download/gg_lua_app_compiler_probe_results.lua`.
+
+The comparison report records the GG version, a run ID, stage, native and app outcomes, normalized error text, per-case match status, totals, and a completion marker. Matching errors are compared after removing the source-name and line-number prefix. Both original error strings remain in the report. A fatal or interrupted run must not be counted as a completed compatibility result.
+
+The checked-in `.luac` and `*_results_101_1.lua` files remain the earlier 18-case fixture and capture. They are retained as historical evidence. The expanded source must be compiled with the current app build before the comparison is run, and the resulting device report should be copied back into the repository when device access is available.

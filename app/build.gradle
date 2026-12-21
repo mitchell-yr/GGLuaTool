@@ -110,3 +110,25 @@ dependencies {
 
 }
 
+def probeSource = rootProject.file('tools/gg_lua_app_compiler_probe_source.lua')
+def probeChunk = rootProject.file('tools/gg_lua_app_compiler_probe.luac')
+
+def generateGgProbe = tasks.register('generateGgProbe', JavaExec) {
+    group = 'verification'
+    description = 'Regenerate the GG comparison chunk with the app compiler.'
+    classpath tasks.named('compileDebugJavaWithJavac', JavaCompile).flatMap { it.destinationDirectory },
+            tasks.named('compileDebugUnitTestJavaWithJavac', JavaCompile).flatMap { it.destinationDirectory }
+    mainClass.set('mituran.gglua.tool.GGProbeFixture')
+    args probeSource.absolutePath, probeChunk.absolutePath
+    inputs.file(probeSource)
+    outputs.file(probeChunk)
+}
+
+// Tests check the committed chunk. Only regenerate it on explicit request.
+tasks.withType(Test).configureEach {
+    if (name == 'testDebugUnitTest') {
+        inputs.files(rootProject.fileTree('tools') { include 'gg_lua_*probe*.lua' }, probeChunk)
+        mustRunAfter(generateGgProbe)
+    }
+}
+

@@ -10,11 +10,16 @@ import org.luaj.vm2.lib.jse.JsePlatform;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -51,6 +56,123 @@ public class GGCompilationProfileTest {
         assertConstantThenRegister("return function(a) return 2 << a end", Lua.OP_SHL);
         assertRegisterThenConstant("return function(a) return a >> 2 end", Lua.OP_SHR);
         assertConstantThenRegister("return function(a) return 32 >> a end", Lua.OP_SHR);
+    }
+
+    @Test
+    public void ggProfilePreservesBitwiseAndShiftPrecedence() throws Exception {
+        Prototype bitwiseAndBeforeOr = compile(LuaC.ggInstance,
+                "return function(a, b, c) return a | b & c end").p[0];
+        Prototype additionBeforeShift = compile(LuaC.ggInstance,
+                "return function(a, b, c) return a + b << c end").p[0];
+        Prototype andBeforeXorBeforeOr = compile(LuaC.ggInstance,
+                "return function(a, b, c) return a | b ~ c & a end").p[0];
+
+        assertTrue(findOpcodeIndex(bitwiseAndBeforeOr, Lua.OP_BAND)
+                < findOpcodeIndex(bitwiseAndBeforeOr, Lua.OP_BOR));
+        assertTrue(findOpcodeIndex(additionBeforeShift, Lua.OP_ADD)
+                < findOpcodeIndex(additionBeforeShift, Lua.OP_SHL));
+        assertTrue(findOpcodeIndex(andBeforeXorBeforeOr, Lua.OP_BAND)
+                < findOpcodeIndex(andBeforeXorBeforeOr, Lua.OP_BXOR));
+        assertTrue(findOpcodeIndex(andBeforeXorBeforeOr, Lua.OP_BXOR)
+                < findOpcodeIndex(andBeforeXorBeforeOr, Lua.OP_BOR));
+    }
+
+    @Test
+    public void ggProfileCompilesExtendedOperatorsInsideControlFlowAndClosures() throws Exception {
+        Prototype prototype = compile(LuaC.ggInstance,
+                "return function(seed) "
+                        + "local captured = seed "
+                        + "local function mix(value) "
+                        + "local mask = value & 7 "
+                        + "if ((value << 1) | mask) ~= 0 then "
+                        + "for step = 1, 2 do mask = mask ~ (step >> 1) end "
+                        + "end "
+                        + "while mask > 8 do mask = mask >> 1 end "
+                        + "return captured // 2, ~mask "
+                        + "end "
+                        + "return mix(seed) "
+                        + "end");
+        Set<Integer> opcodes = collectOpcodes(prototype);
+
+        assertTrue(opcodes.contains(Lua.OP_IDIV));
+        assertTrue(opcodes.contains(Lua.OP_BNOT));
+        assertTrue(opcodes.contains(Lua.OP_BAND));
+        assertTrue(opcodes.contains(Lua.OP_BOR));
+        assertTrue(opcodes.contains(Lua.OP_BXOR));
+        assertTrue(opcodes.contains(Lua.OP_SHL));
+        assertTrue(opcodes.contains(Lua.OP_SHR));
+        assertTrue("The nested closure should be emitted", prototype.p[0].p.length > 0);
+    }
+
+    @Test
+    public void ggProfileParsesDecimalHexadecimalAndBoundaryOperands() throws Exception {
+        Prototype prototype = compile(LuaC.ggInstance,
+                "return function(value) "
+                        + "return value & 0x7, value << 0, value >> 63, value // -2, 1e3 + value "
+                        + "end").p[0];
+        Set<Integer> opcodes = collectOpcodes(prototype);
+
+        assertTrue(opcodes.contains(Lua.OP_BAND));
+        assertTrue(opcodes.contains(Lua.OP_SHL));
+        assertTrue(opcodes.contains(Lua.OP_SHR));
+        assertTrue(opcodes.contains(Lua.OP_IDIV));
+        assertTrue(opcodes.contains(Lua.OP_ADD));
+    }
+
+    @Test
+    public void expandedAppProbeSourceCompilesWithGgProfile() throws Exception {
+        java.nio.file.Path sourcePath = Paths.get("..", "tools", "gg_lua_app_compiler_probe_source.lua");
+        byte[] sourceBytes = Files.readAllBytes(sourcePath);
+        Prototype prototype = compile(LuaC.ggInstance,
+                new String(sourceBytes, StandardCharsets.UTF_8));
+
+        assertTrue("The probe should emit the returned function table", prototype.p.length > 0);
+        Set<Integer> opcodes = collectOpcodes(prototype);
+        assertTrue(opcodes.contains(Lua.OP_IDIV));
+        assertTrue(opcodes.contains(Lua.OP_BAND));
+        assertTrue(opcodes.contains(Lua.OP_BOR));
+        assertTrue(opcodes.contains(Lua.OP_BXOR));
+        assertTrue(opcodes.contains(Lua.OP_SHL));
+        assertTrue(opcodes.contains(Lua.OP_SHR));
+
+        byte[] generatedChunk = GGProbeFixture.compile(sourcePath);
+        byte[] checkedInChunk = Files.readAllBytes(Paths.get("..", "tools", "gg_lua_app_compiler_probe.luac"));
+        assertArrayEquals("The fixture must match the current app compiler source", generatedChunk, checkedInChunk);
+    }
+
+    @Test
+    public void expandedProbeRunnersCompileWithGgProfile() throws Exception {
+        String[] probeFiles = {
+                "gg_lua_app_compiler_probe.lua",
+                "gg_lua_compat_probe.lua",
+        };
+        for (String probeFile : probeFiles) {
+            byte[] sourceBytes = Files.readAllBytes(Paths.get("..", "tools", probeFile));
+            Prototype prototype = compile(LuaC.ggInstance,
+                    new String(sourceBytes, StandardCharsets.UTF_8));
+            assertTrue(probeFile + " should compile to a non-empty chunk", prototype.code.length > 0);
+        }
+    }
+
+    @Test
+    public void expandedProbeCaseNamesStayInSync() throws Exception {
+        String source = new String(Files.readAllBytes(
+                Paths.get("..", "tools", "gg_lua_app_compiler_probe_source.lua")), StandardCharsets.UTF_8);
+        String runner = new String(Files.readAllBytes(
+                Paths.get("..", "tools", "gg_lua_app_compiler_probe.lua")), StandardCharsets.UTF_8);
+        String oracle = new String(Files.readAllBytes(
+                Paths.get("..", "tools", "gg_lua_compat_probe.lua")), StandardCharsets.UTF_8);
+
+        Set<String> sourceNames = extractCaseNames(source,
+                Pattern.compile("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*function", Pattern.MULTILINE));
+        Set<String> runnerNames = extractCaseNames(runner,
+                Pattern.compile("\\{\\s*name\\s*=\\s*\"([^\"]+)\""));
+        Set<String> oracleNames = extractCaseNames(oracle,
+                Pattern.compile("\\{\\s*name\\s*=\\s*\"([^\"]+)\""));
+
+        assertEquals(45, sourceNames.size());
+        assertEquals(sourceNames, runnerNames);
+        assertEquals(sourceNames, oracleNames);
     }
 
     @Test
@@ -111,6 +233,15 @@ public class GGCompilationProfileTest {
         throw new AssertionError("Opcode " + opcode + " was not emitted");
     }
 
+    private static int findOpcodeIndex(Prototype prototype, int opcode) {
+        for (int index = 0; index < prototype.code.length; index++) {
+            if (Lua.GET_OPCODE(prototype.code[index]) == opcode) {
+                return index;
+            }
+        }
+        throw new AssertionError("Opcode " + opcode + " was not emitted");
+    }
+
     private static Set<Integer> collectOpcodes(Prototype prototype) {
         Set<Integer> opcodes = new HashSet<>();
         for (int instruction : prototype.code) {
@@ -120,5 +251,14 @@ public class GGCompilationProfileTest {
             opcodes.addAll(collectOpcodes(child));
         }
         return opcodes;
+    }
+
+    private static Set<String> extractCaseNames(String source, Pattern pattern) {
+        Set<String> names = new HashSet<>();
+        Matcher matcher = pattern.matcher(source);
+        while (matcher.find()) {
+            assertTrue("Duplicate probe case " + matcher.group(1), names.add(matcher.group(1)));
+        }
+        return names;
     }
 }
