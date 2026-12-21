@@ -136,11 +136,10 @@ public class BlockStyleTest {
         Class<?>[] pages = {mituran.gglua.tool.licenseModel.OpenSourceActivity.class,
                 mituran.gglua.tool.LuaExecutorActivity.class, mituran.gglua.tool.LogDecompileActivity.class,
                 mituran.gglua.tool.template.TemplateManagerActivity.class,
-                mituran.gglua.tool.AppEdition.FUNCTION_MANAGER,
-                mituran.gglua.tool.AppEdition.MODIFIER};
+                mituran.gglua.tool.apktools.FunctionManagerActivity.class,
+                mituran.gglua.tool.apktools.ModifierActivity.class};
         String[] names = {"licenses", "executor", "logs", "templates", "packages", "source"};
         for (int i = 0; i < pages.length; i++) {
-            if (pages[i] == null) continue;
             try (ActivityScenario<android.app.Activity> scene = ActivityScenario.launch(
                     new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), pages[i]))) {
                 capture(names[i]);
