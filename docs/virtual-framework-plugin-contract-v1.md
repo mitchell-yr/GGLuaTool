@@ -1,8 +1,8 @@
 # GGLuaTool 独立虚拟框架插件对接规范
 
-版本：1.0（开发对接草案）
+版本：1.0
 
-状态：可用于双方并行开发，发布前需确认插件包名和入口 Activity
+状态：UFrame Lite 0.8 对接实现
 
 宿主应用包名：`mituran.gglua.tool`
 
@@ -12,24 +12,24 @@
 
 本协议不要求把框架代码、Dex 或 native 库加载进 GGLuaTool 进程，也不传递应用私有目录的裸文件路径。两端通过 Android Activity/Intent 交换有限参数和 `content://` URI。
 
-## 2. 开工前需要定下的常量
+## 2. 已确定的常量
 
-请在双方代码中使用相同的常量。下列包名和类名是占位值，框架开发者确定后应在本文件和两端代码同时替换。正式发布后不要随意更改插件包名或入口类名。
+双方实现必须使用下列常量。正式发布后不要随意更改插件包名或入口类名。
 
-| 常量 | 占位值 | 用途 |
+| 常量 | 正式值 | 用途 |
 |---|---|---|
-| 插件包名 | `com.example.ggframework` | 宿主查询已安装状态并显式启动 |
-| 入口 Activity | `com.example.ggframework.integration.FrameworkEntryActivity` | 导出给宿主调用的唯一入口 |
+| 插件包名 | `dev.uframe.lite` | 宿主查询已安装状态并显式启动 |
+| 入口 Activity | `com.coke.nestspace.FrameworkEntryActivity` | 导出给宿主调用的唯一入口 |
 | 宿主权限名 | `mituran.gglua.tool.permission.USE_FRAMEWORK` | 限制其他应用启动框架入口 |
 | 启动 Action | `mituran.gglua.tool.framework.action.OPEN` | 打开框架主界面 |
 | 导入 APK Action | `mituran.gglua.tool.framework.action.IMPORT_APK` | 可选，向框架交付 APK URI |
 | 协议版本 | `1` | Intent 请求和返回的协议主版本 |
 
-**建议先确认插件包名。**它会进入宿主 `<queries>`、显式启动目标、签名校验与发布兼容逻辑。
+两端以已发布安装包的 applicationId 为准。
 
 ## 3. 插件 APK 的 Manifest 约定
 
-框架应用声明协议元数据，并只导出专用入口 Activity。实际 Activity 名称和包名以双方确认值为准。
+框架应用声明协议元数据，并导出专用入口 Activity。普通主页保留既有启动入口。
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -45,7 +45,7 @@
             android:value="open,import-apk" />
 
         <activity
-            android:name=".integration.FrameworkEntryActivity"
+            android:name="com.coke.nestspace.FrameworkEntryActivity"
             android:exported="true"
             android:permission="mituran.gglua.tool.permission.USE_FRAMEWORK">
             <intent-filter>
@@ -64,8 +64,10 @@
     android:name="mituran.gglua.tool.permission.USE_FRAMEWORK"
     android:protectionLevel="signature" />
 
+<uses-permission android:name="mituran.gglua.tool.permission.USE_FRAMEWORK" />
+
 <queries>
-    <package android:name="com.example.ggframework" />
+    <package android:name="dev.uframe.lite" />
 </queries>
 ```
 
@@ -94,8 +96,8 @@
 ```java
 Intent intent = new Intent("mituran.gglua.tool.framework.action.OPEN");
 intent.setClassName(
-        "com.example.ggframework",
-        "com.example.ggframework.integration.FrameworkEntryActivity");
+        "dev.uframe.lite",
+        "com.coke.nestspace.FrameworkEntryActivity");
 intent.putExtra("ggframework.protocol_version", 1);
 intent.putExtra("ggframework.request_id", requestId);
 launcher.launch(intent);
@@ -180,4 +182,12 @@ GGLuaTool 已加入宿主适配器 `mituran.gglua.tool.framework.FrameworkPlugin
 
 宿主页面接入时应先调用 `discover(context)`，仅在 `PluginInfo.canOpen()` 为 true 时启用“打开框架”。APK 导入操作还应先检查 `PluginInfo.canImportApk()`。使用 Activity Result API 启动 `createOpenIntent(requestId)` 或 `createImportApkIntent(uri, requestId)`，回调时用 `parseActivityResult(resultCode, data, requestId)` 检查返回值。捕获 `ActivityNotFoundException` 和 `SecurityException`，分别展示插件入口不可用和签名权限不匹配提示。
 
-当前代码沿用本规范中的占位包名 `com.example.ggframework`。框架开发者确认正式包名及入口类后，需要同步更新本适配器常量、宿主 Manifest 的 `<queries>` 声明，以及插件 APK 的入口组件配置。占位常量不代表发布标识已最终确定。
+宿主已固定插件包名为 `dev.uframe.lite`，入口为 `com.coke.nestspace.FrameworkEntryActivity`。旧版 0.8 仅提供普通主页入口时，宿主只允许签名匹配的安装包通过显式 Launcher Activity 打开，不显示导入按钮。
+
+## 12. UFrame Lite 0.8 对接实现
+
+UFrame Lite demo 增加了独立的 `FrameworkEntryActivity`、`FrameworkImportModel` 与 `FrameworkContract`。APK 检查与用户确认直接复用 `AppGraph.workspace(...).preview`、`ImportReview` 和 `Workspace.confirmImport`。每次请求都验证协议、请求 ID、MIME、URI 和读取授权。导入页显示包名、版本、大小、最低系统、处理器架构与签名摘要，并提示虚拟应用与框架共享 UID 和权限。
+
+导入确认后返回 `RESULT_OK` 和状态 `ok`。取消返回 `RESULT_CANCELED` 和状态 `cancelled`。重复安装包返回 `ok` 并说明没有重复导入，降级和检查错误返回可读失败状态。V1 暂不返回结果文件 URI。
+
+助手的安装引导先复制用户所选的 APK 到自身缓存，校验真实包名、共同签名及 APK 签名完整性，再交由系统安装器展示确认界面。安装或更新由系统完成，不执行静默安装。该逻辑仅影响助手侧框架安装流程，不加载框架代码到助手进程。
