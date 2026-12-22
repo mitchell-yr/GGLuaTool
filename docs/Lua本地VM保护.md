@@ -56,4 +56,10 @@
 - 静态检查对比两段不同业务的输出，要求宿主函数树与指令序列一致，只有一个字符串常量发生变化。另检查标记字符串、独特数值常量、原指令段和完整业务 chunk 未直接出现。损坏编码数据时不得执行样例中的 GG 调用。
 - `LocalVmExportTest` 在 Android 上点选现有导出弹窗，检查互斥、错误路径和 APK 运行库打包，并分别执行单文件和 ZIP 内的模块样例。
 - 使用测试资源 `app/src/test/resources/gg_local_vm_probe.lua`。JVM 测试会在 `app/build/reports/local-vm/gg_local_vm_probe.luac` 生成一份保护产物。若产物已被清理，可给单测命令添加 `--rerun-tasks`。每次导出使用新的掩码，文件摘要会变化。
-- 将该文件交给官方 GG 直接执行。样例仅计算并调用 `gg.toast` 和 `gg.alert`，不需要访问目标应用。预期显示 `Local VM PASS | 135 | GG <版本>`。该提示只验证样例覆盖的路径。
+- 将该文件交给官方 GG 直接执行。样例只做本地计算并调用 `gg.toast` 和 `gg.alert`，不需要访问目标应用。以 `Local VM PASS` 和数值 135 为通过条件。弹窗直接拼接计算结果，保留宿主给出的数字文本。
+
+### Mi 8 真机记录
+
+用户在 GG 101.1 中运行由 `20665f4` 对应实现生成的 `ggtool_local_vm_135_a.luac`，反馈弹窗为 `Local VM PASS | 135.0 | GG 101.1`。该份文件的 SHA-256 为 `eae0b4a521f0115a1455c79c66a3bfcc7e7368dfe50d08deceaccf2e5f1cddf9`。
+
+样例在弹窗前执行了 `assert(threshold == 135, "threshold")`。通过说明闭包、循环、带空位的多返回值、整除、位运算、字节字符串和阈值计算等样例断言均成立。本地 LuaJ 模拟的拼接结果为 `135`，真机为 `135.0`。本次未在同一台 GG 上对照未保护源码的输出，尚不能确定文本差异来自哪一步，也不能据此推断所有脚本的数值类型和文本输出都一致。
