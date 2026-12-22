@@ -71,6 +71,8 @@ public class EncryptionOptionsDialog extends Dialog {
         ((TextView) findViewById(R.id.option_summary)).setText(ExportOptions.summary(selected));
         TextView warning = findViewById(R.id.option_warning);
         String message = selected.isEmpty() ? "请至少选择一项，或关闭脚本加密。" :
+                selected.contains(EncryptionOption.LOCAL_VM)
+                        ? "本地 VM 原型仅支持部分语法和 GG 接口。遇到不支持的内容会停止导出。真实 GG 调用和参数仍可能被记录。" :
                 selected.contains(EncryptionOption.ANTI_LOAD) ? EncryptionOption.ANTI_LOAD.getDescription() : "";
         warning.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         warning.setText(message);

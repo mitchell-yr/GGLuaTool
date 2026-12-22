@@ -33,6 +33,8 @@ final class ExportProfiles {
     }
 
     void remember(Set<EncryptionOption> selected) {
+        // VM 需要本次主动选择，也可以显式保存为命名方案。
+        if (selected.contains(EncryptionOption.LOCAL_VM)) return;
         prefs.edit().putStringSet(LAST, ExportOptions.ids(selected)).apply();
     }
 

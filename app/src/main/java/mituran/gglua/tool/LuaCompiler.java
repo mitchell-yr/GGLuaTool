@@ -154,6 +154,19 @@ public class LuaCompiler {
         long started = System.nanoTime();
         report = null;
         try {
+            if (selected != null && selected.contains(EncryptionOption.LOCAL_VM)) {
+                compiledPrototype = null;
+                logManager.clear();
+                if (!encrypted || selected.size() != 1)
+                    throw new IOException("请开启脚本加密，并单独选择本地 VM 保护");
+                logManager.logInfo("正在检查主脚本和项目模块，生成本地 VM 程序…");
+                File result = LocalLuaVm.export(directory, filename, code, bundle);
+                report = new ExportReport("Local VM v1", 1,
+                        "已应用本地 VM 保护，未附带源码。真实 GG 调用及参数仍可能被记录。");
+                logManager.logSuccess("本地 VM 导出成功 " + result.getName() + " · " + result.length()
+                        + " 字节 · " + ((System.nanoTime() - started) / 1_000_000) + " ms");
+                return result;
+            }
             EnumSet<EncryptionOption> options = EnumSet.noneOf(EncryptionOption.class);
             if (encrypted && selected != null) options.addAll(selected);
             code = LuaModules.bundle(directory, code);

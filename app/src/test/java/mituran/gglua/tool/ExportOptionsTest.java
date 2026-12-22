@@ -70,7 +70,23 @@ public class ExportOptionsTest {
             assertTrue(option.id, ids.add(option.id));
             if (option.isAvailable()) available.add(option);
         }
+        assertTrue(available.remove(LOCAL_VM));
         assertEquals(available, ExportOptions.decode("\n" + ExportOptions.encode(available) + "\r\n"));
+        assertEquals(EnumSet.of(LOCAL_VM), ExportOptions.decode(ExportOptions.encode(EnumSet.of(LOCAL_VM))));
+    }
+
+    @Test public void localVmRequiresAnExplicitExclusiveChoice() {
+        var selected = ExportOptions.defaults();
+        assertFalse(selected.contains(LOCAL_VM));
+        ExportOptions.toggle(selected, LOCAL_VM);
+        assertEquals(EnumSet.of(LOCAL_VM), selected);
+        assertEquals("GGLUA/1:local_vm", ExportOptions.encode(selected));
+        ExportOptions.toggle(selected, CONTROL_FLOW);
+        assertEquals(EnumSet.of(CONTROL_FLOW), selected);
+        assertThrows(IllegalArgumentException.class, () -> ExportOptions.decode("GGLUA/1:local_vm,string_encrypt"));
+        assertThrows(IllegalArgumentException.class, () -> ExportOptions.encode(EnumSet.of(LOCAL_VM, STRING_ENCRYPT)));
+        assertThrows(IllegalArgumentException.class,
+                () -> LuaEncryptionModule.applyEncryption("return 1", EnumSet.of(LOCAL_VM)));
     }
 
     @Test public void invalidImportNeverSilentlyDropsItemsOrAcceptsCode() {

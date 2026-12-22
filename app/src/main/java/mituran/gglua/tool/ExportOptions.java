@@ -24,6 +24,18 @@ final class ExportOptions {
         return EnumSet.of(EncryptionOption.STRING_ENCRYPT);
     }
 
+    static void toggle(EnumSet<EncryptionOption> selected, EncryptionOption option) {
+        if (!option.isAvailable() || selected.remove(option)) return;
+        if (option == EncryptionOption.LOCAL_VM) selected.clear();
+        else selected.remove(EncryptionOption.LOCAL_VM);
+        selected.add(option);
+    }
+
+    private static void validate(Set<EncryptionOption> selected) {
+        if (selected.contains(EncryptionOption.LOCAL_VM) && selected.size() > 1)
+            throw new IllegalArgumentException("本地 VM 保护不能与其他加密项同时使用");
+    }
+
     static Set<String> ids(Set<EncryptionOption> selected) {
         Set<String> ids = new LinkedHashSet<>();
         for (EncryptionOption option : EncryptionOption.values()) {
@@ -74,6 +86,7 @@ final class ExportOptions {
 
     static String encode(Set<EncryptionOption> selected) {
         if (selected == null || selected.isEmpty()) throw new IllegalArgumentException("请先选择加密项");
+        validate(selected);
         Set<String> ids = ids(selected);
         if (ids.size() != selected.size()) throw new IllegalArgumentException("配置含有不可用的选项");
         String text = PREFIX + String.join(",", ids);
@@ -98,6 +111,7 @@ final class ExportOptions {
         }
         EnumSet<EncryptionOption> selected = restore(ids);
         if (selected.size() != ids.size()) throw new IllegalArgumentException("配置含有未知或不可用的选项");
+        validate(selected);
         return selected;
     }
 

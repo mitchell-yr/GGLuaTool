@@ -38,7 +38,9 @@ public class LuaEncryptionModule {
                 "改写局部变量名、函数名及 GG 函数引用。", LuaEncryptionModule::obfuscateVariables),
         CONTROL_FLOW("control_flow", Group.BYTECODE, "控制流混淆",
                 "重排函数内的字节码块，可能增加跳转和文件大小。过短或过大的函数会跳过。",
-                null, LuaControlFlow::rewriteForExport);
+                null, LuaControlFlow::rewriteForExport),
+        LOCAL_VM("local_vm", Group.BYTECODE, "本地 VM 保护",
+                "离线解释执行，支持计算和部分 GG 界面接口。单独使用，选中后替换其他选项。", null);
 
         final String id;
         final Group group;
@@ -62,7 +64,7 @@ public class LuaEncryptionModule {
             this.bytecodeTransform = bytecodeTransform;
         }
 
-        public boolean isAvailable() { return transform != null || bytecodeTransform != null; }
+        public boolean isAvailable() { return this == LOCAL_VM || transform != null || bytecodeTransform != null; }
 
         public String getName() {
             return name;
@@ -83,6 +85,8 @@ public class LuaEncryptionModule {
     static PreparedSource prepareSource(String luaCode, Set<EncryptionOption> selectedOptions) {
         if (selectedOptions == null || selectedOptions.isEmpty())
             throw new IllegalArgumentException("请至少选择一个可用的加密选项");
+        if (selectedOptions.contains(EncryptionOption.LOCAL_VM))
+            throw new IllegalArgumentException("本地 VM 保护只能通过独立的编译导出流程生成");
         EnumSet<EncryptionOption> changed = EnumSet.noneOf(EncryptionOption.class);
         String result = luaCode;
         for (EncryptionOption option : EncryptionOption.values()) {

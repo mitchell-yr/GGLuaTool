@@ -61,7 +61,7 @@ final class ExportOptionsPicker extends Dialog {
             if (row instanceof Group group) {
                 if (!collapsed.remove(group)) collapsed.add(group);
             } else if (row instanceof EncryptionOption option && option.isAvailable()) {
-                if (!selected.remove(option)) selected.add(option);
+                ExportOptions.toggle(selected, option);
             }
             refresh(false);
         });
@@ -173,7 +173,9 @@ final class ExportOptionsPicker extends Dialog {
             CheckBox check = view.findViewById(R.id.option_checked);
             title.setText(option.getName());
             title.setTextColor(context.getColor(option.isAvailable() ? R.color.ink : R.color.muted));
-            note.setText(option.getDescription());
+            note.setText(selected.contains(EncryptionOption.LOCAL_VM) && option != EncryptionOption.LOCAL_VM
+                    && option.isAvailable() ? "选择此项将退出本地 VM 保护。" + option.getDescription()
+                    : option.getDescription());
             check.setEnabled(option.isAvailable());
             check.setAlpha(option.isAvailable() ? 1f : .3f);
             check.setChecked(selected.contains(option));
