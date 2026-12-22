@@ -17,7 +17,7 @@ app/src/main/
 │   │   │   ├── DexModifier.java          # DEX修改
 │   │   │   ├── FunctionManagerActivity.java # 函数管理器界面
 │   │   │   ├── GgFunctionAdder.java      # GG函数添加器
-│   │   │   ├── ManifestModifier.java     # AndroidManifest修改
+│   │   │   ├── ManifestModifier.java     # ARSCLib 二进制清单读写与启动入口分析
 │   │   │   ├── ModifyPreset.java          # 修改预设配置
 │   │   │   └── ScriptEmbedder.java       # 脚本嵌入
 │   │   ├── communityFragment/           # community分页
@@ -37,7 +37,7 @@ app/src/main/
 │   │   │   ├── LicenseInfo.java
 │   │   │   └── OpenSourceActivity.java
 │   │   ├── luaTool/                     # Lua工具类
-│   │   │   ├── LuaFormatterWrapper.java           # Lua格式化
+│   │   │   ├── LuaIndent.java             # Lua 代码块缩进
 │   │   │   ├── LuaFunctionAndVariableObfuscate.java # 函数及变量混淆
 │   │   │   ├── LuaJunkCodeObfuscator.java         # 垃圾代码混淆
 │   │   │   ├── LuaStringEncryptor.java            # 字符串加密
@@ -117,6 +117,5 @@ app/src/main/
     ├── textmate/                        # 编辑器语法高亮主题
     ├── GGtutorial/                      # GG修改器教程文档
     ├── GameGuardianDocument.pdf         # GG官方文档
-    ├── luaformatter.jar                 # Lua格式化jar包
     └── user_agreement.txt               # 用户协议
 ```

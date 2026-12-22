@@ -53,8 +53,8 @@ public class SettingsActivity extends AppCompatActivity {
     private static final String PREFS_APP = "AppSettings";
     private static final String PREFS_EDITOR = "EditorSettings";
     private static final String PREFS_VISUAL_EDITOR = "visual_lua_editor_settings";
-    static final String KEY_CARDS_VISIBLE = AppEdition.MODIFIER == null ? "review_cards_visible" : "home_cards_visible";
-    static final String KEY_CARDS_ORDER = AppEdition.MODIFIER == null ? "review_cards_order" : "home_cards_order";
+    static final String KEY_CARDS_VISIBLE = "home_cards_visible";
+    static final String KEY_CARDS_ORDER = "home_cards_order";
     private static final String KEY_PROJECT_SORT = "project_sort_mode";
     private static final String KEY_SERVER_URL = "community_server_url";
     private static final String DEFAULT_SERVER_URL = "http://localhost:8080";
@@ -103,6 +103,7 @@ public class SettingsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_settings);
 
         appPrefs = getSharedPreferences(PREFS_APP, MODE_PRIVATE);
+        migrateReviewCards(appPrefs);
         editorPrefs = getSharedPreferences(PREFS_EDITOR, MODE_PRIVATE);
         visualPrefs = getSharedPreferences(PREFS_VISUAL_EDITOR, MODE_PRIVATE);
 
@@ -270,7 +271,7 @@ public class SettingsActivity extends AppCompatActivity {
             if ("card2".equals(id)) {
                 card2.visible = visibleIds.contains("card2");
                 items.add(card2);
-            } else if ("card3".equals(id) && AppEdition.MODIFIER != null) {
+            } else if ("card3".equals(id)) {
                 card3.visible = visibleIds.contains("card3");
                 items.add(card3);
             } else if ("card4".equals(id)) {
@@ -280,6 +281,28 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         return items;
+    }
+
+    static void migrateReviewCards(SharedPreferences prefs) {
+        if (!prefs.contains("review_cards_order") && !prefs.contains("review_cards_visible")) return;
+        SharedPreferences.Editor edit = prefs.edit();
+        // Keep the original full edition's choices if both editions were installed.
+        if (!prefs.contains(KEY_CARDS_VISIBLE) && !prefs.contains(KEY_CARDS_ORDER)) {
+            for (String key : new String[]{"order", "visible"}) {
+                String saved = prefs.getString("review_cards_" + key, null);
+                if (saved == null) continue;
+                try {
+                    JSONArray ids = new JSONArray(saved);
+                    boolean hasTools = false;
+                    for (int i = 0; i < ids.length(); i++) hasTools |= "card3".equals(ids.optString(i));
+                    if (!hasTools) ids.put("card3");
+                    edit.putString("home_cards_" + key, ids.toString());
+                } catch (JSONException ignored) {
+                    // Invalid preferences fall back to the default cards.
+                }
+            }
+        }
+        edit.remove("review_cards_order").remove("review_cards_visible").apply();
     }
 
     private void saveCardSettings() {

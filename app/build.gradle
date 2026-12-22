@@ -2,42 +2,17 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// Opt in with -PlicenseReview. Keep these APKs separate from the normal build.
-def licenseReview = project.path == ':licenseReview'
-if (licenseReview) {
-    layout.buildDirectory.set(rootProject.layout.buildDirectory.dir('licenseReview/app'))
-}
-
 android {
     namespace 'mituran.gglua.tool'
     compileSdk 35
 
     sourceSets {
         main {
-            java.srcDir(licenseReview ? 'src/licenseReview/java' : 'src/full/java')
-            if (licenseReview) {
-                java.exclude 'mituran/gglua/tool/apktools/**', 'zhao/arsceditor/**',
-                        'mituran/gglua/tool/luaTool/LuaFormatterWrapper.java'
-            } else {
-                assets.srcDir 'src/full/assets'
-            }
             java.srcDir "$projectDir/../third_party/luaj-jse-3.0.1/src"
             java.exclude 'org/luaj/vm2/luajc/**'
             java.exclude 'org/luaj/vm2/script/**'
             java.exclude 'org/luaj/vm2/server/**'
         }
-        if (licenseReview) {
-            debug.manifest.srcFile 'src/licenseReview/AndroidManifest.xml'
-            release.manifest.srcFile 'src/licenseReview/AndroidManifest.xml'
-        }
-    }
-
-    if (licenseReview) {
-        // An explicit list replaces AAPT's defaults. Preserve those exclusions too.
-        androidResources.ignoreAssetsPatterns.addAll([
-                '!.svn', '!.git', '!.ds_store', '!*.scc', '.*', '<dir>_*',
-                '!CVS', '!thumbs.db', '!picasa.ini', '!*~', 'luaformatter.jar', '<dir>smali'
-        ])
     }
 
     defaultConfig {
@@ -46,7 +21,6 @@ android {
         targetSdk 35
         versionCode 1
         versionName "1.0"
-        if (licenseReview) versionNameSuffix "-license-review"
 
         multiDexEnabled true
 
@@ -90,20 +64,14 @@ dependencies {
     implementation 'io.github.rosemoe:language-textmate'
 
 
-    //implementation files("libs/apktool.jar")//使用apktooljar包无法解决脱糖报错问题
-    //implementation("org.apktool:apktool-lib:2.12.1")//使用maven上的apktool无法解决平台识别报错java.lang.ExceptionInInitializerError at brut.util.OSDetection.isMacOSX(OSDetection.java)
-    //implementation 'com.github.apk-editor:aXML:21e167dc5372510e6c1877e7b6c6a01eff1b3a58'//用于manifest等xml编辑
-    if (!licenseReview) {
-        implementation project(':library') // aXML
-        implementation 'com.android.tools.smali:smali:3.0.9'
-        implementation 'com.android.tools.smali:smali-baksmali:3.0.9'
-        implementation 'com.android.tools.smali:smali-dexlib2:3.0.9'
-        implementation 'com.google.code.findbugs:jsr305:3.0.2'
-        implementation 'com.madgag.spongycastle:core:1.58.0.0'
-        implementation 'com.madgag.spongycastle:prov:1.58.0.0'
-        implementation 'com.madgag.spongycastle:bcpkix-jdk15on:1.58.0.0'
-        implementation files('libs/luaformatter.jar')
-    }
+    implementation 'io.github.reandroid:ARSCLib:1.4.0'
+    implementation 'com.android.tools.smali:smali:3.0.9'
+    implementation 'com.android.tools.smali:smali-baksmali:3.0.9'
+    implementation 'com.android.tools.smali:smali-dexlib2:3.0.9'
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+    implementation 'com.madgag.spongycastle:core:1.58.0.0'
+    implementation 'com.madgag.spongycastle:prov:1.58.0.0'
+    implementation 'com.madgag.spongycastle:bcpkix-jdk15on:1.58.0.0'
     implementation 'com.android.tools.build:apksig:8.0.0'//apk签名
 
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'//脱糖
@@ -134,6 +102,8 @@ dependencies {
     implementation 'io.noties.markwon:linkify:4.6.2'
 
 }
+
+apply from: rootProject.file('tools/apk-fixture/fixture.gradle')
 
 def probeSource = rootProject.file('tools/gg_lua_app_compiler_probe_source.lua')
 def probeChunk = rootProject.file('tools/gg_lua_app_compiler_probe.luac')

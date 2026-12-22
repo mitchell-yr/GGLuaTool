@@ -258,7 +258,7 @@ final class LuaFiles {
         String source = editor.getText().toString();
         IO.execute(() -> {
             try {
-                String result = AppEdition.formatLua(source, activity.getCacheDir());
+                String result = mituran.gglua.tool.luaTool.LuaIndent.format(source);
                 if (result.trim().isEmpty() && !source.trim().isEmpty()) throw new IOException();
                 post(() -> {
                     if (snapshot != version) toast("格式化期间已修改，保留最新输入");

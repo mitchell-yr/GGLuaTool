@@ -147,8 +147,7 @@ public class ArscEditor {
 
         } catch (Exception e) {
             Log.e(TAG, "Error modifying ARSC", e);
-            Log.w(TAG, "Returning original ARSC due to error");
-            return arscBytes;
+            throw new IOException("无法更新资源表中的包名", e);
         }
     }
 
@@ -172,8 +171,7 @@ public class ArscEditor {
         int pos = findPackageNamePosition(arscBytes, oldBytes);
 
         if (pos < 0) {
-            Log.w(TAG, "Package name not found in ARSC data");
-            return arscBytes;
+            throw new IOException("资源包头中的包名与解析结果不符");
         }
 
         Log.d(TAG, "Found package name at position: " + pos);

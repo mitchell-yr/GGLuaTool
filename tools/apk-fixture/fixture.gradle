@@ -1,0 +1,40 @@
+// Generate a tiny, unsigned input APK only for instrumentation tests.
+def fixture = rootProject.file('tools/apk-fixture')
+def sdk = android.sdkDirectory
+def tools = new File(sdk, "build-tools/${android.buildToolsVersion}")
+def platform = new File(sdk, "platforms/android-${android.compileSdk}/android.jar")
+def exe = File.separator == '\\' ? '.exe' : ''
+def bin = new File(System.getProperty('java.home'), 'bin')
+def assets = layout.buildDirectory.dir('generated/apkFixture/assets')
+def buildFixture = tasks.register('buildApkFixture') {
+    inputs.dir(fixture)
+    inputs.files(platform, new File(tools, "aapt2$exe"), new File(tools, 'lib/d8.jar'))
+    outputs.dir(assets)
+    doLast {
+        File work = temporaryDir
+        File out = assets.get().asFile
+        out.mkdirs()
+        def run = { List args -> project.exec { workingDir work; commandLine args } }
+        def aapt = new File(tools, "aapt2$exe")
+        run([aapt, 'compile', '--dir', new File(fixture, 'res'), '-o', 'res.zip'])
+        run([aapt, 'link', '-I', platform, '--manifest', new File(fixture, 'AndroidManifest.xml'),
+             '-o', 'resources.apk', 'res.zip'])
+        run([new File(bin, "javac$exe"), '--release', '8', '-cp', platform, '-d', work] +
+                fileTree(fixture).matching { include '*.java' }.files.toList())
+        run([new File(bin, "java$exe"), '-cp', new File(tools, 'lib/d8.jar'),
+             'com.android.tools.r8.D8', '--lib', platform, '--min-api', '28', '--output', work] +
+                fileTree(work).matching { include 'test/apkfixture/*.class' }.files.toList())
+        ant.zip(destfile: new File(out, 'fixture.apk'), compress: false, update: false, whenempty: 'fail') {
+            zipfileset(src: new File(work, 'resources.apk'))
+            fileset(dir: work, includes: 'classes.dex')
+        }
+    }
+}
+android.sourceSets.androidTest.assets.srcDir(assets)
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('AndroidTestAssets') }.configureEach {
+    dependsOn(buildFixture)
+}
+tasks.withType(Test).configureEach {
+    inputs.files(buildFixture)
+    systemProperty 'apk.fixture', assets.get().file('fixture.apk').asFile.absolutePath
+}

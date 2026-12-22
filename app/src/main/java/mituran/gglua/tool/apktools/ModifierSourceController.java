@@ -21,13 +21,9 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 
-import com.apk.axml.aXMLDecoder;
-import com.apk.axml.serializableItems.XMLEntry;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.textfield.TextInputEditText;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -255,19 +251,10 @@ final class ModifierSourceController {
                 return;
             }
 
-            byte[] manifestBytes;
-            try (InputStream input = zipFile.getInputStream(manifest);
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
-                manifestBytes = output.toByteArray();
+            ManifestModifier.LauncherEntryInfo info;
+            try (InputStream input = zipFile.getInputStream(manifest)) {
+                info = ManifestModifier.read(input).analyzeLauncherEntries();
             }
-
-            aXMLDecoder decoder = new aXMLDecoder(new ByteArrayInputStream(manifestBytes));
-            List<XMLEntry> entries = decoder.decode();
-            ManifestModifier.LauncherEntryInfo info =
-                    new ManifestModifier(entries).analyzeLauncherEntries();
             ManifestModifier.LauncherActivity hardware = info.getHwEntry();
             ManifestModifier.LauncherActivity software = info.getSwEntry();
             boolean hasHardware = hardware != null;

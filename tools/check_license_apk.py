@@ -9,18 +9,24 @@ import zipfile
 from collections import Counter
 
 PACKAGES = (
-    "com.apk.axml", "mituran.gglua.tool.apktools", "neoe",
+    "com.apk.axml", "com.reandroid.arsc", "mituran.gglua.tool.apktools", "neoe",
     "zhao.arsceditor", "com.android.tools.smali", "org.spongycastle",
     "io.github.rosemoe.sora", "j$", "org.junit", "junit",
 )
 FORMATTER = "assets/luaformatter.jar"
 SMALI = "assets/smali/"
-EXCLUDED = ("com.apk.axml", "mituran.gglua.tool.apktools", "neoe",
-            "zhao.arsceditor", "com.android.tools.smali", "org.spongycastle", FORMATTER, SMALI)
+EXCLUDED = ("com.apk.axml", "neoe", FORMATTER)
+REQUIRED_CLASSES = {
+    "LuaIndent": b"Lmituran/gglua/tool/luaTool/LuaIndent;",
+    "AndroidManifestBlock": b"Lcom/reandroid/arsc/chunk/xml/AndroidManifestBlock;",
+    **{name: f"Lmituran/gglua/tool/apktools/{name};".encode() for name in (
+        "ModifierActivity", "FunctionManagerActivity", "ManifestModifier", "ApkModifier",
+        "ArscEditor", "DexModifier", "ScriptEmbedder", "GgFunctionAdder", "apksign/ApkSignerWrapper",
+    )},
+}
 REQUIRED = tuple("assets/licenses/" + name for name in (
-    "LGPL-2.1.txt", "LuaJ.txt", "unluac.txt", "lua.tmbundle.txt", "better-cpp-syntax.txt",
-))
-INDENTER = b"Lmituran/gglua/tool/luaTool/LuaIndent;"
+    "Apache-2.0.txt", "LGPL-2.1.txt", "LuaJ.txt", "unluac.txt", "lua.tmbundle.txt", "better-cpp-syntax.txt",
+)) + ("assets/smali/96/scriptEmbed96.smali", "assets/smali/101/scriptEmbed101.smali")
 
 
 def class_names(data):
@@ -51,6 +57,7 @@ def class_names(data):
 
 def inspect(apk):
     prefixes = {pkg: b"L" + pkg.replace(".", "/").encode() + b"/" for pkg in PACKAGES}
+    exact = {desc: key for key, desc in REQUIRED_CLASSES.items()}
     counts = Counter()
     dex_count = 0
     with zipfile.ZipFile(apk) as archive:
@@ -59,15 +66,15 @@ def inspect(apk):
             if re.fullmatch(r"classes[0-9]*\.dex", name):
                 dex_count += 1
                 for desc in class_names(archive.read(entry)):
-                    if desc == INDENTER:
-                        counts["LuaIndent"] += 1
+                    if desc in exact:
+                        counts[exact[desc]] += 1
                     for pkg, prefix in prefixes.items():
                         if desc.startswith(prefix):
                             counts[pkg] += 1
                             break
             elif name == FORMATTER or (name in REQUIRED and entry.file_size > 0):
                 counts[name] += 1
-            elif name.startswith(SMALI) and not entry.is_dir():
+            if name.startswith(SMALI) and not entry.is_dir():
                 counts[SMALI] += 1
     if not dex_count:
         raise ValueError("APK contains no classes*.dex")
@@ -78,21 +85,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk")
     parser.add_argument("--review", action="store_true",
-                        help="require review build exclusions, local indenter and license files")
+                        help="check unified APK tools, old dependencies and required licenses")
     args = parser.parse_args()
     try:
         counts = inspect(args.apk)
     except (OSError, zipfile.BadZipFile, ValueError, IndexError, struct.error) as exc:
         parser.error(str(exc))
-    for key in (*PACKAGES, FORMATTER, SMALI, "LuaIndent", *REQUIRED):
+    for key in (*PACKAGES, FORMATTER, SMALI, *REQUIRED_CLASSES, *REQUIRED):
         print(f"{key:<32} {counts[key]}")
     found = [key for key in EXCLUDED if counts[key]]
     if args.review:
-        missing = [key for key in ("LuaIndent", *REQUIRED) if not counts[key]]
+        missing = [key for key in (*REQUIRED_CLASSES, *REQUIRED, "com.android.tools.smali", "org.spongycastle") if not counts[key]]
         if found:
-            print("Unexpected in review APK: " + ", ".join(found), file=sys.stderr)
+            print("Unexpected in unified APK: " + ", ".join(found), file=sys.stderr)
         if missing:
-            print("Missing from review APK: " + ", ".join(missing), file=sys.stderr)
+            print("Missing from unified APK: " + ", ".join(missing), file=sys.stderr)
         if found or missing:
             return 1
     return 0

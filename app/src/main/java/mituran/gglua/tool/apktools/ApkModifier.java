@@ -2,7 +2,6 @@ package mituran.gglua.tool.apktools;
 
 import mituran.gglua.tool.SheetBuilder;
 
-import androidx.appcompat.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -12,13 +11,6 @@ import android.os.Looper;
 
 import androidx.annotation.RequiresApi;
 
-import com.apk.axml.aXMLDecoder;
-import com.apk.axml.aXMLEncoder;
-import com.apk.axml.serializableItems.XMLEntry;
-
-import org.xmlpull.v1.XmlPullParserException;
-
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -46,7 +38,8 @@ import mituran.gglua.tool.apktools.ScriptEmbedder;
  */
 public class ApkModifier {
 
-    private Context mContext;
+    private final Context mContext;
+    private final File outputDir;
     private File mApkFile;
     private File mOutputFile;
     private ApkModificationOptions mOptions;
@@ -73,7 +66,12 @@ public class ApkModifier {
     }
 
     public ApkModifier(Context context) {
+        this(context, new File("/sdcard/GGtool/apk/"));
+    }
+
+    ApkModifier(Context context, File outputDir) {
         this.mContext = context;
+        this.outputDir = outputDir;
     }
 
     /**
@@ -195,6 +193,9 @@ public class ApkModifier {
             int fileCount = 0;
             while ((entry = zis.getNextEntry()) != null) {
                 File file = new File(extractedDir, entry.getName());
+                if (!file.getCanonicalPath().startsWith(extractedDir.getCanonicalPath() + File.separator)) {
+                    throw new IOException("APK 包含越界文件路径");
+                }
 
                 if (entry.isDirectory()) {
                     file.mkdirs();
@@ -222,7 +223,7 @@ public class ApkModifier {
      * 修改AndroidManifest.xml
      */
     @RequiresApi(api = Build.VERSION_CODES.KITKAT)
-    private void modifyManifest(File extractedDir) throws IOException, XmlPullParserException {
+    private void modifyManifest(File extractedDir) throws IOException {
         File manifestFile = new File(extractedDir, "AndroidManifest.xml");
         if (!manifestFile.exists()) {
             throw new IOException("AndroidManifest.xml不存在");
@@ -230,66 +231,38 @@ public class ApkModifier {
 
         android.util.Log.d("ApkModifier", "开始修改Manifest");
 
-        byte[] manifestBytes;
-        try (FileInputStream fis = new FileInputStream(manifestFile)) {
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int len;
-            while ((len = fis.read(buffer)) > 0) {
-                baos.write(buffer, 0, len);
-            }
-            manifestBytes = baos.toByteArray();
+        ManifestModifier modifier;
+        try (FileInputStream input = new FileInputStream(manifestFile)) {
+            modifier = ManifestModifier.read(input);
         }
-
-        aXMLDecoder decoder = new aXMLDecoder(new ByteArrayInputStream(manifestBytes));
-        List<XMLEntry> xmlEntries = decoder.decode();
-
-        ManifestModifier modifier = new ManifestModifier(xmlEntries);
-
         String oldPackageName = modifier.getCurrentPackageName();
-        android.util.Log.d("ApkModifier", "原包名: " + oldPackageName);
 
+        // The selection uses class names from the source APK, before package rewriting.
+        if (mOptions.deleteEntry) {
+            ManifestModifier.LauncherEntryInfo launchers = modifier.analyzeLauncherEntries();
+            if (!launchers.hasMultipleEntries) throw new IOException("没有多余的启动入口");
+            ManifestModifier.LauncherActivity keep = mOptions.keepHwAccel
+                    ? launchers.getHwEntry() : mOptions.keepSwAccel ? launchers.getSwEntry() : null;
+            if (keep == null) throw new IOException("选中的启动入口已不存在，请重新选择 APK");
+            for (ManifestModifier.LauncherActivity entry : launchers.launcherActivities) {
+                if (entry != keep) modifier.removeActivity(entry.activityName);
+            }
+            if (modifier.analyzeLauncherEntries().launcherActivities.size() != 1) {
+                throw new IOException("无法保留指定的启动入口");
+            }
+        }
         if (mOptions.newPackageName != null && !mOptions.newPackageName.isEmpty()) {
             modifier.setPackageName(mOptions.newPackageName);
             modifyArscPackageName(extractedDir, oldPackageName, mOptions.newPackageName);
             modifyDexPackageName(extractedDir, oldPackageName, mOptions.newPackageName);
         }
-
         if (mOptions.newVersionName != null && !mOptions.newVersionName.isEmpty()) {
             modifier.setVersionName(mOptions.newVersionName);
         }
-
         if (mOptions.newAppName != null && !mOptions.newAppName.isEmpty()) {
             modifier.setApplicationLabel(mOptions.newAppName);
         }
-
-        // 处理删除多余启动入口
-        if (mOptions.deleteEntry) {
-            boolean removed = false;
-            if (mOptions.keepHwAccel && mOptions.swActivityName != null) {
-                android.util.Log.d("ApkModifier", "删除SW启动入口: " + mOptions.swActivityName);
-                modifier.removeActivity(mOptions.swActivityName);
-                removed = true;
-            } else if (mOptions.keepSwAccel && mOptions.hwActivityName != null) {
-                android.util.Log.d("ApkModifier", "删除HW启动入口: " + mOptions.hwActivityName);
-                modifier.removeActivity(mOptions.hwActivityName);
-                removed = true;
-            }
-            // 边缘情况：所有启动入口为同一类型时，移除已识别的那一个
-            if (!removed && mOptions.keepHwAccel && mOptions.hwActivityName != null) {
-                android.util.Log.d("ApkModifier", "删除多余HW启动入口: " + mOptions.hwActivityName);
-                modifier.removeActivity(mOptions.hwActivityName);
-            } else if (!removed && mOptions.keepSwAccel && mOptions.swActivityName != null) {
-                android.util.Log.d("ApkModifier", "删除多余SW启动入口: " + mOptions.swActivityName);
-                modifier.removeActivity(mOptions.swActivityName);
-            }
-        }
-
-        List<XMLEntry> modifiedEntries = modifier.getModifiedEntries();
-
-        aXMLEncoder encoder = new aXMLEncoder();
-        byte[] modifiedBytes = encoder.encodeString(modifiedEntries, mContext);
-
+        byte[] modifiedBytes = modifier.encode();
         try (FileOutputStream fos = new FileOutputStream(manifestFile)) {
             fos.write(modifiedBytes);
         }
@@ -300,7 +273,7 @@ public class ApkModifier {
     /**
      * 修改DEX文件中的包名
      */
-    private void modifyDexPackageName(File extractedDir, String oldPackageName, String newPackageName) {
+    private void modifyDexPackageName(File extractedDir, String oldPackageName, String newPackageName) throws IOException {
         if (oldPackageName == null || oldPackageName.equals(newPackageName)) {
             return;
         }
@@ -314,17 +287,20 @@ public class ApkModifier {
 
             android.util.Log.d("ApkModifier", "找到 " + dexFiles.size() + " 个DEX文件");
             int successCount = DexModifier.modifyMultipleDex(dexFiles, oldPackageName, newPackageName, extractedDir);
+            if (successCount != dexFiles.size()) {
+                throw new IOException("仅改写了 " + successCount + "/" + dexFiles.size() + " 个 DEX 文件");
+            }
             android.util.Log.d("ApkModifier", "DEX修改完成: " + successCount + "/" + dexFiles.size());
 
         } catch (Exception e) {
-            android.util.Log.e("ApkModifier", "DEX修改失败", e);
+            throw new IOException("DEX 修改失败，已取消导出：" + e.getMessage(), e);
         }
     }
 
     /**
      * 修改resources.arsc中的包名
      */
-    private void modifyArscPackageName(File extractedDir, String oldPackageName, String newPackageName) {
+    private void modifyArscPackageName(File extractedDir, String oldPackageName, String newPackageName) throws IOException {
         if (oldPackageName == null || oldPackageName.equals(newPackageName)) {
             return;
         }
@@ -349,7 +325,7 @@ public class ApkModifier {
             android.util.Log.d("ApkModifier", "ARSC修改完成");
 
         } catch (Exception e) {
-            android.util.Log.e("ApkModifier", "ARSC修改失败", e);
+            throw new IOException("资源表修改失败，已取消导出：" + e.getMessage(), e);
         }
     }
 
@@ -525,8 +501,9 @@ public class ApkModifier {
 
         android.util.Log.d("ApkModifier", "开始重新打包APK");
 
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(unsignedApk))) {
-            addDirToZip(zos, extractedDir, "");
+        try (FileOutputStream output = new FileOutputStream(unsignedApk);
+             ZipOutputStream zos = new ZipOutputStream(output)) {
+            addDirToZip(zos, output, extractedDir, "");
         }
 
         android.util.Log.d("ApkModifier", "APK打包完成: " + unsignedApk.getAbsolutePath());
@@ -545,9 +522,8 @@ public class ApkModifier {
         String baseName = originalName.substring(0, originalName.lastIndexOf("."));
         String outputName = baseName + "_modified.apk";
 
-        File outputDir = new File("/sdcard/GGtool/apk/");
-        if (!outputDir.exists()) {
-            outputDir.mkdirs();
+        if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
+            throw new IOException("无法创建 APK 输出目录");
         }
 
         mOutputFile = new File(outputDir, outputName);
@@ -575,7 +551,7 @@ public class ApkModifier {
     /**
      * 递归添加目录到ZIP
      */
-    private void addDirToZip(ZipOutputStream zos, File dir, String basePath) throws IOException {
+    private void addDirToZip(ZipOutputStream zos, FileOutputStream output, File dir, String basePath) throws IOException {
         File[] files = dir.listFiles();
         if (files == null) return;
 
@@ -583,9 +559,11 @@ public class ApkModifier {
             String entryPath = basePath.isEmpty() ? file.getName() : basePath + "/" + file.getName();
 
             if (file.isDirectory()) {
-                addDirToZip(zos, file, entryPath);
+                addDirToZip(zos, output, file, entryPath);
             } else {
-                addFileToZip(zos, file, entryPath);
+                // Do not carry the input APK's obsolete JAR signature into the new layout.
+                if (entryPath.matches("(?i)META-INF/(MANIFEST[.]MF|[^/]+[.](SF|RSA|DSA|EC))")) continue;
+                addFileToZip(zos, file, entryPath, output.getChannel().position());
             }
         }
     }
@@ -593,11 +571,22 @@ public class ApkModifier {
     /**
      * 添加单个文件到ZIP
      */
-    private void addFileToZip(ZipOutputStream zos, File file, String entryPath) throws IOException {
+    private void addFileToZip(ZipOutputStream zos, File file, String entryPath, long offset) throws IOException {
         ZipEntry entry = new ZipEntry(entryPath);
 
         if (shouldBeStored(entryPath)) {
             entry.setMethod(ZipEntry.STORED);
+            // Align before signing. The APK alignment extra field (0xd935) carries
+            // a 16-bit alignment and padding, after the 30-byte ZIP local header.
+            int alignment = entryPath.endsWith(".so") ? 16384 : 4;
+            long data = offset + 30 + entryPath.getBytes(StandardCharsets.UTF_8).length;
+            if (data % alignment != 0) {
+                int length = 6 + (int) ((alignment - (data + 6) % alignment) % alignment);
+                byte[] extra = new byte[length];
+                java.nio.ByteBuffer.wrap(extra).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        .putShort((short) 0xd935).putShort((short) (length - 4)).putShort((short) alignment);
+                entry.setExtra(extra);
+            }
 
             byte[] fileBytes = readFileBytes(file);
             CRC32 crc = new CRC32();

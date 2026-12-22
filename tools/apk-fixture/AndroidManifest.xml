@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="test.apkfixture" android:versionCode="7" android:versionName="1.2">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <application android:label="@string/title" android:hardwareAccelerated="true">
+        <activity android:name="test.apkfixture.Home" android:label="@string/title"
+            android:exported="true" android:hardwareAccelerated="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="sentinel" android:value="@string/title"/>
+        </activity>
+        <activity android:name=".Software" android:exported="false" android:hardwareAccelerated="false"/>
+        <activity-alias android:name=".Fallback" android:targetActivity=".Software"
+            android:exported="true" android:label="Fallback">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <provider android:name="android.content.SearchRecentSuggestionsProvider"
+            android:enabled="false" android:exported="false"
+            android:authorities="test.apkfixture.data;test.apkfixtureExtra.frozen"/>
+        <receiver android:name="test.apkfixture.Events" android:exported="false">
+            <intent-filter>
+                <action android:name="test.apkfixture.EVENT"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+    </application>
+    <instrumentation android:name="android.app.Instrumentation" android:targetPackage="test.apkfixture"/>
+</manifest>

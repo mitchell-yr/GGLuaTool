@@ -215,10 +215,10 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         }
 
         //gg修改器apk修改生成
-        if (AppEdition.MODIFIER != null && btn_gg_apk_generate != null) {
+        if (btn_gg_apk_generate != null) {
             btn_gg_apk_generate.setOnClickListener(v -> {
                 Intent intent = new Intent();
-                intent.setClass(getContext(), AppEdition.MODIFIER);
+                intent.setClass(getContext(), mituran.gglua.tool.apktools.ModifierActivity.class);
                 startActivity(intent);
             });
         }
@@ -264,6 +264,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
     private void refreshCardLayout() {
         if (homeCardsParent == null || appPrefs == null) return;
 
+        SettingsActivity.migrateReviewCards(appPrefs);
         String orderJson = appPrefs.getString(SettingsActivity.KEY_CARDS_ORDER, null);
         String visibleJson = appPrefs.getString(SettingsActivity.KEY_CARDS_VISIBLE, null);
 
@@ -304,10 +305,6 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
             orderIds.add("card4");
         }
 
-        if (AppEdition.MODIFIER == null) {
-            visibleIds.remove("card3");
-            orderIds.remove("card3");
-        }
         // 移除所有卡片后按配置顺序重新添加
         ((View) requireView().findViewById(R.id.tools_title).getParent()).setVisibility(
                 visibleIds.isEmpty() ? View.GONE : View.VISIBLE);

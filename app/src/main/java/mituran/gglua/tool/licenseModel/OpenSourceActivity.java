@@ -21,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import mituran.gglua.tool.AppEdition;
 import mituran.gglua.tool.R;
 import mituran.gglua.tool.licenseModel.LicenseAdapter;
 import mituran.gglua.tool.licenseModel.LicenseInfo;
@@ -103,32 +102,18 @@ public class OpenSourceActivity extends AppCompatActivity {
                 licenseText("better-cpp-syntax.txt"),
                 "https://github.com/jeff-hykin/better-cpp-syntax/tree/f1d127a8af2b184db570345f0bb179503c47fdf6"
         ));
-        if (AppEdition.MODIFIER != null) addApkToolLicenses();
+        addApkToolLicenses();
         tvSubtitle.setText("已列出 " + licenseList.size() + " 项第三方许可");
     }
 
     private void addApkToolLicenses() {
         licenseList.add(new LicenseInfo(
-                "aXML",
-                "APK Explorer & Editor",
-                "",
-                "GPL-3.0-or-later",
-                "Copyright (C) 2023-2026 APK Explorer & Editor <apkeditor@protonmail.com>\n" +
-                        "\n" +
-                        "aXML is free software: you can redistribute it and/or modify it\n" +
-                        "under the terms of the GNU General Public License as published by\n" +
-                        "the Free Software Foundation, either version 3 of the License,\n" +
-                        "or (at your option) any later version.\n" +
-                        "\n" +
-                        "aXML is distributed in the hope that it will be useful,\n" +
-                        "but WITHOUT ANY WARRANTY; without even the implied warranty of\n" +
-                        "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n" +
-                        "See the GNU General Public License for more details.\n" +
-                        "\n" +
-                        "You should have received a copy of the GNU General Public License\n" +
-                        "along with this program. If not, see <https://www.gnu.org/licenses/>.\n\n" +
-                        licenseText("GPL-3.0.txt"),
-                "https://github.com/apk-editor/aXML"
+                "ARSCLib",
+                "REAndroid",
+                "1.4.0",
+                "Apache-2.0",
+                "Copyright (C) 2022 github.com/REAndroid\n\n" + licenseText("Apache-2.0.txt"),
+                "https://github.com/REAndroid/ARSCLib/tree/V1.4.0"
         ));
         licenseList.add(new LicenseInfo(
                 "ArscEditor",

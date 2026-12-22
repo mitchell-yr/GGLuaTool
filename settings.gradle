@@ -24,10 +24,4 @@ dependencyResolutionManagement {
 
 
 rootProject.name = "悠然GG助手"
-// A distinct task path prevents Gradle from cleaning the other build's outputs.
-if (providers.gradleProperty('licenseReview').isPresent()) {
-    include ':licenseReview'
-    project(':licenseReview').projectDir = file('app')
-} else {
-    include ':app', ':library'
-}
+include ':app'

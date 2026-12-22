@@ -66,7 +66,15 @@ public class DexModifier {
             Log.d(TAG, "DEX file rewritten");
             
             // 4. 写入新的DEX文件
-            DexPool.writeTo(new FileDataStore(outputFile), rewrittenDexFile);
+            // Do not leave trailing bytes behind when the new package name is shorter.
+            File temp = File.createTempFile("renamed-", ".tmp", outputFile.getParentFile());
+            try {
+                DexPool.writeTo(new FileDataStore(temp), rewrittenDexFile);
+                java.nio.file.Files.move(temp.toPath(), outputFile.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                java.nio.file.Files.deleteIfExists(temp.toPath());
+            }
             Log.d(TAG, "DEX file written to: " + outputFile.getAbsolutePath());
             
             return true;
@@ -95,8 +103,11 @@ public class DexModifier {
                     String oldDexPackage = javaPackageToDexPackage(oldPackageName);
                     String newDexPackage = javaPackageToDexPackage(newPackageName);
                     
-                    if (value.contains(oldDexPackage)) {
-                        String newValue = value.replace(oldDexPackage, newDexPackage);
+                    int type = 0;
+                    while (type < value.length() && value.charAt(type) == '[') type++;
+                    if (value.startsWith("L" + oldDexPackage + "/", type)) {
+                        String newValue = value.substring(0, type + 1) + newDexPackage
+                                + value.substring(type + 1 + oldDexPackage.length());
                         Log.d(TAG, "Type rewrite: " + value + " -> " + newValue);
                         return newValue;
                     }

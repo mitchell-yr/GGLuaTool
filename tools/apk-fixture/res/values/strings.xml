@@ -1,0 +1,4 @@
+<resources>
+    <string name="title">Fixture</string>
+    <string name="pkg">test.apkfixture</string>
+</resources>
