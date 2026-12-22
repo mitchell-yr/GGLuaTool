@@ -24,13 +24,15 @@ final class VmImage {
             "pcall", "print", "select", "tonumber", "tostring", "type", "xpcall", "_VERSION");
     private static final Map<String, Set<String>> LIBRARIES = Map.of(
             "gg", Set.of("toast", "alert", "choice", "multiChoice", "prompt", "isVisible",
-                    "setVisible", "sleep", "VERSION", "VERSION_INT", "BUILD", "LANGUAGE"),
+                    "setVisible", "sleep", "VERSION", "VERSION_INT", "BUILD", "LANGUAGE",
+                    "TYPE_BYTE", "TYPE_WORD", "TYPE_DWORD"),
             "math", Set.of("abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg",
                     "exp", "floor", "fmod", "frexp", "huge", "ldexp", "log", "max", "min", "modf",
-                    "pi", "pow", "rad", "random", "sin", "sinh", "sqrt", "tan", "tanh"),
+                    "pi", "pow", "rad", "random", "randomseed", "sin", "sinh", "sqrt", "tan", "tanh"),
             "string", Set.of("byte", "char", "find", "format", "gmatch", "gsub", "len", "lower",
                     "match", "rep", "reverse", "sub", "upper"),
-            "table", Set.of("concat", "insert", "pack", "remove", "sort", "unpack"));
+            "table", Set.of("concat", "insert", "pack", "remove", "sort", "unpack"),
+            "vmp", Set.of("searchGroup", "editAll", "decoyTransactions"));
     private static final Set<String> RESERVED = Set.of("_ENV", "_G", "debug", "os", "io", "load",
             "loadstring", "loadfile", "dofile", "package", "require", "getfenv", "setfenv", "coroutine");
 

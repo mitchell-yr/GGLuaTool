@@ -2,6 +2,8 @@
 local image = "__LOCAL_VM_IMAGE_V1__"
 local byte, char, concat = string.byte, string.char, table.concat
 local unpack = table.unpack or unpack
+local floor = math.floor
+local sformat, sgsub, sfind, ssub, slower = string.format, string.gsub, string.find, string.sub, string.lower
 local function pack(...) return {n=select("#", ...), ...} end
 local function invalid() error("Local VM: invalid image", 0) end
 
@@ -81,8 +83,245 @@ local function readImage()
 end
 
 local units = readImage()
+local vmp_seed = 20261222
+for i = 5, #image, 2 do
+    vmp_seed = (vmp_seed * 48271 + byte(image, i) + byte(image, i + 1)) % 2147483647
+end
 image = nil
-local libs = {gg=gg, string=string, math=math, table=table}
+
+-- Experimental log-hardening helpers. The guest must opt in by calling vmp.*;
+-- ordinary VM programs keep the original, minimal behaviour.
+local vmp = {}
+local VMP_WIDTH = {[1] = 1, [2] = 2, [4] = 4} -- gg.TYPE_BYTE / WORD / DWORD
+local VMP_PAGE = 4096
+local vmp_pages, vmp_page, vmp_used = {}, nil, 0
+local vmp_rng = vmp_seed
+if vmp_rng == 0 then vmp_rng = 1 end
+
+local function vmp_error(message) error("vmp: " .. message, 0) end
+local function vmp_number(value)
+    if value >= 281474976710656 then return sformat("%.0f", value) end
+    return tostring(value)
+end
+local function vmp_rand()
+    -- Private Park-Miller state; never advance the guest's math.random stream.
+    vmp_rng = (vmp_rng * 48271) % 2147483647
+    return vmp_rng / 2147483647
+end
+local function vmp_random(maximum)
+    return floor(vmp_rand() * maximum)
+end
+local function vmp_alloc(bytes, alignment)
+    bytes = floor(bytes)
+    if bytes < 1 or bytes > VMP_PAGE then vmp_error("invalid allocation size") end
+    alignment = alignment or 1
+    if not vmp_page or vmp_used + bytes + alignment > VMP_PAGE then
+        local address = gg.allocatePage(3, 0) -- PROT_READ + PROT_WRITE
+        if type(address) ~= "number" then vmp_error("allocatePage failed") end
+        vmp_page = {base = address, size = VMP_PAGE}
+        vmp_pages[#vmp_pages + 1] = vmp_page
+        vmp_used = 0
+    end
+    local remainder = vmp_used % alignment
+    if remainder ~= 0 then vmp_used = vmp_used + alignment - remainder end
+    if vmp_used + bytes > VMP_PAGE then
+        local address = gg.allocatePage(3, 0)
+        if type(address) ~= "number" then vmp_error("allocatePage failed") end
+        vmp_page = {base = address, size = VMP_PAGE}
+        vmp_pages[#vmp_pages + 1] = vmp_page
+        vmp_used = 0
+    end
+    local address = vmp_page.base + vmp_used
+    vmp_used = vmp_used + bytes
+    return address
+end
+local function vmp_inside_arena(address)
+    for i = 1, #vmp_pages do
+        local page = vmp_pages[i]
+        if address >= page.base and address < page.base + page.size then return true end
+    end
+    return false
+end
+local function vmp_byte_entries(entries, address, value, width)
+    for i = 0, width - 1 do
+        local part = floor(value / (2 ^ (8 * i))) % 256
+        entries[#entries + 1] = {address = address + i, flags = 1, value = part}
+    end
+end
+local function vmp_pattern_tokens(pattern, width)
+    if type(pattern) ~= "string" or pattern == "" then vmp_error("group pattern must be a string") end
+    local maximum = 2 ^ (8 * width) - 1
+    local tokens, start = {}, 1
+    while true do
+        local at = sfind(pattern, ";", start, true)
+        local raw = at and ssub(pattern, start, at - 1) or ssub(pattern, start)
+        raw = sgsub(raw, "^%s*(.-)%s*$", "%1")
+        local token = slower(raw)
+        local value
+        if sfind(token, "^0x%x+$") then
+            value = tonumber(ssub(token, 3), 16)
+        elseif sfind(token, "^%d+h$") then
+            value = tonumber(ssub(token, 1, -2), 16)
+        elseif sfind(token, "^%d+$") then
+            value = tonumber(token, 10)
+        elseif sfind(token, "^[0-9a-f]+$") then
+            value = tonumber(token, 16)
+        end
+        if value == nil or value < 0 or value > maximum or value ~= floor(value) then
+            vmp_error("unsupported group token")
+        end
+        tokens[#tokens + 1] = value
+        if #tokens > 16 then vmp_error("too many group tokens") end
+        if not at then break end
+        start = at + 1
+    end
+    return tokens
+end
+
+-- Search only a coarse range for every position, then check exact values from
+-- private VM code. The original group pattern is never passed to gg.searchNumber.
+function vmp.searchGroup(pattern, typeFlag, options)
+    options = options or {}
+    local width = VMP_WIDTH[typeFlag]
+    if not width then vmp_error("unsupported numeric type") end
+    local tokens = vmp_pattern_tokens(pattern, width)
+    local bits = width * 8
+    local bucketBits = floor(options.bucketBits or math.min(8, bits))
+    if bucketBits < 1 or bucketBits > bits then vmp_error("invalid bucketBits") end
+    local bucketSize = 2 ^ bucketBits
+    local coarse = {}
+    for i = 1, #tokens do
+        local low = floor(tokens[i] / bucketSize) * bucketSize
+        local high = low + bucketSize - 1
+        coarse[i] = vmp_number(low) .. "~" .. vmp_number(high)
+    end
+    local maxResults = floor(options.maxResults or 5000)
+    if maxResults < 1 or maxResults > 100000 then vmp_error("invalid maxResults") end
+    gg.clearResults()
+    gg.searchNumber(concat(coarse, ";"), typeFlag)
+    local candidates = gg.getResults(maxResults)
+    if type(candidates) ~= "table" then vmp_error("getResults failed") end
+    if #candidates >= maxResults then vmp_error("coarse candidates reached maxResults") end
+    if #candidates == 0 then return {} end
+    local requests = {}
+    for i = 1, #candidates do
+        local address = candidates[i] and candidates[i].address
+        if type(address) ~= "number" then vmp_error("invalid result record") end
+        for j = 1, #tokens do
+            requests[#requests + 1] = {address = address + (j - 1) * width, flags = typeFlag}
+        end
+    end
+    local observed = gg.getValues(requests)
+    if type(observed) ~= "table" or #observed ~= #requests then vmp_error("getValues failed") end
+    local hits = {}
+    for i = 1, #candidates do
+        local matches = true
+        local first = (i - 1) * #tokens
+        for j = 1, #tokens do
+            local value = observed[first + j] and observed[first + j].value
+            if tonumber(value) ~= tokens[j] then
+                matches = false
+                break
+            end
+        end
+        if matches then
+            hits[#hits + 1] = {address = candidates[i].address, flags = typeFlag}
+        end
+    end
+    return hits
+end
+
+-- Replace private, already-filtered result records. Bytes are staged in an
+-- arena together with random candidate buffers, then moved with copyMemory.
+function vmp.editAll(results, value, typeFlag, options)
+    options = options or {}
+    local width = VMP_WIDTH[typeFlag]
+    if not width then vmp_error("unsupported numeric type") end
+    if type(results) ~= "table" or #results == 0 then vmp_error("no private results") end
+    local numeric = tonumber(value)
+    local maximum = 2 ^ (width * 8) - 1
+    if numeric == nil or numeric < 0 or numeric > maximum or numeric ~= floor(numeric) then
+        vmp_error("invalid replacement value")
+    end
+    local count = floor(options.candidates or 4)
+    if count < 1 or count > 16 then vmp_error("invalid candidate count") end
+    local block = vmp_alloc(count * width, width)
+    local actual = 1 + vmp_random(count)
+    local candidates = {}
+    for i = 1, count do
+        if i == actual then
+            candidates[i] = numeric
+        else
+            local decoy = floor(vmp_rand() * (maximum + 1))
+            if decoy == numeric then decoy = (decoy + 1) % (maximum + 1) end
+            candidates[i] = decoy
+        end
+    end
+    local entries = {}
+    for i = 1, count do
+        vmp_byte_entries(entries, block + (i - 1) * width, candidates[i], width)
+    end
+    gg.setValues(entries)
+    local source = block + (actual - 1) * width
+    for i = 1, #results do
+        local address = results[i] and results[i].address
+        if type(address) ~= "number" then vmp_error("invalid private result") end
+        gg.copyMemory(source, address, width)
+    end
+    return #results
+end
+
+-- Real search/editAll calls whose data lives only in the arena. Run this when
+-- the guest is not relying on GameGuardian's current result set.
+function vmp.decoyTransactions(count, options)
+    options = options or {}
+    count = floor(count or 3)
+    if count < 1 or count > 32 then vmp_error("invalid decoy count") end
+    local typeFlag = options.type or 4
+    local width = VMP_WIDTH[typeFlag]
+    if not width then vmp_error("unsupported numeric type") end
+    local completed = 0
+    for round = 1, count do
+        local tokenCount = floor(options.tokens or (3 + vmp_random(2)))
+        if tokenCount < 2 or tokenCount > 8 then vmp_error("invalid decoy tokens") end
+        local maximum = 2 ^ (width * 8)
+        local pattern, values = {}, {}
+        for i = 1, tokenCount do
+            local value = 1 + vmp_random(maximum - 1)
+            values[i] = value
+            pattern[i] = vmp_number(value)
+        end
+        local replacement = floor(vmp_rand() * maximum)
+        local base = vmp_alloc(tokenCount * width, width)
+        local entries = {}
+        for i = 1, tokenCount do
+            entries[i] = {address = base + (i - 1) * width, flags = typeFlag, value = values[i]}
+        end
+        gg.setValues(entries)
+        gg.clearResults()
+        gg.searchNumber(concat(pattern, ";"), typeFlag)
+        local hits = gg.getResults(1024)
+        local safe = type(hits) == "table" and #hits > 0 and #hits < 1024
+        if safe then
+            for i = 1, #hits do
+                local address = hits[i] and hits[i].address
+                if type(address) ~= "number" or not vmp_inside_arena(address) then
+                    safe = false
+                    break
+                end
+            end
+        end
+        if safe then
+            gg.editAll(vmp_number(replacement), typeFlag)
+            completed = completed + 1
+        else
+            gg.clearResults()
+        end
+    end
+    return completed
+end
+
+local libs = {gg=gg, string=string, math=math, table=table, vmp=vmp}
 local env = {assert=assert, error=error, ipairs=ipairs, next=next, pairs=pairs, pcall=pcall,
     print=print, select=select, tonumber=tonumber, tostring=tostring, type=type,
     xpcall=xpcall, _VERSION=_VERSION}
