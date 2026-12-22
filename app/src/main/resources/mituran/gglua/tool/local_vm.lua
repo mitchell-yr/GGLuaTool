@@ -2,6 +2,7 @@
 local image = "__LOCAL_VM_IMAGE_V1__"
 local byte, char, concat = string.byte, string.char, table.concat
 local unpack = table.unpack or unpack
+local max = math.max
 local function pack(...) return {n=select("#", ...), ...} end
 local function invalid() error("Local VM: invalid image", 0) end
 
@@ -83,9 +84,33 @@ end
 local units = readImage()
 image = nil
 local libs = {gg=gg, string=string, math=math, table=table}
-local env = {assert=assert, error=error, ipairs=ipairs, next=next, pairs=pairs, pcall=pcall,
-    print=print, select=select, tonumber=tonumber, tostring=tostring, type=type,
-    xpcall=xpcall, _VERSION=_VERSION}
+-- A fresh global table keeps VM bookkeeping private while exposing every standard
+-- library/function that the actual GG host provides. Library tables stay live.
+local host = _ENV
+local env = {}
+for name, value in pairs(host) do env[name] = value end
+env._G = env
+local hostRequire = host.require
+local hostLoad, hostLoadfile, hostDofile = host.load, host.loadfile, host.dofile
+if hostLoad then
+    env.load = function(chunk, chunkname, mode, ...)
+        if select("#", ...) > 0 then return hostLoad(chunk, chunkname, mode, ...) end
+        return hostLoad(chunk, chunkname, mode, env)
+    end
+end
+if hostLoadfile then
+    env.loadfile = function(filename, mode, ...)
+        if select("#", ...) > 0 then return hostLoadfile(filename, mode, ...) end
+        return hostLoadfile(filename, mode, env)
+    end
+end
+if hostDofile then
+    env.dofile = function(filename)
+        local fn, err = hostLoadfile(filename, "bt", env)
+        if fn == nil then error(err, 2) end
+        return fn()
+    end
+end
 
 local function binary(op, x, y)
     if op == 1 then return x + y
@@ -217,7 +242,7 @@ local function bind(p, up)
                 end
                 r[a] = bind(child, captured)
             elseif op == 25 then
-                if b < 0 then b = math.max(0, args.n - p.params) end
+                if b < 0 then b = max(0, args.n - p.params) end
                 for i = 1, b do r[a+i-1] = args[p.params+i] end
                 top = a + b
             elseif op == 26 then r[a] = env[val(b)]
@@ -228,14 +253,23 @@ local function bind(p, up)
     end
 end
 
-local loaded = {}
+local loaded, loading = {}, {}
 env.require = function(name)
-    if loaded[name] then return loaded[name] end
+    if loaded[name] ~= nil then return loaded[name] end
     local module = units[name]
-    if not module or name == "" then invalid() end
-    local result = bind(module, {})(name)
+    if not module or name == "" then
+        if hostRequire then return hostRequire(name) end
+        error("module '" .. tostring(name) .. "' not found", 2)
+    end
+    if loading[name] then error("loop or previous error loading module '" .. tostring(name) .. "'", 0) end
+    loading[name] = true
+    local ok, result = pcall(bind(module, {}), name)
+    loading[name] = nil
+    if not ok then error(result, 0) end
     if result == nil then result = true end
     loaded[name] = result
+    local package = host.package
+    if type(package) == "table" and type(package.loaded) == "table" then package.loaded[name] = result end
     return result
 end
 return bind(units[""], {})(...)
