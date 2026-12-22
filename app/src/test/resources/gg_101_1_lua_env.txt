@@ -1,0 +1,37 @@
+GLOBALS
+_G:table, _VERSION:string, assert2:function, assert:function, bit32:table, collectgarbage:function, debug:table, dofile:function, error:function, getmetatable:function, gg:table, io:table, ipairs:function, load:function, loadfile:function, math:table, next:function, os:table, package:table, pairs:function, pcall:function, print:function, rawequal:function, rawget:function, rawlen:function, rawset:function, require:function, select:function, setmetatable:function, string:table, table:table, tonumber:function, tostring:function, type:function, utf8:table, xpcall:function
+
+[string]=table
+byte:function, char:function, dump:function, find:function, format:function, gmatch:function, gsub:function, len:function, lower:function, match:function, pack:function, packsize:function, rep:function, reverse:function, sub:function, unpack:function, upper:function
+
+[table]=table
+concat:function, insert:function, move:function, pack:function, remove:function, sort:function, unpack:function
+
+[math]=table
+abs:function, acos:function, asin:function, atan2:function, atan:function, ceil:function, cos:function, cosh:function, deg:function, exp:function, floor:function, fmod:function, frexp:function, huge:number, ldexp:function, log:function, max:function, maxinteger:number, min:function, mininteger:number, modf:function, pi:number, pow:function, rad:function, random:function, randomseed:function, sin:function, sinh:function, sqrt:function, tan:function, tanh:function, tointeger:function, type:function, ult:function
+
+[io]=table
+close:function, flush:function, input:function, lines:function, open:function, output:function, popen:function, read:function, stderr:userdata, stdout:userdata, tmpfile:function, type:function, write:function
+
+[os]=table
+clock:function, date:function, difftime:function, execute:function, exit:function, getenv:function, remove:function, rename:function, setlocale:function, time:function, tmpname:function
+
+[debug]=table
+debug:function, gethook:function, getinfo:function, getlocal:function, getmetatable:function, getregistry:function, getupvalue:function, getuservalue:function, sethook:function, setlocal:function, setmetatable:function, setupvalue:function, setuservalue:function, traceback:function, upvalueid:function, upvaluejoin:function
+
+[coroutine]=nil
+
+[bit32]=table
+arshift:function, band:function, bnot:function, bor:function, btest:function, bxor:function, extract:function, lrotate:function, lshift:function, replace:function, rrotate:function, rshift:function
+
+[utf8]=table
+char:function, charpattern:string, codepoint:function, codes:function, len:function, offset:function
+
+[package]=table
+config:string, loaded:table, loadlib:function, path:string, preload:table, searchers:table, searchpath:function
+
+[package.loaded]
+bit32:table, debug:table, gg:table, io:table, math:table, os:table, package:table, string:table, table:table, utf8:table
+
+[gg]
+ANDROID_SDK_INT:number, ASM_ARM64:number, ASM_ARM:number, ASM_THUMB:number, BUILD:number, CACHE_DIR:string, DUMP_SKIP_SYSTEM_LIBS:number, EXT_CACHE_DIR:string, EXT_FILES_DIR:string, EXT_STORAGE:string, FILES_DIR:string, FREEZE_IN_RANGE:number, FREEZE_MAY_DECREASE:number, FREEZE_MAY_INCREASE:number, FREEZE_NORMAL:number, LOAD_APPEND:number, LOAD_VALUES:number, LOAD_VALUES_FREEZE:number, PACKAGE:string, POINTER_EXECUTABLE:number, POINTER_EXECUTABLE_WRITABLE:number, POINTER_NO:number, POINTER_READ_ONLY:number, POINTER_WRITABLE:number, PROT_EXEC:number, PROT_NONE:number, PROT_READ:number, PROT_WRITE:number, REGION_ANONYMOUS:number, REGION_ASHMEM:number, REGION_BAD:number, REGION_CODE_APP:number, REGION_CODE_SYS:number, REGION_C_ALLOC:number, REGION_C_BSS:number, REGION_C_DATA:number, REGION_C_HEAP:number, REGION_JAVA:number, REGION_JAVA_HEAP:number, REGION_OTHER:number, REGION_PPSSPP:number, REGION_STACK:number, REGION_VIDEO:number, SAVE_AS_TEXT:number, SIGN_EQUAL:number, SIGN_FUZZY_EQUAL:number, SIGN_FUZZY_GREATER:number, SIGN_FUZZY_LESS:number, SIGN_FUZZY_NOT_EQUAL:number, SIGN_GREATER_OR_EQUAL:number, SIGN_INEQUAL:number, SIGN_LARGER:number, SIGN_LESS_OR_EQUAL:number, SIGN_NOT_EQUAL:number, SIGN_SMALLER:number, TAB_MEMORY_EDITOR:number, TAB_SAVED_LIST:number, TAB_SEARCH:number, TAB_SETTINGS:number, TYPE_AUTO:number, TYPE_BYTE:number, TYPE_DOUBLE:number, TYPE_DWORD:number, TYPE_FLOAT:number, TYPE_QWORD:number, TYPE_WORD:number, TYPE_XOR:number, VERSION:string, VERSION_INT:number, addListItems:function, alert:function, allocatePage:function, bytes:function, choice:function, clearList:function, clearResults:function, copyMemory:function, copyText:function, disasm:function, dumpMemory:function, editAll:function, getActiveTab:function, getFile:function, getLine:function, getListItems:function, getLocale:function, getRanges:function, getRangesList:function, getResultCount:function, getResults:function, getResultsCount:function, getSelectedElements:function, getSelectedListItems:function, getSelectedPackage:function, getSelectedResults:function, getSpeed:function, getTargetInfo:function, getTargetPackage:function, getValues:function, getValuesRange:function, gotoAddress:function, hideUiButton:function, internal1:function, internal2:function, internal3:function, isClickedUiButton:function, isPackageInstalled:function, isProcessPaused:function, isVisible:function, loadList:function, loadResults:function, makeRequest:function, multiChoice:function, numberFromLocale:function, numberToLocale:function, processKill:function, processPause:function, processResume:function, processToggle:function, prompt:function, refineAddress:function, refineNumber:function, removeListItems:function, removeResults:function, require:function, saveList:function, saveVariable:function, searchAddress:function, searchFuzzy:function, searchNumber:function, searchPointer:function, setRanges:function, setSpeed:function, setValues:function, setVisible:function, showUiButton:function, skipRestoreState:function, sleep:function, startFuzzy:function, timeJump:function, toast:function, unrandomizer:function

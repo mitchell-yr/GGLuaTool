@@ -8,8 +8,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.Adler32;
@@ -20,22 +18,39 @@ import static org.luaj.vm2.Lua.*;
 final class VmImage {
     private static final int INSTRUCTION_LIMIT = 48_000;
     private static final int IMAGE_LIMIT = 512 * 1024;
-    private static final Set<String> BASE = Set.of("assert", "error", "ipairs", "next", "pairs",
-            "pcall", "print", "select", "tonumber", "tostring", "type", "xpcall", "_VERSION");
-    private static final Map<String, Set<String>> LIBRARIES = Map.of(
-            "gg", Set.of("toast", "alert", "choice", "multiChoice", "prompt", "isVisible",
-                    "setVisible", "sleep", "VERSION", "VERSION_INT", "BUILD", "LANGUAGE",
-                    "TYPE_BYTE", "TYPE_WORD", "TYPE_DWORD"),
-            "math", Set.of("abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg",
-                    "exp", "floor", "fmod", "frexp", "huge", "ldexp", "log", "max", "min", "modf",
-                    "pi", "pow", "rad", "random", "randomseed", "sin", "sinh", "sqrt", "tan", "tanh"),
-            "string", Set.of("byte", "char", "find", "format", "gmatch", "gsub", "len", "lower",
-                    "match", "rep", "reverse", "sub", "upper"),
-            "table", Set.of("concat", "insert", "pack", "remove", "sort", "unpack"),
-            "vmp", Set.of("searchGroup", "editAll", "decoyTransactions"));
-    private static final Set<String> RESERVED = Set.of("_ENV", "_G", "debug", "os", "io", "load",
-            "loadstring", "loadfile", "dofile", "package", "require", "getfenv", "setfenv", "coroutine");
-
+    // Reference inventory only. The VM now reads real globals/library tables from its host
+    // environment, so GG table additions and unknown fields follow normal Lua semantics.
+    // This snapshot documents the GameGuardian 101.1 table used by the coverage tests.
+    static final Set<String> GG_MEMBERS = Set.of(
+            "addListItems", "alert", "allocatePage", "ANDROID_SDK_INT", "ASM_ARM",
+            "ASM_ARM64", "ASM_THUMB", "BUILD", "bytes", "CACHE_DIR",
+            "choice", "clearList", "clearResults", "copyMemory", "copyText",
+            "disasm", "DUMP_SKIP_SYSTEM_LIBS", "dumpMemory", "editAll", "EXT_CACHE_DIR",
+            "EXT_FILES_DIR", "EXT_STORAGE", "FILES_DIR", "FREEZE_IN_RANGE", "FREEZE_MAY_DECREASE",
+            "FREEZE_MAY_INCREASE", "FREEZE_NORMAL", "getActiveTab", "getFile", "getLine",
+            "getListItems", "getLocale", "getRanges", "getRangesList", "getResultCount",
+            "getResults", "getResultsCount", "getSelectedElements", "getSelectedListItems", "getSelectedPackage",
+            "getSelectedResults", "getSpeed", "getTargetInfo", "getTargetPackage", "getValues",
+            "getValuesRange", "gotoAddress", "hideUiButton", "internal1", "internal2",
+            "internal3", "isClickedUiButton", "isPackageInstalled", "isProcessPaused", "isVisible",
+            "LOAD_APPEND", "LOAD_VALUES", "LOAD_VALUES_FREEZE", "loadList", "loadResults",
+            "makeRequest", "multiChoice", "numberFromLocale", "numberToLocale", "PACKAGE",
+            "POINTER_EXECUTABLE", "POINTER_EXECUTABLE_WRITABLE", "POINTER_NO", "POINTER_READ_ONLY", "POINTER_WRITABLE",
+            "processKill", "processPause", "processResume", "processToggle", "prompt",
+            "PROT_EXEC", "PROT_NONE", "PROT_READ", "PROT_WRITE", "refineAddress",
+            "refineNumber", "REGION_ANONYMOUS", "REGION_ASHMEM", "REGION_BAD", "REGION_C_ALLOC",
+            "REGION_C_BSS", "REGION_C_DATA", "REGION_C_HEAP", "REGION_CODE_APP", "REGION_CODE_SYS",
+            "REGION_JAVA", "REGION_JAVA_HEAP", "REGION_OTHER", "REGION_PPSSPP", "REGION_STACK",
+            "REGION_VIDEO", "removeListItems", "removeResults", "require", "SAVE_AS_TEXT",
+            "saveList", "saveVariable", "searchAddress", "searchFuzzy", "searchNumber",
+            "searchPointer", "setRanges", "setSpeed", "setValues", "setVisible",
+            "showUiButton", "SIGN_EQUAL", "SIGN_FUZZY_EQUAL", "SIGN_FUZZY_GREATER", "SIGN_FUZZY_LESS",
+            "SIGN_FUZZY_NOT_EQUAL", "SIGN_GREATER_OR_EQUAL", "SIGN_INEQUAL", "SIGN_LARGER", "SIGN_LESS_OR_EQUAL",
+            "SIGN_NOT_EQUAL", "SIGN_SMALLER", "skipRestoreState", "sleep", "startFuzzy",
+            "TAB_MEMORY_EDITOR", "TAB_SAVED_LIST", "TAB_SEARCH", "TAB_SETTINGS", "timeJump",
+            "toast", "TYPE_AUTO", "TYPE_BYTE", "TYPE_DOUBLE", "TYPE_DWORD",
+            "TYPE_FLOAT", "TYPE_QWORD", "TYPE_WORD", "TYPE_XOR", "unrandomizer",
+            "VERSION", "VERSION_INT");
     // Each operation has its own argument count. Registers are zero-based, constants are -(index+1).
     // The Lua reader uses these IDs, never Lua's packed ABC/ABx words.
     private enum Op {
@@ -48,8 +63,6 @@ final class VmImage {
     }
 
     private final ByteArrayOutputStream out = new ByteArrayOutputStream();
-    private final Set<String> globals = new HashSet<>();
-    private final Map<String, Set<String>> dependencies = new LinkedHashMap<>();
     private String unit;
     private int instructions;
 
@@ -60,7 +73,6 @@ final class VmImage {
     private byte[] build(Map<String, Prototype> units) throws IOException {
         for (var entry : units.entrySet()) {
             unit = entry.getKey();
-            dependencies.put(unit, new HashSet<>());
             inspect(entry.getValue(), 0);
         }
         uint(1); // format version
@@ -71,17 +83,7 @@ final class VmImage {
             function(entry.getValue());
             if (out.size() > IMAGE_LIMIT) throw error("中间表示超过 512 KiB");
         }
-        Set<String> visited = new HashSet<>();
-        for (String name : units.keySet()) visit(name, new HashSet<>(), visited);
         return frame(out.toByteArray());
-    }
-
-    private void visit(String name, Set<String> path, Set<String> visited) throws IOException {
-        if (visited.contains(name)) return;
-        if (!path.add(name)) throw new IOException("模块 " + name + " 存在循环引用");
-        for (String child : dependencies.get(name)) visit(child, path, visited);
-        path.remove(name);
-        visited.add(name);
     }
 
     private IOException error(String message) {
@@ -102,24 +104,12 @@ final class VmImage {
             int word = p.code[i];
             if (GET_OPCODE(word) == OP_SETLIST && GETARG_C(word) == 0)
                 throw error(p, i, "单次表构造过大，请分段初始化");
-            if (GET_OPCODE(word) == OP_SETTABUP && env(p, GETARG_A(word))) {
-                String name = key(p, i, GETARG_B(word));
-                if (RESERVED.contains(name) || LIBRARIES.containsKey(name) || BASE.contains(name))
-                    throw error(p, i, "不允许覆盖内置全局变量 " + name);
-                globals.add(name);
-            }
         }
         for (Prototype child : p.p) inspect(child, depth + 1);
     }
 
     private static boolean env(Prototype p, int index) {
         return "_ENV".equals(p.upvalues[index].name.tojstring());
-    }
-
-    private String key(Prototype p, int pc, int arg) throws IOException {
-        if (!ISK(arg) || p.k[INDEXK(arg)].type() != LuaValue.TSTRING)
-            throw error(p, pc, "库名和成员名必须是可直接引用的常量，请拆分过大的函数");
-        return p.k[INDEXK(arg)].tojstring();
     }
 
     private void function(Prototype p) throws IOException {
@@ -163,7 +153,7 @@ final class VmImage {
                 }
                 case OP_GETTABUP -> {
                     if (!env(p, b)) emit(Op.READ, a, -1 - b, ref(c));
-                    else if (global(p, pc, a, c)) pc++;
+                    else emit(Op.GLOBAL, a, ref(c));
                 }
                 case OP_SETTABUP -> {
                     if (env(p, a)) emit(Op.ASSIGN, ref(b), ref(c));
@@ -195,38 +185,6 @@ final class VmImage {
                 default -> throw error(p, pc, "暂不支持指令 " + op);
             }
         }
-    }
-
-    // Collapse the two-instruction library lookup. Never pass an entire host library to the script.
-    private boolean global(Prototype p, int pc, int a, int c) throws IOException {
-        String name = key(p, pc, c);
-        int next = pc + 1 < p.code.length ? p.code[pc + 1] : -1;
-        if (LIBRARIES.containsKey(name)) {
-            if (GET_OPCODE(next) != OP_GETTABLE || GETARG_B(next) != a)
-                throw error(p, pc, "请直接使用 " + name + ".成员名，不能传递库对象");
-            int member = GETARG_C(next);
-            String field = key(p, pc, member);
-            if (!LIBRARIES.get(name).contains(field)) throw error(p, pc, "暂不支持 " + name + "." + field);
-            emit(Op.FIELD, GETARG_A(next), ref(c), ref(member));
-            emit(Op.NOP); // keep jump destinations stable
-            return true;
-        }
-        if ("require".equals(name)) {
-            int call = pc + 2 < p.code.length ? p.code[pc + 2] : -1;
-            if (GET_OPCODE(next) != OP_LOADK || GETARG_A(next) != a + 1 ||
-                    p.k[GETARG_Bx(next)].type() != LuaValue.TSTRING ||
-                    (GET_OPCODE(call) != OP_CALL && GET_OPCODE(call) != OP_TAILCALL) ||
-                    GETARG_A(call) != a || GETARG_B(call) != 2)
-                throw error(p, pc, "require 仅支持单个项目模块名常量");
-            String module = p.k[GETARG_Bx(next)].tojstring();
-            if (module.isEmpty() || !dependencies.containsKey(module))
-                throw error(p, pc, "未找到项目内的 require 模块");
-            dependencies.get(unit).add(module);
-        } else if (!BASE.contains(name) && !globals.contains(name)) {
-            throw error(p, pc, "不支持外部全局变量 " + name);
-        }
-        emit(Op.GLOBAL, a, ref(c));
-        return false;
     }
 
     private static int binary(int op) {

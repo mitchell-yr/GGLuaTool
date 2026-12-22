@@ -3,8 +3,19 @@
 calls = {}
 memory = {}
 results = {}
+realShape = false
+memoryRanges = {}
 local nextPage = 0x50000000
 local widths = {[1] = 1, [2] = 2, [4] = 4}
+
+-- Opt in to the result shape observed on official GG 101.1: a group search
+-- expands to one record for every matched scalar, with an address, flags and
+-- numeric value. The default keeps the earlier group-head shape for the basic
+-- semantic tests.
+function setRealGGShape(enabled) realShape = enabled and true or false end
+function setMockRange(first, last, kind)
+    memoryRanges[#memoryRanges + 1] = {start = first, ["end"] = last, type = kind}
+end
 
 local function log(line) calls[#calls + 1] = line end
 local function widthOf(flags)
@@ -73,7 +84,7 @@ function gg.searchNumber(pattern, flags)
         if address % width == 0 and memory[address] ~= nil then starts[#starts + 1] = address end
     end
     table.sort(starts)
-    results = {}
+    local matches = {}
     for _, address in ipairs(starts) do
         local ok = true
         for j, range in ipairs(tokens) do
@@ -82,7 +93,18 @@ function gg.searchNumber(pattern, flags)
             local value = readInt(at, width)
             if value < range[1] or value > range[2] then ok = false break end
         end
-        if ok then results[#results + 1] = {address = address, flags = flags} end
+        if ok then matches[#matches + 1] = address end
+    end
+    results = {}
+    if realShape then
+        for _, address in ipairs(matches) do
+            for j = 1, #tokens do
+                local at = address + (j - 1) * width
+                results[#results + 1] = {address = at, flags = flags, value = readInt(at, width)}
+            end
+        end
+    else
+        for _, address in ipairs(matches) do results[#results + 1] = {address = address, flags = flags} end
     end
 end
 
@@ -90,7 +112,9 @@ function gg.getResults(maximum)
     log("getResults(" .. tostring(maximum) .. ")")
     local out = {}
     for i = 1, math.min(tonumber(maximum), #results) do
-        out[i] = {address = results[i].address, flags = results[i].flags}
+        local row = results[i]
+        out[i] = {address = row.address, flags = row.flags}
+        if row.value ~= nil then out[i].value = row.value end
     end
     return out
 end
@@ -98,6 +122,10 @@ end
 function gg.getResultsCount()
     log("getResultsCount()")
     return #results
+end
+
+function gg.getRangesList()
+    return memoryRanges
 end
 
 function gg.getValues(requests)

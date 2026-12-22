@@ -1,0 +1,333 @@
+gg.getRanges()
+gg.getTargetPackage()
+gg.setRanges(gg.REGION_JAVA_HEAP | gg.REGION_C_HEAP | gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_C_BSS | gg.REGION_PPSSPP | gg.REGION_ANONYMOUS | gg.REGION_JAVA | gg.REGION_STACK | gg.REGION_ASHMEM | gg.REGION_VIDEO | gg.REGION_BAD | gg.REGION_CODE_APP | gg.REGION_CODE_SYS | 2145402752)
+gg.getRanges()
+gg.clearResults()
+gg.searchNumber("1024~1279;512~767;0~255;768~1023;2304~2559;1280~1535", gg.TYPE_DWORD)
+--[[ found: 18834 ]]
+gg.getResults(100000.0)
+--[[ count: 18834 ]]
+gg.getValues({ -- table(93b2da4)
+	[ 1] = { -- table(6f2970d)
+		['address'] = 0x76b5ac9b00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 2] = { -- table(5e76c2)
+		['address'] = 0x76b5ac9b04,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 3] = { -- table(c73dcd3)
+		['address'] = 0x76b5ac9b08,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 4] = { -- table(8cf8010)
+		['address'] = 0x76b5ac9b0c,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 5] = { -- table(5be9709)
+		['address'] = 0x76b5ac9b10,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 6] = { -- table(e213d0e)
+		['address'] = 0x76b5ac9b14,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 7] = { -- table(b95732f)
+		['address'] = 0x76b5acab00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 8] = { -- table(d148d3c)
+		['address'] = 0x76b5acab04,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[ 9] = { -- table(d309ac5)
+		['address'] = 0x76b5acab08,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[10] = { -- table(6381c1a)
+		['address'] = 0x76b5acab0c,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[11] = { -- table(490134b)
+		['address'] = 0x76b5acab10,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[12] = { -- table(e3b4128)
+		['address'] = 0x76b5acab14,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[13] = { -- table(a051e41)
+		['address'] = 0x76b5accb00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[14] = { -- table(aabdfe6)
+		['address'] = 0x76b5accb04,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[15] = { -- table(b4a9927)
+		['address'] = 0x76b5accb08,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[16] = { -- table(49747d4)
+		['address'] = 0x76b5accb0c,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[17] = { -- table(e445d7d)
+		['address'] = 0x76b5accb10,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[18] = { -- table(3461472)
+		['address'] = 0x76b5accb14,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[19] = { -- table(13da0c3)
+		['address'] = 0x7704748bec,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[20] = { -- table(80b0d40)
+		['address'] = 0x7704748bf0,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[21] = { -- table(a3e5479)
+		['address'] = 0x7704748bf4,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[22] = { -- table(8dd05be)
+		['address'] = 0x7704748bf8,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[23] = { -- table(ccf861f)
+		['address'] = 0x7704748bfc,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[24] = { -- table(a33bd6c)
+		['address'] = 0x7704748c00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[25] = { -- table(946bf35)
+		['address'] = 0x7705e18af4,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[26] = { -- table(95fbfca)
+		['address'] = 0x7705e18af8,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[27] = { -- table(a70653b)
+		['address'] = 0x7705e18afc,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[28] = { -- table(7554458)
+		['address'] = 0x7705e18b00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[29] = { -- table(e3119b1)
+		['address'] = 0x7705e18b04,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[30] = { -- table(a20e96)
+		['address'] = 0x7705e18b08,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[31] = { -- table(3761a17)
+		['address'] = 0x7706ae46f4,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[32] = { -- table(a064e04)
+		['address'] = 0x7706ae46f8,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[33] = { -- table(b8c9fed)
+		['address'] = 0x7706ae46fc,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[34] = { -- table(1e87e22)
+		['address'] = 0x7706ae4700,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[35] = { -- table(6b840b3)
+		['address'] = 0x7706ae4704,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[36] = { -- table(d9c4670)
+		['address'] = 0x7706ae4708,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[37] = { -- table(3a04de9)
+		['address'] = 0x77a22ca6f4,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[38] = { -- table(e345a6e)
+		['address'] = 0x77a22ca6f8,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[39] = { -- table(eec350f)
+		['address'] = 0x77a22ca6fc,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[40] = { -- table(b57599c)
+		['address'] = 0x77a22ca700,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[41] = { -- table(c26dfa5)
+		['address'] = 0x77a22ca704,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+	[42] = { -- table(34faf7a)
+		['address'] = 0x77a22ca708,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+})
+gg.getRangesList()
+gg.allocatePage(gg.PROT_READ | gg.PROT_WRITE, 0)
+gg.setValues({ -- table(e4e7388)
+	[1] = { -- table(1cad121)
+		['address'] = 0x77a169e000,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 1923602533,
+	},
+	[2] = { -- table(f994946)
+		['address'] = 0x77a169e004,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 1319989727,
+	},
+	[3] = { -- table(abbb707)
+		['address'] = 0x77a169e008,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 1384353797,
+	},
+})
+gg.clearResults()
+gg.searchNumber("1923602533;1319989727;1384353797", gg.TYPE_DWORD)
+--[[ found: 3 ]]
+gg.getResults(1024)
+--[[ count: 3 ]]
+gg.editAll("3041023205", gg.TYPE_DWORD)
+gg.setValues({ -- table(2020b79)
+	[1] = { -- table(2f3f0be)
+		['address'] = 0x77a169e00c,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 4133969787,
+	},
+	[2] = { -- table(62b951f)
+		['address'] = 0x77a169e010,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 2380190013,
+	},
+	[3] = { -- table(cf8206c)
+		['address'] = 0x77a169e014,
+		['flags'] = 4, -- gg.TYPE_DWORD
+		['value'] = 3777051293,
+	},
+})
+gg.clearResults()
+gg.searchNumber("4133969787;2380190013;3777051293", gg.TYPE_DWORD)
+--[[ found: 3 ]]
+gg.getResults(1024)
+--[[ count: 3 ]]
+gg.editAll("681382372", gg.TYPE_DWORD)
+gg.setValues({ -- table(98c1a3f)
+	[ 1] = { -- table(c608f0c)
+		['address'] = 0x77a169e018,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 238.0,
+	},
+	[ 2] = { -- table(ffac055)
+		['address'] = 0x77a169e019,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 255.0,
+	},
+	[ 3] = { -- table(b1bfa6a)
+		['address'] = 0x77a169e01a,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 192.0,
+	},
+	[ 4] = { -- table(9321b5b)
+		['address'] = 0x77a169e01b,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 0.0,
+	},
+	[ 5] = { -- table(20d8ff8)
+		['address'] = 0x77a169e01c,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 166.0,
+	},
+	[ 6] = { -- table(3740cd1)
+		['address'] = 0x77a169e01d,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 13.0,
+	},
+	[ 7] = { -- table(ef75336)
+		['address'] = 0x77a169e01e,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 63.0,
+	},
+	[ 8] = { -- table(c6d1237)
+		['address'] = 0x77a169e01f,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 8.0,
+	},
+	[ 9] = { -- table(387b3a4)
+		['address'] = 0x77a169e020,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 251.0,
+	},
+	[10] = { -- table(e5ba50d)
+		['address'] = 0x77a169e021,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 12.0,
+	},
+	[11] = { -- table(e5d6cc2)
+		['address'] = 0x77a169e022,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 64.0,
+	},
+	[12] = { -- table(4f69ad3)
+		['address'] = 0x77a169e023,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 233.0,
+	},
+	[13] = { -- table(25e6610)
+		['address'] = 0x77a169e024,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 92.0,
+	},
+	[14] = { -- table(5aa8509)
+		['address'] = 0x77a169e025,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 168.0,
+	},
+	[15] = { -- table(c19930e)
+		['address'] = 0x77a169e026,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 81.0,
+	},
+	[16] = { -- table(c86112f)
+		['address'] = 0x77a169e027,
+		['flags'] = 1, -- gg.TYPE_BYTE
+		['value'] = 84.0,
+	},
+})
+gg.copyMemory(0x77a169e018, 0x76b5accb00, 4)
+gg.getValues({ -- table(428836c)
+	[1] = { -- table(ed30d35)
+		['address'] = 0x76b5accb00,
+		['flags'] = 4, -- gg.TYPE_DWORD
+	},
+})
+gg.clearResults()
+gg.setRanges(gg.REGION_JAVA_HEAP | gg.REGION_C_HEAP | gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_C_BSS | gg.REGION_PPSSPP | gg.REGION_ANONYMOUS)
+gg.getRanges()
+gg.alert("VMP 真机验证  PASS
+targetPackage=com.ggtool.vmpfixture
+rangesBefore=262207
+rangesActive=2147483647
+hits=1
+hitAddress=509854141184
+decoys=2
+written=1
+readBackMatches=true
+rangesAfter=262207
+RESULT=PASS
+
+请看 app：T0 应已改变，其余 target 与 shadow 应保持初始值。")
+--[[ return: 1 ]]

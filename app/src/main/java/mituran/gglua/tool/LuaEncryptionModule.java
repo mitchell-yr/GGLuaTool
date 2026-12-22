@@ -40,7 +40,7 @@ public class LuaEncryptionModule {
                 "重排函数内的字节码块，可能增加跳转和文件大小。过短或过大的函数会跳过。",
                 null, LuaControlFlow::rewriteForExport),
         LOCAL_VM("local_vm", Group.BYTECODE, "本地 VM 保护",
-                "离线解释执行，支持计算和部分 GG 界面接口。单独使用，选中后替换其他选项。", null);
+                "离线解释执行，开放 GG 101.1 的完整 gg 接口与 Lua 标准库。动态 load 的代码不受 VM 保护。单独使用，选中后替换其他选项。", null);
 
         final String id;
         final Group group;

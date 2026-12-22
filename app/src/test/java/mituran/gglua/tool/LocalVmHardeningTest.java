@@ -41,6 +41,10 @@ public class LocalVmHardeningTest {
         return g.get("peek").invoke(LuaValue.valueOf(address), LuaValue.valueOf(DWORD)).arg1().toint();
     }
 
+    private static long peekUnsigned(Globals g, long address) {
+        return (long) g.get("peek").invoke(LuaValue.valueOf(address), LuaValue.valueOf(DWORD)).arg1().todouble();
+    }
+
     private static void sequence(Globals g, long base, int... values) {
         for (int i = 0; i < values.length; i++) poke(g, base + 4L * i, DWORD, values[i]);
     }
@@ -212,5 +216,92 @@ public class LocalVmHardeningTest {
         Varargs mixed = run(g, withVmp);
         assertTrue(plain.arg(1).raweq(mixed.arg(1)));
         assertTrue(plain.arg(2).raweq(mixed.arg(2)));
+    }
+
+    @Test
+    public void realGgScalarResultRecordsAndReadOnlyFileCopiesAreHandled() throws Exception {
+        Globals g = globals();
+        long ro = 0x20000000L, rx = 0x21000000L, rw = GAME, guard = GAME + 0x100;
+        g.get("setMockRange").invoke(LuaValue.valueOf(ro), LuaValue.valueOf(ro + 0x1000), LuaValue.valueOf("r--p"));
+        g.get("setMockRange").invoke(LuaValue.valueOf(rx), LuaValue.valueOf(rx + 0x1000), LuaValue.valueOf("r-xp"));
+        g.get("setMockRange").invoke(LuaValue.valueOf(rw), LuaValue.valueOf(rw + 0x1000), LuaValue.valueOf("rw-p"));
+        sequence(g, ro, 1121, 555, 0x4f, 888);
+        sequence(g, rx, 1121, 555, 0x4f, 888);
+        sequence(g, rw, 1121, 555, 0x4f, 888);
+        sequence(g, guard, 1100, 600, 100, 900);
+        g.get("setRealGGShape").invoke(LuaValue.TRUE);
+        String source = """
+                local hits = vmp.searchGroup("1121;555;0x4f;888", gg.TYPE_DWORD,
+                    {bucketBits = 8, maxResults = 1000})
+                local written = vmp.editAll(hits, 777, gg.TYPE_DWORD, {candidates = 1})
+                return #hits, written, hits[1].address
+                """;
+        Varargs result = run(g, source);
+        assertEquals(1, result.toint(1));
+        assertEquals(1, result.toint(2));
+        assertEquals(rw, result.arg(3).tolong());
+        assertEquals(777, peek(g, rw));
+        assertEquals(1121, peek(g, ro));
+        assertEquals(1121, peek(g, rx));
+        assertEquals(1100, peek(g, guard));
+        List<String> lines = calls(g);
+        assertEquals("searchNumber(1024~1279;512~767;0~255;768~1023,4)",
+                lines.stream().filter(s -> s.startsWith("searchNumber(")).findFirst().orElseThrow());
+        assertEquals(1, count(lines, "copyMemory("));
+        assertEquals(0, count(lines, "editAll("));
+    }
+
+    @Test
+    public void realGgScalarResultRecordsWorkForDecoysAndUsePlainIntegers() throws Exception {
+        Globals g = globals();
+        sequence(g, GAME, 1121, 555, 0x4f, 888);
+        g.get("setRealGGShape").invoke(LuaValue.TRUE);
+        String source = """
+                local hits = vmp.searchGroup("1121;555;0x4f;888", gg.TYPE_DWORD,
+                    {bucketBits = 8, maxResults = 1000})
+                local done = vmp.decoyTransactions(2, {type = gg.TYPE_DWORD, tokens = 3})
+                return #hits, done
+                """;
+        Varargs result = run(g, source);
+        assertEquals(1, result.toint(1));
+        assertEquals(2, result.toint(2));
+        assertEquals(1121, peek(g, GAME));
+        assertEquals(555, peek(g, GAME + 4));
+        assertEquals(0x4f, peek(g, GAME + 8));
+        assertEquals(888, peek(g, GAME + 12));
+        List<String> lines = calls(g);
+        List<String> searches = lines.stream().filter(s -> s.startsWith("searchNumber(")).toList();
+        assertEquals(3, searches.size());
+        for (String fake : searches.subList(1, 3)) {
+            assertFalse("private RNG must not collapse to a zero-like decoy: " + fake,
+                    fake.matches("^searchNumber\\((1;)+1,4\\)$"));
+        }
+        assertEquals(2, count(lines, "editAll("));
+        for (String line : lines) {
+            if (line.startsWith("searchNumber(") || line.startsWith("editAll(")) {
+                assertTrue("real GG requires plain integer arguments: " + line,
+                        line.matches("^(searchNumber|editAll)\\([0-9;~,]+\\)$"));
+            }
+        }
+    }
+
+    @Test
+    public void unsignedDwordBoundariesFormatAsPlainIntegersOnEveryHost() throws Exception {
+        Globals g = globals();
+        poke(g, GAME, DWORD, 4294967295L);
+        poke(g, GAME + 4, DWORD, 4294967294L);
+        String source = """
+                local hits = vmp.searchGroup("4294967295;4294967294", gg.TYPE_DWORD,
+                    {bucketBits = 8, maxResults = 100})
+                local written = vmp.editAll(hits, 4000000000, gg.TYPE_DWORD, {candidates = 1})
+                return #hits, written
+                """;
+        Varargs result = run(g, source);
+        assertEquals(1, result.toint(1));
+        assertEquals(1, result.toint(2));
+        assertEquals(4000000000L, peekUnsigned(g, GAME));
+        assertEquals(4294967294L, peekUnsigned(g, GAME + 4));
+        assertEquals("searchNumber(4294967040~4294967295;4294967040~4294967295,4)",
+                calls(g).stream().filter(s -> s.startsWith("searchNumber(")).findFirst().orElseThrow());
     }
 }

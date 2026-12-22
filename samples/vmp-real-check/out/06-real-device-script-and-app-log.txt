@@ -1,0 +1,19 @@
+Real-device run: Xiaomi MI 8, Android 10 (SDK 29), official GameGuardian 101.1 (BUILD 16142), x64
+Target package: com.ggtool.vmpfixture (PID 9807)
+Script: samples/vmp-real-check/out/vmp_real_check.luac
+
+=== GG script log (from logcat) ===
+12-22 15:23:32.968 E/AndroidService(20929): script: VMPREAL targetPackage=com.ggtool.vmpfixture
+12-22 15:23:32.968 E/AndroidService(20929): script: VMPREAL rangesBefore=262207
+12-22 15:23:32.977 E/AndroidService(20929): script: VMPREAL rangesActive=2147483647
+12-22 15:23:43.478 E/AndroidService(20929): script: VMPREAL hits=1
+12-22 15:23:43.478 E/AndroidService(20929): script: VMPREAL hitAddress=509854141184
+12-22 15:23:53.402 E/AndroidService(20929): script: VMPREAL decoys=2
+12-22 15:23:53.463 E/AndroidService(20929): script: VMPREAL written=1
+12-22 15:23:53.473 E/AndroidService(20929): script: VMPREAL readBackMatches=true
+12-22 15:23:53.504 E/AndroidService(20929): script: VMPREAL rangesAfter=262207
+12-22 15:23:53.505 E/AndroidService(20929): script: VMPREAL RESULT=PASS
+
+=== Fixture app native log (from logcat) ===
+12-22 15:24:16.990 I/VmpFixture( 9807): DUMP target=12648430,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-22 15:25:10.103 I/VmpFixture( 9807): DUMP target=12648430,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

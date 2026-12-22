@@ -3,6 +3,7 @@ local image = "__LOCAL_VM_IMAGE_V1__"
 local byte, char, concat = string.byte, string.char, table.concat
 local unpack = table.unpack or unpack
 local floor = math.floor
+local max = math.max
 local sformat, sgsub, sfind, ssub, slower = string.format, string.gsub, string.find, string.sub, string.lower
 local function pack(...) return {n=select("#", ...), ...} end
 local function invalid() error("Local VM: invalid image", 0) end
@@ -100,16 +101,27 @@ if vmp_rng == 0 then vmp_rng = 1 end
 
 local function vmp_error(message) error("vmp: " .. message, 0) end
 local function vmp_number(value)
-    if value >= 281474976710656 then return sformat("%.0f", value) end
-    return tostring(value)
-end
-local function vmp_rand()
-    -- Private Park-Miller state; never advance the guest's math.random stream.
-    vmp_rng = (vmp_rng * 48271) % 2147483647
-    return vmp_rng / 2147483647
+    -- GG's Lua may stringify 1024 as "1024.0" while desktop LuaJ's %.0f also
+    -- adds ".0". Build plain unsigned decimal digits instead of relying on
+    -- either host's numeric formatting. Values are exact integers <= 2^32 - 1.
+    value = floor(value)
+    if value == 0 then return "0" end
+    local digits = {}
+    while value > 0 do
+        local quotient = floor(value / 10)
+        digits[#digits + 1] = char(48 + (value - quotient * 10))
+        value = quotient
+    end
+    local result = {}
+    for i = #digits, 1, -1 do result[#result + 1] = digits[i] end
+    return concat(result)
 end
 local function vmp_random(maximum)
-    return floor(vmp_rand() * maximum)
+    -- Private Park-Miller state; never advance the guest's math.random stream.
+    -- Scale the state with integer arithmetic (the product fits signed 64-bit):
+    -- real GG truncated vmp_rng / 2147483647 to zero, unlike desktop LuaJ.
+    vmp_rng = (vmp_rng * 48271) % 2147483647
+    return floor(((vmp_rng - 1) * maximum) / 2147483647)
 end
 local function vmp_alloc(bytes, alignment)
     bytes = floor(bytes)
@@ -178,6 +190,38 @@ local function vmp_pattern_tokens(pattern, width)
     return tokens
 end
 
+local function vmp_writable_hits(hits)
+    -- Real GG also reports file-backed read-only/executable copies of an
+    -- initializer. They can match exactly but are not the live writable data.
+    -- The mock has no getRangesList(), so only filter when the host exposes it.
+    if #hits == 0 or type(gg.getRangesList) ~= "function" then return hits end
+    local ok, ranges = pcall(gg.getRangesList)
+    if not ok or type(ranges) ~= "table" then return hits end
+    local writable = {}
+    for i = 1, #ranges do
+        local range = ranges[i]
+        local kind = range and range.type
+        local first = range and tonumber(range.start)
+        local last = range and tonumber(range["end"])
+        if type(kind) == "string" and sfind(kind, "w", 1, true) and first and last then
+            writable[#writable + 1] = {first = first, last = last}
+        end
+    end
+    if #writable == 0 then return hits end
+    local kept = {}
+    for i = 1, #hits do
+        local address = hits[i].address
+        for j = 1, #writable do
+            local range = writable[j]
+            if address >= range.first and address < range.last then
+                kept[#kept + 1] = hits[i]
+                break
+            end
+        end
+    end
+    return kept
+end
+
 -- Search only a coarse range for every position, then check exact values from
 -- private VM code. The original group pattern is never passed to gg.searchNumber.
 function vmp.searchGroup(pattern, typeFlag, options)
@@ -195,13 +239,30 @@ function vmp.searchGroup(pattern, typeFlag, options)
         local high = low + bucketSize - 1
         coarse[i] = vmp_number(low) .. "~" .. vmp_number(high)
     end
-    local maxResults = floor(options.maxResults or 5000)
+    -- Real GG expands a group search to one result record per matched value,
+    -- not one per starting address. The cap therefore applies to raw records.
+    local maxResults = floor(options.maxResults or 100000)
     if maxResults < 1 or maxResults > 100000 then vmp_error("invalid maxResults") end
     gg.clearResults()
     gg.searchNumber(concat(coarse, ";"), typeFlag)
-    local candidates = gg.getResults(maxResults)
-    if type(candidates) ~= "table" then vmp_error("getResults failed") end
-    if #candidates >= maxResults then vmp_error("coarse candidates reached maxResults") end
+    local rows = gg.getResults(maxResults)
+    if type(rows) ~= "table" then vmp_error("getResults failed") end
+    if #rows >= maxResults then vmp_error("coarse candidates reached maxResults") end
+    if #rows == 0 then return {} end
+    local candidates, seen = {}, {}
+    for i = 1, #rows do
+        local row = rows[i]
+        local address = row and row.address
+        if type(address) ~= "number" then vmp_error("invalid result record") end
+        -- The real GG record has a numeric value. Keep only records that can
+        -- be the first element; records from positions 2..N cannot start an
+        -- exact match. Mock/group-head records have no value and are kept.
+        local recorded = tonumber(row.value)
+        if (recorded == nil or recorded == tokens[1]) and not seen[address] then
+            seen[address] = true
+            candidates[#candidates + 1] = row
+        end
+    end
     if #candidates == 0 then return {} end
     local requests = {}
     for i = 1, #candidates do
@@ -228,7 +289,7 @@ function vmp.searchGroup(pattern, typeFlag, options)
             hits[#hits + 1] = {address = candidates[i].address, flags = typeFlag}
         end
     end
-    return hits
+    return vmp_writable_hits(hits)
 end
 
 -- Replace private, already-filtered result records. Bytes are staged in an
@@ -252,7 +313,7 @@ function vmp.editAll(results, value, typeFlag, options)
         if i == actual then
             candidates[i] = numeric
         else
-            local decoy = floor(vmp_rand() * (maximum + 1))
+            local decoy = vmp_random(maximum + 1)
             if decoy == numeric then decoy = (decoy + 1) % (maximum + 1) end
             candidates[i] = decoy
         end
@@ -291,7 +352,7 @@ function vmp.decoyTransactions(count, options)
             values[i] = value
             pattern[i] = vmp_number(value)
         end
-        local replacement = floor(vmp_rand() * maximum)
+        local replacement = vmp_random(maximum)
         local base = vmp_alloc(tokenCount * width, width)
         local entries = {}
         for i = 1, tokenCount do
@@ -322,9 +383,35 @@ function vmp.decoyTransactions(count, options)
 end
 
 local libs = {gg=gg, string=string, math=math, table=table, vmp=vmp}
-local env = {assert=assert, error=error, ipairs=ipairs, next=next, pairs=pairs, pcall=pcall,
-    print=print, select=select, tonumber=tonumber, tostring=tostring, type=type,
-    xpcall=xpcall, _VERSION=_VERSION}
+-- A fresh global table keeps VM bookkeeping private while exposing every standard
+-- library/function that the actual GG host provides. Library tables stay live.
+local host = _ENV
+local env = {}
+for name, value in pairs(host) do env[name] = value end
+env._G = env
+-- ggtool-only log-hardening primitives are opt-in; the GG host has no such global.
+env.vmp = vmp
+local hostRequire = host.require
+local hostLoad, hostLoadfile, hostDofile = host.load, host.loadfile, host.dofile
+if hostLoad then
+    env.load = function(chunk, chunkname, mode, ...)
+        if select("#", ...) > 0 then return hostLoad(chunk, chunkname, mode, ...) end
+        return hostLoad(chunk, chunkname, mode, env)
+    end
+end
+if hostLoadfile then
+    env.loadfile = function(filename, mode, ...)
+        if select("#", ...) > 0 then return hostLoadfile(filename, mode, ...) end
+        return hostLoadfile(filename, mode, env)
+    end
+end
+if hostDofile then
+    env.dofile = function(filename)
+        local fn, err = hostLoadfile(filename, "bt", env)
+        if fn == nil then error(err, 2) end
+        return fn()
+    end
+end
 
 local function binary(op, x, y)
     if op == 1 then return x + y
@@ -456,7 +543,7 @@ local function bind(p, up)
                 end
                 r[a] = bind(child, captured)
             elseif op == 25 then
-                if b < 0 then b = math.max(0, args.n - p.params) end
+                if b < 0 then b = max(0, args.n - p.params) end
                 for i = 1, b do r[a+i-1] = args[p.params+i] end
                 top = a + b
             elseif op == 26 then r[a] = env[val(b)]
@@ -467,14 +554,23 @@ local function bind(p, up)
     end
 end
 
-local loaded = {}
+local loaded, loading = {}, {}
 env.require = function(name)
-    if loaded[name] then return loaded[name] end
+    if loaded[name] ~= nil then return loaded[name] end
     local module = units[name]
-    if not module or name == "" then invalid() end
-    local result = bind(module, {})(name)
+    if not module or name == "" then
+        if hostRequire then return hostRequire(name) end
+        error("module '" .. tostring(name) .. "' not found", 2)
+    end
+    if loading[name] then error("loop or previous error loading module '" .. tostring(name) .. "'", 0) end
+    loading[name] = true
+    local ok, result = pcall(bind(module, {}), name)
+    loading[name] = nil
+    if not ok then error(result, 0) end
     if result == nil then result = true end
     loaded[name] = result
+    local package = host.package
+    if type(package) == "table" and type(package.loaded) == "table" then package.loaded[name] = result end
     return result
 end
 return bind(units[""], {})(...)
