@@ -5,11 +5,23 @@ import org.luaj.vm2.Prototype;
 import org.luaj.vm2.compiler.DumpState;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
+import java.util.Set;
+import mituran.gglua.tool.LuaEncryptionModule.BytecodeResult;
+import mituran.gglua.tool.LuaEncryptionModule.EncryptionOption;
+import mituran.gglua.tool.LuaEncryptionModule.PreparedSource;
 
 public class LuaCompiler {
 
-    private BuildOutputLogManager logManager;
+    private final BuildOutputLogManager logManager;
     private Prototype compiledPrototype; // 保存编译后的原型
+    private record ExportReport(String settings, int applied, String notice) {}
+    private ExportReport report;
+
+    String exportNotice() {
+        return report == null ? "" : report.notice();
+    }
 
     public LuaCompiler(BuildOutputLogManager logManager) {
         this.logManager = logManager;
@@ -32,7 +44,8 @@ public class LuaCompiler {
             // 语法检查
             logManager.logInfo("正在进行语法检查...");
             // 编译脚本为Prototype
-            InputStream is = new ByteArrayInputStream(luaCode.getBytes("UTF-8"));
+            byte[] bytes = luaCode.getBytes(StandardCharsets.UTF_8);
+            InputStream is = new ByteArrayInputStream(bytes);
             compiledPrototype = LuaC.ggInstance.compile(is, "script");
 
             logManager.logSuccess("语法检查通过");
@@ -41,7 +54,7 @@ public class LuaCompiler {
             // 输出编译信息
             String[] lines = luaCode.split("\n");
             logManager.logDebug("脚本行数: " + lines.length);
-            logManager.logDebug("脚本大小: " + luaCode.length() + " 字节");
+            logManager.logDebug("脚本大小: " + bytes.length + " 字节");
 
             // 检查特征
             if (luaCode.contains("function")) {
@@ -61,60 +74,73 @@ public class LuaCompiler {
         }
     }
 
-    /**
-     * 编译并加密脚本
-     */
-    public boolean compileWithEncryption(String luaCode, boolean encrypt, boolean[] encryptionOptions) {
+    /** 返回该次导出的实际处理清单。任何阶段失败均不发布文件。 */
+    private ExportReport compileWithEncryption(String luaCode, Set<EncryptionOption> options) {
         compiledPrototype = null;
         logManager.clear();
-        logManager.logInfo("开始编译Lua脚本...");
-
         if (luaCode == null || luaCode.trim().isEmpty()) {
             logManager.logError("脚本内容为空");
-            return false;
+            return null;
         }
 
+        byte[] source = luaCode.getBytes(StandardCharsets.UTF_8);
+        Prototype original = compileStage(source, "源码语法检查");
+        if (original == null) return null;
+        logManager.logSuccess("源码语法检查通过");
+        PreparedSource processed;
         try {
-            String processedCode = luaCode;
-
-            // 如果启用加密
-            if (encrypt) {
-                logManager.logInfo("正在应用加密保护...");
-                processedCode = LuaEncryptionModule.applyEncryption(luaCode, encryptionOptions);
-
-                // 记录应用的加密选项
-                for (int i = 0; i < encryptionOptions.length; i++) {
-                    if (encryptionOptions[i]) {
-                        logManager.logSuccess("✓ " +
-                                LuaEncryptionModule.EncryptionOption.values()[i].getName());
-
-
-                    }
+            processed = LuaEncryptionModule.prepareSource(luaCode, options);
+        } catch (IllegalArgumentException | IllegalStateException failure) {
+            logManager.logError("选项处理失败，" + failure.getMessage());
+            return null;
+        }
+        boolean unchanged = processed.code().equals(luaCode);
+        byte[] bytes = unchanged ? source : processed.code().getBytes(StandardCharsets.UTF_8);
+        Prototype output = unchanged ? original : compileStage(bytes, "处理后编译");
+        if (output == null) return null;
+        StringBuilder settings = new StringBuilder("=== Encryption Settings ===\n\n");
+        StringBuilder notice = new StringBuilder();
+        int applied = 0;
+        for (EncryptionOption option : options) {
+            boolean changed = processed.changed().contains(option);
+            String detail = changed ? option.getDescription() : "源码未发生变化";
+            boolean warning = !changed;
+            if (option.bytecodeTransform != null) {
+                try {
+                    BytecodeResult result = option.bytecodeTransform.apply(output);
+                    changed = result.applied();
+                    detail = result.detail();
+                    warning = result.warning();
+                } catch (RuntimeException failure) {
+                    logManager.logError(option.getName() + "处理或校验失败，已中止导出");
+                    return null;
                 }
             }
-
-            // 编译处理后的代码
-            logManager.logInfo("正在编译脚本...");
-            InputStream is = new ByteArrayInputStream(processedCode.getBytes("UTF-8"));
-            compiledPrototype = LuaC.ggInstance.compile(is, "script");
-
-            logManager.logSuccess("脚本编译成功");
-
-            // 输出统计信息
-            String[] lines = processedCode.split("\n");
-            logManager.logDebug("处理后行数: " + lines.length);
-            logManager.logDebug("处理后大小: " + processedCode.length() + " 字节");
-
-            if (encrypt) {
-                logManager.logInfo("加密保护已应用");
+            if (changed) applied++;
+            String status = (changed ? "✓ " : "未应用 ") + option.getName();
+            settings.append(status).append("\n  ").append(detail).append("\n\n");
+            if (option.bytecodeTransform != null || warning) {
+                status += " · " + detail;
+                if (notice.length() > 0) notice.append('\n');
+                notice.append(status);
             }
+            if (warning) logManager.logWarning(status);
+            else logManager.logInfo(status);
+        }
+        compiledPrototype = output;
+        logManager.logSuccess("处理后编译通过，共应用 " + applied + " 项");
+        logManager.logDebug("源码 " + source.length + " 字节，处理后 " + bytes.length + " 字节");
+        return new ExportReport(settings.toString(), applied, notice.toString());
+    }
 
-            return true;
-
-        } catch (Exception e) {
-            logManager.logError("编译失败: " + e.getMessage());
-            compiledPrototype = null;
-            return false;
+    private Prototype compileStage(byte[] source, String stage) {
+        try {
+            return LuaC.ggInstance.compile(new ByteArrayInputStream(source), "script");
+        } catch (Exception failure) {
+            // 只提取行号，原始编译错误可能包含源码。
+            var line = java.util.regex.Pattern.compile(":(\\d+):").matcher(String.valueOf(failure.getMessage()));
+            logManager.logError(stage + "失败" + (line.find() ? "，第 " + line.group(1) + " 行" : ""));
+            return null;
         }
     }
 
@@ -124,19 +150,27 @@ public class LuaCompiler {
     }
 
     public File export(File directory, String filename, String sourceName, String code,
-                       boolean bundle, boolean encrypted, boolean[] options) {
+                       boolean bundle, boolean encrypted, Set<EncryptionOption> selected) {
+        long started = System.nanoTime();
+        report = null;
         try {
-            code = LuaModules.bundle(directory,code);
-            if (!(encrypted ? compileWithEncryption(code, true, options) : compile(code))) return null;
+            EnumSet<EncryptionOption> options = EnumSet.noneOf(EncryptionOption.class);
+            if (encrypted && selected != null) options.addAll(selected);
+            code = LuaModules.bundle(directory, code);
+            if (encrypted) {
+                report = compileWithEncryption(code, options);
+                if (report == null) return null;
+            } else if (!compile(code)) return null;
             String bundledSource = code;
             String base = sourceName.substring(0, sourceName.length() - 4);
-            String info = createInfoContent(sourceName, new java.util.Date().toString(), encrypted, options);
+            String info = createInfoContent(sourceName, new java.util.Date().toString());
             File result = NewOutput.publish(directory, filename, bundle ? ".zip" : ".luac", out -> {
                 if (bundle) NewOutput.bundle(out, base, bundledSource, info,
-                        encrypted ? createEncryptionInfo(options) : null, this::dump);
+                        report == null ? null : report.settings(), this::dump);
                 else dump(out);
             });
-            logManager.logSuccess("导出成功 " + result.getName());
+            logManager.logSuccess("导出成功 " + result.getName() + " · " + result.length()
+                    + " 字节 · " + ((System.nanoTime() - started) / 1_000_000) + " ms");
             return result;
         } catch (Exception error) {
             logManager.logError("导出失败，" + error.getMessage());
@@ -144,7 +178,7 @@ public class LuaCompiler {
         }
     }
 
-    private String createInfoContent(String sourcePath, String timestamp, boolean encrypted, boolean[] options) {
+    private String createInfoContent(String sourcePath, String timestamp) {
         StringBuilder sb = new StringBuilder();
         sb.append("========================================\n");
         sb.append("        Lua Script Compilation Package\n");
@@ -153,11 +187,12 @@ public class LuaCompiler {
         sb.append("Source File: ").append(sourcePath).append("\n");
         sb.append("Compiler: LuaJ 3.0.1\n");
         sb.append("Platform: Android\n");
-        sb.append("Encrypted: ").append(encrypted ? "Yes" : "No").append("\n");
+        sb.append("Source included: ").append(report == null ? "Yes" : "No").append("\n");
+        sb.append("Options applied: ").append(report == null ? 0 : report.applied()).append("\n");
 
         if (compiledPrototype != null) {
-            sb.append("\n--- Bytecode Information ---\n");
-            sb.append("Functions: ").append(compiledPrototype.p.length).append("\n");
+            sb.append("\n--- Main chunk ---\n");
+            sb.append("Direct child functions: ").append(compiledPrototype.p.length).append("\n");
             sb.append("Constants: ").append(compiledPrototype.k.length).append("\n");
             sb.append("Instructions: ").append(compiledPrototype.code.length).append("\n");
         }
@@ -166,24 +201,4 @@ public class LuaCompiler {
         return sb.toString();
     }
 
-    /**
-     * 创建加密信息
-     */
-    private String createEncryptionInfo(boolean[] options) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("=== Encryption Settings ===\n\n");
-        sb.append("Applied protections:\n");
-
-        LuaEncryptionModule.EncryptionOption[] allOptions =
-                LuaEncryptionModule.EncryptionOption.values();
-
-        for (int i = 0; i < options.length && i < allOptions.length; i++) {
-            if (options[i]) {
-                sb.append("✓ ").append(allOptions[i].getName()).append("\n");
-                sb.append("  ").append(allOptions[i].getDescription()).append("\n\n");
-            }
-        }
-
-        return sb.toString();
-    }
 }

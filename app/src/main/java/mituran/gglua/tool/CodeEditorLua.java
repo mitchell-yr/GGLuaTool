@@ -676,21 +676,24 @@ public class CodeEditorLua extends AppCompatActivity {
         }
         EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, bundle);
         dialog.setOnExportListener((filename, encrypt, options) -> new Thread(() -> {
-            java.io.File result = new LuaCompiler(logManager).export(new java.io.File(dirPath),
+            LuaCompiler compiler = new LuaCompiler(logManager);
+            java.io.File result = compiler.export(new java.io.File(dirPath),
                     filename, new java.io.File(path).getName(), code, bundle, encrypt, options);
+            if (result != null && encrypt) new ExportProfiles(getApplicationContext()).remember(options);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (result != null) showExportSuccessDialog(result.getAbsolutePath());
+                if (result != null) showExportSuccessDialog(result.getAbsolutePath(), compiler.exportNotice());
                 else openLogSheet();
             });
         }, "lua-export").start());
         dialog.show();
     }
 
-    private void showExportSuccessDialog(String outputPath) {
+    private void showExportSuccessDialog(String outputPath, String notice) {
         new SheetBuilder(this)
                 .setTitle("导出成功")
-                .setMessage("文件已导出到:\n" + outputPath + "\n\n是否打开文件管理器查看？")
+                .setMessage("文件已导出到\n" + outputPath + "\n\n"
+                        + (notice.isEmpty() ? "" : notice + "\n\n") + "是否打开文件管理器查看？")
                 .setPositiveButton("打开", (dialog, which) -> {
                     openFileManager(outputPath);
                 })

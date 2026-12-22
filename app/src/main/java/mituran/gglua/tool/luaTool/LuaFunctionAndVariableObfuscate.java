@@ -16,7 +16,7 @@ public class LuaFunctionAndVariableObfuscate {
             "select", "rawget", "rawset", "setmetatable", "getmetatable",
             "require", "module", "package", "string", "table", "math", "io",
             "os", "debug", "coroutine", "assert", "error", "pcall", "xpcall",
-            "loadstring", "load", "loadfile", "dofile", "_G", "_VERSION"
+            "loadstring", "load", "loadfile", "dofile", "_G", "_VERSION", "_ENV"
     ));
 
     // 自定义的gg库函数

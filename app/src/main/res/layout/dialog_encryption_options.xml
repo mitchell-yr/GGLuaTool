@@ -1,58 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fillViewport="true"
-    android:overScrollMode="ifContentScrolls">
+    android:orientation="vertical"
+    android:background="@drawable/bp_sheet">
+    <View
+        android:layout_width="38dp"
+        android:layout_height="4dp"
+        android:background="@drawable/bp_grip"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:id="@+id/sheet_grip" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/bp_sheet">
-        <View
-            android:layout_width="38dp"
-            android:layout_height="4dp"
-            android:background="@drawable/bp_grip"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="10dp"
-            android:id="@+id/sheet_grip" />
-        <LinearLayout
-            android:layout_width="match_parent"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp"
+        android:minHeight="58dp">
+        <TextView
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="8dp"
-            android:minHeight="58dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:text="导出设置"
-                android:textSize="21sp"
-                android:textColor="@color/ink"
-                android:textStyle="bold"
-                android:layout_weight="1"
-                android:paddingVertical="8dp" />
-            <ImageButton
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:src="@drawable/bp_x"
-                android:contentDescription="关闭"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:id="@+id/sheet_close" />
-        </LinearLayout>
+            android:text="导出设置"
+            android:textSize="21sp"
+            android:textColor="@color/ink"
+            android:textStyle="bold"
+            android:layout_weight="1"
+            android:paddingVertical="8dp" />
+        <ImageButton
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/bp_x"
+            android:contentDescription="关闭"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:id="@+id/sheet_close" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:overScrollMode="ifContentScrolls">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingBottom="10dp">
+            android:paddingHorizontal="20dp">
             <com.google.android.material.switchmaterial.SwitchMaterial
                 android:id="@+id/switch_enable_encryption"
                 android:layout_width="match_parent"
-                android:layout_height="54dp"
+                android:layout_height="wrap_content"
+                android:minHeight="54dp"
                 app:thumbTint="@color/switch_thumb_selector"
                 app:trackTint="@color/switch_track_selector"
                 android:text="启用脚本加密"
@@ -64,20 +64,40 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="加密选项"
-                    android:textSize="14sp"
-                    android:textColor="@color/muted"
-                    android:textStyle="bold" />
-                <!-- 加密选项将动态添加 -->
                 <LinearLayout
-                    android:id="@+id/encryption_options_list"
+                    android:id="@+id/manage_encryption_options"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    android:layout_marginBottom="12dp"
+                    android:orientation="vertical"
+                    android:background="@color/blue_wash"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:focusable="true"
+                    android:padding="14dp">
+                    <TextView
+                        android:id="@+id/option_count"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/accent_blue"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:drawableEnd="@drawable/bp_chevronright" />
+                    <TextView
+                        android:id="@+id/option_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:textColor="@color/ink"
+                        android:textSize="14sp" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/option_warning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="12dp"
+                    android:textSize="13sp"
+                    android:textColor="@color/bp_danger"
+                    android:visibility="gone" />
             </LinearLayout>
             <View
                 android:layout_width="match_parent"
@@ -117,27 +137,27 @@
                 android:paddingVertical="14dp"
                 android:lineSpacingExtra="3dp" />
         </LinearLayout>
-        <LinearLayout
-            android:layout_width="match_parent"
+    </ScrollView>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="14dp"
+        android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="14dp"
-            android:gravity="center_vertical">
-            <com.google.android.material.button.MaterialButton
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:text="取消"
-                android:id="@+id/btn_cancel"
-                android:layout_weight="1"
-                style="@style/BpSecondary" />
-            <com.google.android.material.button.MaterialButton
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:text="导出"
-                android:id="@+id/btn_export"
-                android:layout_weight="1.65"
-                style="@style/BpPrimary" />
-        </LinearLayout>
+            android:text="取消"
+            android:id="@+id/btn_cancel"
+            android:layout_weight="1"
+            style="@style/BpSecondary" />
+        <com.google.android.material.button.MaterialButton
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="导出"
+            android:id="@+id/btn_export"
+            android:layout_weight="1.65"
+            style="@style/BpPrimary" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

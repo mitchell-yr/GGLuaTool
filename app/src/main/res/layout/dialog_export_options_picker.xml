@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/white"
+    android:fitsSystemWindows="true"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="6dp">
+        <ImageButton
+            android:id="@+id/sheet_close"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="取消更改"
+            android:src="@drawable/bp_x"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="管理加密选项"
+            android:textStyle="bold"
+            android:textSize="20sp"
+            android:textColor="@color/ink" />
+        <Button
+            android:id="@+id/option_profiles"
+            style="@style/BpLink"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawableEnd="@drawable/bp_chevrondown"
+            android:drawablePadding="4dp"
+            android:text="方案" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="8dp">
+        <EditText
+            android:id="@+id/option_search"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:singleLine="true"
+            android:inputType="text"
+            android:imeOptions="actionDone|flagNoExtractUi"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:textSize="15sp"
+            android:hint="搜索选项或分组"
+            android:background="@drawable/bp_underline"
+            android:drawableStart="@drawable/bp_search"
+            android:drawablePadding="8dp" />
+        <ImageButton
+            android:id="@+id/clear_option_search"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="清除搜索"
+            android:src="@drawable/bp_x"
+            android:visibility="gone" />
+        <CheckBox
+            android:id="@+id/selected_only"
+            android:buttonTint="@color/bp_nav"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/ink"
+            android:textSize="14sp"
+            android:text="只看已选" />
+    </LinearLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <ListView
+            android:id="@+id/encryption_options_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:scrollbars="vertical" />
+        <TextView
+            android:id="@+id/options_empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:paddingHorizontal="20dp"
+            android:textColor="@color/muted"
+            android:textSize="15sp"
+            android:visibility="gone" />
+    </FrameLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp"
+        android:gravity="center_vertical">
+        <Button
+            android:id="@+id/reset_options"
+            style="@style/BpSecondary"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="恢复默认" />
+        <Button
+            android:id="@+id/apply_options"
+            style="@style/BpPrimary"
+            android:layout_width="0dp"
+            android:layout_weight="1.6"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+</LinearLayout>

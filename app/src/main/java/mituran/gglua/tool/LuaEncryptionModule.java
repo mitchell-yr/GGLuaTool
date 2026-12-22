@@ -1,32 +1,68 @@
 package mituran.gglua.tool;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import org.luaj.vm2.Prototype;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import mituran.gglua.tool.luaTool.LuaFunctionAndVariableObfuscate;
 import mituran.gglua.tool.luaTool.LuaStringEncryptor;
 
 public class LuaEncryptionModule {
-    
+    record PreparedSource(String code, EnumSet<EncryptionOption> changed) {}
+    record BytecodeResult(boolean applied, boolean warning, String detail) {}
 
-    /**
-     * 加密选项枚举
-     */
+    enum Group {
+        SOURCE("源码处理"), BYTECODE("编译保护"), RUNTIME("运行环境");
+
+        final String title;
+
+        Group(String title) { this.title = title; }
+    }
+
+    // 按原处理顺序声明。界面按 group 分组，配置只持久化 id，不能依赖下标或显示名称。
     public enum EncryptionOption {
-        ANTI_UNLUAC("防unluac/TD反编译", "添加反编译保护"),
-        STRING_ENCRYPT("字符串加密", "对字符串进行混淆加密"),
-        ANTI_LOG("防log出源码", "防止函数调用记录暴露调用"),
-        VARIABLE_OBFUSCATE("变量名和函数名混淆", "混淆局部变量名"),
-        ANTI_LOAD("防load", ""),
-        GARBAGE_CODE("花指令", "注入无用代码增加分析难度");
+        ANTI_LOG("anti_log", Group.RUNTIME, "防 Log 出源码",
+                "依赖 GG，运行时会占用较多内存，可能导致卡顿。", LuaEncryptionModule::addAntiLogProtection),
+        ANTI_UNLUAC("anti_unluac", Group.BYTECODE, "防 unluac / TD 反编译",
+                "添加额外的控制流，可能影响编译兼容性。", LuaEncryptionModule::addAntiDecompileProtection),
+        STRING_ENCRYPT("string_encrypt", Group.SOURCE, "字符串加密",
+                "对引号字符串进行编码，运行时还原。", LuaEncryptionModule::encryptStrings),
+        ANTI_LOAD("anti_load", Group.RUNTIME, "防 Load",
+                "依赖 GG，会尝试重命名脚本文件，异常退出可能无法恢复。", LuaEncryptionModule::antiLoad),
+        GARBAGE_CODE("garbage_code", Group.BYTECODE, "花指令",
+                "暂未实现，不参与导出。", null),
+        VARIABLE_OBFUSCATE("variable_obfuscate", Group.SOURCE, "变量名和函数名混淆",
+                "改写局部变量名、函数名及 GG 函数引用。", LuaEncryptionModule::obfuscateVariables),
+        CONTROL_FLOW("control_flow", Group.BYTECODE, "控制流混淆",
+                "重排函数内的字节码块，可能增加跳转和文件大小。过短或过大的函数会跳过。",
+                null, LuaControlFlow::rewriteForExport);
 
-        private String name;
-        private String description;
+        final String id;
+        final Group group;
+        private final String name;
+        private final String description;
+        private final UnaryOperator<String> transform;
+        final Function<Prototype, BytecodeResult> bytecodeTransform;
 
-        EncryptionOption(String name, String description) {
+        EncryptionOption(String id, Group group, String name, String description,
+                         UnaryOperator<String> transform) {
+            this(id, group, name, description, transform, null);
+        }
+
+        EncryptionOption(String id, Group group, String name, String description,
+                         UnaryOperator<String> transform, Function<Prototype, BytecodeResult> bytecodeTransform) {
+            this.id = id;
+            this.group = group;
             this.name = name;
             this.description = description;
+            this.transform = transform;
+            this.bytecodeTransform = bytecodeTransform;
         }
+
+        public boolean isAvailable() { return transform != null || bytecodeTransform != null; }
 
         public String getName() {
             return name;
@@ -38,37 +74,30 @@ public class LuaEncryptionModule {
     }
 
     /**
-     * 应用所有选中的加密选项
+     * 校验整个选择并执行源码阶段。字节码阶段只能在编译成功后运行。
      */
-    public static String applyEncryption(String luaCode, boolean[] selectedOptions) {
+    public static String applyEncryption(String luaCode, Set<EncryptionOption> selectedOptions) {
+        return prepareSource(luaCode, selectedOptions).code();
+    }
+
+    static PreparedSource prepareSource(String luaCode, Set<EncryptionOption> selectedOptions) {
+        if (selectedOptions == null || selectedOptions.isEmpty())
+            throw new IllegalArgumentException("请至少选择一个可用的加密选项");
+        EnumSet<EncryptionOption> changed = EnumSet.noneOf(EncryptionOption.class);
         String result = luaCode;
-
-        // 按顺序应用加密
-        if (selectedOptions[2]) { // 防log出源码 - 需要先执行
-            result = addAntiLogProtection(result);
+        for (EncryptionOption option : EncryptionOption.values()) {
+            if (!selectedOptions.contains(option)) continue;
+            if (!option.isAvailable()) throw new IllegalArgumentException(option.getName() + "暂不可用");
+            if (option.transform == null) continue;
+            try {
+                String next = option.transform.apply(result);
+                if (!next.equals(result)) changed.add(option);
+                result = next;
+            } catch (RuntimeException failure) {
+                throw new IllegalStateException(option.getName() + "处理失败", failure);
+            }
         }
-
-        if (selectedOptions[0]) { // 防unluac反编译
-            result = addAntiDecompileProtection(result);
-        }
-
-
-        if (selectedOptions[1]) { // 字符串加密
-            result = encryptStrings(result);
-        }
-
-
-        if (selectedOptions[4]) { // 防load
-            result = antiLoad(result);
-        }
-
-        if (selectedOptions[5]) { //
-            result = injectGarbageCode(result);
-        }
-        if (selectedOptions[3]) { // 变量名混淆
-            result = obfuscateVariables(result);
-        }
-        return result;
+        return new PreparedSource(result, changed);
     }
 
     /**
@@ -163,12 +192,4 @@ public class LuaEncryptionModule {
         return protection.toString() + code;
     }
 
-    /**
-     * 注入垃圾代码
-     */
-    private static String injectGarbageCode(String code) {
-        //TODO:
-
-        return code;
-    }
 }
