@@ -71,6 +71,19 @@ app/src/main/java/mituran/gglua/tool/    # 主包
 | minSdk                      | 28 (Android 9) |
 | targetSdk                   | 35             |
 
+### 正式版签名
+
+正式版构建从仓库根目录的本地文件 `keystore.properties` 读取签名配置。该文件已加入 `.gitignore`，不要提交或分享其中的密码：
+
+```properties
+storeFile=C:/path/to/release.jks
+storePassword=你的密钥库密码
+keyAlias=你的密钥别名
+keyPassword=你的密钥密码
+```
+
+准备好该文件后执行 `.\gradlew.bat :app:assembleRelease`，签名包位于 `app/build/outputs/apk/release/app-release.apk`。未配置该文件时，release 构建保持未签名，不包含任何内置发布密钥。
+
 ## 模块说明
 
 | 模块                    | 路径                       | 用途                            |
