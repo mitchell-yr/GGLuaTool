@@ -22,6 +22,8 @@ TEMPLATE = ROOT / "app" / "src" / "main" / "assets" / "cpp_sdk" / "examples" / "
 NATIVE_BASE = ROOT / "samples" / "cpp-authoring" / "native" / "base_offset.cpp"
 RECIPE = ROOT / "samples" / "cpp-authoring" / "recipe" / "base_offset.cpp"
 MINIMAL = ROOT / "samples" / "cpp-authoring" / "script_minimal.cpp"
+QUICK = ROOT / "samples" / "cpp-script-tutorial" / "quick_memory.cpp"
+QUICK_GROUP = ROOT / "samples" / "cpp-script-tutorial" / "quick_group_memory.cpp"
 LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\n]+)\)")
 
 
@@ -46,6 +48,11 @@ def main() -> None:
     recipe = RECIPE.read_text(encoding="utf-8").rstrip() + "\n"
     if f"```cpp\n{recipe}```" not in source:
         raise SystemExit("tutorial recipe differs from samples/cpp-authoring/recipe/base_offset.cpp")
+    for path, label in [(QUICK, "quick_memory.cpp"),
+                        (QUICK_GROUP, "quick_group_memory.cpp")]:
+        example = path.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip() + "\n"
+        if f"```cpp\n{example}```" not in source:
+            raise SystemExit(f"tutorial quick search example differs from samples/cpp-script-tutorial/{label}")
     marker = "\n## 相关文件\n"
     if marker not in source:
         raise SystemExit(f"missing appendix marker in {SOURCE}")
@@ -69,9 +76,12 @@ def main() -> None:
 - 基址+偏移内置模板：`app/src/main/assets/cpp_sdk/examples/base_offset_write.cpp`
 - 教程配套源码与运行说明：`samples/cpp-script-tutorial/`
 - 模板真机验收记录：`samples/cpp-studio-verification/templates/README.md`
+- 快捷搜索教程示例：`samples/cpp-script-tutorial/quick_memory.cpp`、`quick_group_memory.cpp`
 - 悬浮窗 v2 验收记录：`samples/cpp-studio-verification/overlay-v2/README.md`
 - 可选模拟测试验收记录：`samples/cpp-studio-verification/m4a-simulation/README.md`
 - 内存 SDK：`app/src/main/assets/cpp_sdk/ggmemory.h`
+- 搜索 SDK：`app/src/main/assets/cpp_sdk/ggsearch.h`；宿主异步句柄：`app/src/main/assets/cpp_sdk/gghost.h`
+- 内存搜索完整语义：`docs/cpp-memory-search-api.md`
 - 控件 SDK：`app/src/main/assets/cpp_sdk/ggui.h`
 """
     output = body + appendix.lstrip("\n")

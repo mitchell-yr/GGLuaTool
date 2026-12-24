@@ -4,12 +4,12 @@
 
 1. 在悬浮窗里放开关、滑杆、输入框和按钮；
 2. 用 `ggui.h` 读取控件值与事件；
-3. 用 `ggmemory.h` 定位、读取、写入目标进程内的数据并读回验证；
+3. 按当前值搜索时用 `ggsearch.h` 的 `gg::memory` 查找、限定并修改目标，需要时用 `ggmemory.h` 做直接的符号或偏移读写并读回验证；
 4. 知道什么时候该拒绝写入，以及如何定位一个没按预期运行的模块。
 
 如果只想先看事件、tick、快照或故障分支的返回码和错误阶段，可以在工作台“工具 → 模拟测试”打开独立模拟页；它只运行内置评审示例和隔离测试替身，不是真机执行，也不会修改你的项目源码。
 
-> 对应版本：`GGTool Clang 0.5.0+`、脚本 SDK API v2、`ggmemory.h` API v1、悬浮窗输入协议 `ggui=2`。  
+> 对应版本：`GGTool Clang 0.5.0+`、脚本 SDK API v2、`ggmemory.h` API v1、`ggsearch.h` 搜索 API v1、悬浮窗输入协议 `ggui=2`。
 > 文中默认目标都是仓库中的**自有 VMP 靶场** `libvmpfixture.so`，不要把这些固定名称、数值和偏移直接用于其他应用。内存操作只允许用于你有权修改且用于测试的进程。
 >
 > **App 内置教程**：在 GGtool 的「社区 → 教程」里点「C++ 模块编写教程」即可离线阅读。内置版由 [`tools/sync_cpp_tutorial.py`](../tools/sync_cpp_tutorial.py) 从本文生成：仓库相对链接改为纯文本，文末保留对应的源码路径，正文和代码不变。
@@ -20,6 +20,8 @@
 | --- | --- |
 | [`hello.cpp`](../samples/cpp-script-tutorial/hello.cpp) | 只有一个入口的最小模块 |
 | [`ui_memory_demo.cpp`](../samples/cpp-script-tutorial/ui_memory_demo.cpp) | 第 4 节的完整示例：UI 控件触发一次受保护的内存写入 |
+| [`quick_memory.cpp`](../samples/cpp-script-tutorial/quick_memory.cpp) | 第 2.5 节：用 `replaceUnique` 查找、核对并修改唯一整数 |
+| [`quick_group_memory.cpp`](../samples/cpp-script-tutorial/quick_group_memory.cpp) | 第 2.5 节：类型化值组定位，再从命中地址按字节偏移读取和修改 |
 | [`tests/ui_flow_test.cpp`](../samples/cpp-script-tutorial/tests/ui_flow_test.cpp) | 在电脑上检查示例依赖的事件、快照和旧格式输入 |
 | [`logs/`](../samples/cpp-script-tutorial/logs/) | 配套示例的严格编译与协议测试输出 |
 
@@ -119,6 +121,8 @@ GG_MODULE(run)
 
 所有写入失败和读回失败都可能发生在目标值已经改变之后，错误中的 `value may have changed` 不是回滚提示。需要保留原值或恢复时，应在业务代码中另行处理。
 
+这一节是 `ggtool.h` 的类型化 `Library` / `Address<T>` 底层用法，适合已经知道导出符号或固定偏移的字段。只知道当前值时，先用第 2.5 节的 `gg::memory`；需要枚举候选、筛选未知值、搜索字节模式或使用异步句柄时，再看 [C++ 内存搜索 API](cpp-memory-search-api.md) 的 `gs::Session` 与 `gghost.h`。
+
 ### 按提示排查
 
 | 提示 | 先检查哪里 |
@@ -167,21 +171,13 @@ GG_MODULE(run)
 
 新版工作台的「值搜索」默认生成 `value_search_v2`，使用独立的 `ggsearch.h` 搜索 API v1；已保存的旧 `value_search` 配方继续按旧 Dword 生成器打开和保存，不会静默改变。完整接口、全部条件/变化/模式语义和宿主异步句柄见 [C++ 内存搜索 API](cpp-memory-search-api.md)。
 
-自己写模块时，常见“搜索唯一的整数并修改”不用手写 `SearchSpec/Summary/std::get/Address` 样板，直接用便捷层 `gg::memory`：
-
-```cpp
-GG_TRY(library, gg::Library::find("libvmpfixture.so"));
-GG_TRY(change, gg::memory::replaceUnique<std::uint32_t>(library, 1121u, 12648430u));
-return gg::ok("updated " + std::to_string(change.before) + " -> " + std::to_string(change.after));
-```
-
-`replaceUnique` 内部仍会只搜可写映射、要求完整且唯一、复核旧值并写后读回，而且只允许整数类型；它不是绕过安全门禁的“裸写”。需要先拿命中再按偏移操作时用 `findUnique<T>` 得到 `Found<T>`，然后 `hit.read<U>(offset)` / `hit.patch<U>(offset, expected, next)`；偏移必须完整落在命中的同一可写区。多个字段联合匹配用 `findGroup<T>` 和 `eq/lt/inRange/...<T>(offset, value)` 构造 token，它按字节偏移自动排序并要求完整唯一，返回组首地址。工作台默认整数 Eq 写入配方也会生成 `replaceUnique`，源码从 58 行缩到 32 行；需要枚举多个候选、自定义比较或读只读映射时仍用 `gs::Session` 底层接口。详细规则和示例见 [C++ 内存搜索 API](cpp-memory-search-api.md) 的便捷层一节。
+工作台默认的整数 Eq 写入配方现在直接生成 `gg::memory::Options` 和 `replaceUnique`，不再展开完整会话与候选数组；预览源码从 58 行缩到 **32 行**，[生成样例](../samples/cpp-authoring/recipe/memory_search.cpp) 仍要求只搜可写映射、完整且唯一、复核旧值并写后读回。手写模块的完整示例、`findGroup` 偏移读写和 `Options` 写法见第 2.5 节；`replaceUnique` 只允许整数类型，它不是绕过安全门禁的“裸写”。需要枚举多个候选、自定义比较、读只读映射或做未知值/字节模式搜索时，仍用底层 `gs::Session` / `gghost.h`，详见 [C++ 内存搜索 API](cpp-memory-search-api.md)。
 
 用自有靶场的 T0 练习。库名保留 `libvmpfixture.so`，数据类型选 U32，比较条件选 Eq，搜索值填 `1121`，固定新值填 `0x00C0FFEE`。可搜索 I8/U8、I16/U16、I32/U32、I64/U64、F32/F64；整数可从十进制或 `0x` 位模式解析，浮点使用对应宽度的数值（NaN、正负无穷另有明确语义）。比较条件包括 Eq、Ne、Lt、Le、Gt、Ge、InRange、OutOfRange，以及检测浮点位型的 BitEqual、BitNotEqual。InRange/OutOfRange 使用闭区间下界和上界，下界不能大于上界。
 
 默认只搜索指定库的可读写映射且要求自然对齐。勾选「包含只读映射」会扩大该库的搜索范围，但只生成只读报告，不写入。高级区可选择 Natural、Byte 或 Stride 对齐；Stride 的步长按字节填，必须是正整数。候选上限、最大读取字节和毫秒截止时间都进入生成源码；`maxBytes` 或 `deadlineMs` 填 0 使用 SDK 有界默认值，不是“无限”。
 
-生成代码先检查 `Completeness::Complete`、`MoreMatches::No` 和 `StopReason::Complete`。任何命中上限、字节预算、截止时间、取消或读取失败导致的 Partial 都只报告候选数，绝不写入；只有完整覆盖且确实只有一个候选才继续。自动写入仅对整数 Eq、未包含只读映射的搜索开放；其他类型或条件生成只读报告。写入前用实际命中值和类型复核旧值，写入后读回；不满足时明确返回候选拒绝。
+默认写入调用 `replaceUnique` 内部只接受完整覆盖（`Completeness::Complete`）、没有更多候选（`MoreMatches::No`）、正常结束（`StopReason::Complete`）且恰好一个候选的结果；任何命中上限、字节预算、截止时间、取消或读取失败导致的 Partial 都返回错误，绝不写入。自动写入仅对整数 Eq、未包含只读映射的搜索开放；其他类型或条件生成只读报告，报告代码同样显式检查完整性和停止原因。写入前用实际命中值和类型复核旧值，写入后读回；不满足时明确返回候选拒绝。
 
 点预览只生成源码，实际搜索在模块运行时进行。新版值搜索可以使用一次运行、按钮事件或安全开关，但只支持上方固定的新值，不读取悬浮窗数值控件，也不提供周期选项。这个入口是单次、同步、有界的已知值搜索，不让周期调用重复做已改变值的全盘搜索。
 
@@ -307,7 +303,7 @@ int gg_user_entry(const std::string &input, std::string &output);
 ### 0.3 第一次运行的前置步骤
 
 1. 确认安装过与 GGtool **同签名、0.5.0 或更高版本**的 GGTool Clang 插件并打开过一次；工作台显示编译环境就绪。
-2. 在工具页点「内存修改模板 → 载入模板」可直接得到两个可编辑示例；也可以新建标准 C++ 项目，再在项目里「新建源码模块」。项目首次打开时会自动把 `ggmemory.h`、`ggui.h` 安装到项目的 `include/`。
+2. 在工具页点「内存修改模板 → 载入模板」可直接得到两个可编辑示例；也可以新建标准 C++ 项目，再在项目里「新建源码模块」。项目首次打开时会自动把 `ggmemory.h`、`ggui.h` 安装到项目的 `include/`。要手写第 2.5 节的 `gg::memory`，项目还需有兼容搜索 API v1 的 `include/ggsearch.h`：新建模块时保存一张需要搜索 SDK 的配方（例如默认的值搜索）会自动补入，已有头文件不会被静默覆盖。
 3. 在源码编辑器里修改并点「保存并编译」，或回到项目页对模块点「编译」。成功后会得到当前模块的 `.so`；显示「源码已变更」的旧产物不能代表当前源码。
 4. 到悬浮窗样式编辑器添加控件，保存方案。**修改控件或方案后必须重新生成并安装注入包**，已安装的包不会自动更新。
 5. 工作台点「选择目标 APK 并自动注入」，选要包含的模块，生成包后在手机上确认安装。打开目标应用并允许悬浮窗权限，单击图标展开，打开顶部总开关。
@@ -337,7 +333,7 @@ int gg_user_entry(const std::string &input, std::string &output) {
 - 入口应按成功返回 `0`，自定义失败可以返回非 0（例如定位失败 1、参数越界 2、写入失败 4）。包装层会把入口整数作为 ` rc=N` 附在结果文本后面。这是调试用返回码，**不是回滚机制**：已经完成的写入不会因为返回值改变而撤销；也不要只靠 `rc` 判断有没有成功，应检查 `output` 和写入后的读回。
 - 可预期错误用 `if (!api(...)) { output = "...: " + lastError(); return N; }` 处理。未捕获异常会被桥接报告为模块执行失败，正常结果文本可能丢失，不要用异常做日常分支。
 - 入口必须是上面的全局 C++ 签名，不能放进 namespace、加 `static`、改名或省掉 `output` 参数。辅助函数和常量可以放进自己的命名空间；不要给用户代码添加 `extern "C"` 导出或 JNI 符号。
-- 编译器按 C++17 处理一个入口 `.cpp` 和项目 `include/` 下的共享 `.h/.hpp`。不支持的第三方库不要直接依赖；教程只使用标准库和随 SDK 安装的两个头文件。
+- 编译器按 C++17 处理一个入口 `.cpp` 和项目 `include/` 下的共享 `.h/.hpp`。不支持的第三方库不要直接依赖；教程只使用标准库和随 SDK 安装的 `ggtool.h`、`ggmemory.h`、`ggsearch.h`、`ggui.h`（异步搜索另用 `gghost.h`）。
 
 ### 1.2 先用输出把输入看清楚
 
@@ -517,80 +513,86 @@ return 0;
 
 `writeU32` 返回 `true` 只说明这次写入调用报告成功，仍要继续读回比较；它也不是“目标应用以后永远不会再改这个值”的承诺：目标线程仍可能并发覆盖。若你需要“锁定”，只能在周期模块里持续检查/重写并自行处理竞态。
 
-### 2.5 搜索当前值，再做改善搜索
+### 2.5 按当前值搜索：优先用 `gg::memory`
 
-`scanValue32(module, value, matches, limit, writableOnly)` 在**这个模块自己的映射**里扫描 4 字节对齐的 `uint32_t` 精确匹配。默认只扫可写数据段；它不会枚举其他进程，也不是未知值搜索或任意字节模式搜索。
+只知道当前数值、要找唯一目标并修改时，不需要自己写 `scanValue32`、遍历和改善候选、再拼写入样板。工作台的默认整数 Eq 写入配方生成的就是便捷层 `gg::memory`。它由 `ggsearch.h` 提供，`gg` 仍是 `ggtool::script` 的常用别名；搜索 API 版本为 1，与 `ggtool.h` 的脚本 API v2 独立。项目的 `include/` 要有兼容搜索 API v1 的 `ggsearch.h`：保存需要搜索 SDK 的配方会自动补入，已有旧项目保留自己的头文件，不会静默覆盖。旧 `ggtool.h` 的 `findUniqueU32*` 是另一套兼容接口，不提供 `gg::memory`。
+
+最简单的「找唯一整数并修改」完整模块如下，对应 [quick_memory.cpp](../samples/cpp-script-tutorial/quick_memory.cpp)：
 
 ```cpp
+// 教程第 2.5 节：用 gg::memory 找唯一整数并受保护地修改。
+// 仅针对 GGTool 自有 VMP 靶场 libvmpfixture.so；T0 初值为 1121。
 #include <cstdint>
 #include <string>
-#include <vector>
 
-#include "ggmemory.h"
+#include "ggsearch.h"
 
-int gg_user_entry(const std::string &input, std::string &output) {
-    (void)input;
-    using namespace ggtool::memory;
+namespace gg = ggtool::script;
 
-    Module module;
-    if (!findModule("libvmpfixture.so", module) || !module.valid()) {
-        output = "scan-demo: findModule failed: " + lastError();
-        return 1;
-    }
-
-    constexpr std::uint32_t kInitial = 1121u;
-    constexpr std::size_t kLimit = 256;
-    std::vector<std::uintptr_t> hits;
-    if (!scanValue32(module, kInitial, hits, kLimit)) {
-        output = "scan-demo: not found: " + lastError();
-        return 2;
-    }
-    if (hits.size() >= kLimit) {
-        output = "scan-demo: " + std::to_string(hits.size()) + " hits, limit reached; refuse";
-        return 3;
-    }
-
-    // 改善：要求候选地址后面连续两个 u32 分别为 555、79。
-    std::vector<std::uintptr_t> refined;
-    for (std::uintptr_t address : hits) {
-        std::uint32_t next1 = 0;
-        std::uint32_t next2 = 0;
-        if (readU32(address + sizeof(std::uint32_t), next1)
-                && readU32(address + sizeof(std::uint32_t) * 2, next2)
-                && next1 == 555u && next2 == 79u) {
-            refined.push_back(address);
-        }
-    }
-    if (refined.size() != 1) {
-        output = "scan-demo: plain=" + std::to_string(hits.size())
-                + " refined=" + std::to_string(refined.size()) + "; refuse to write";
-        return 4;
-    }
-
-    const std::uintptr_t target = refined.front();
-    std::uint32_t before = 0;
-    if (!readU32(target, before)) {
-        output = "scan-demo: read-before failed: " + lastError();
-        return 5;
-    }
-    if (before != kInitial) {
-        output = "scan-demo: candidate value changed; refuse to write";
-        return 5;
-    }
-    // 确认 target 正确后，才在这里 writeU32 + readU32 校验。
-    output = "scan-demo: unique candidate " + hexString(target);
-    return 0;
+gg::Result run(gg::Context&) {
+    GG_TRY(library, gg::Library::find("libvmpfixture.so"));
+    GG_TRY(change, gg::memory::replaceUnique<std::uint32_t>(library, 1121u, 12648430u));
+    return gg::ok("quick: updated T0 " + std::to_string(change.before)
+                  + " -> " + std::to_string(change.after));
 }
+
+GG_MODULE(run)
 ```
 
-这个片段在自有靶场上普通精确搜索本来就只命中 T0，因此 `hits.size()` 是 1；改善阶段仍会执行，以确认相邻值结构。它的重点是筛选**顺序**：
+在自有靶场初始状态下运行，输出 `quick: updated T0 1121 -> 12648430`，包装层再追加 ` rc=0`，只有 T0 改变。`replaceUnique` 默认只在库的可写映射里按自然对齐找 U32 的 Eq 1121，必须完整扫描且恰好一个命中；之后用实际匹配值复核旧值，写入并读回。再次运行会因 1121 已不存在而返回无候选错误（`rc=21`），不会写入；需要再次练习时让靶场进程恢复到初值，不要把这个 fixture 的专用复位函数带进普通模块。
 
-1. `scanValue32` 返回 `true` 只表示至少有一个命中，**不表示唯一**；同一个库里可能有同值字段、缓存的副本或偶然常量。
-2. 若 `hits.size() == limit`，说明结果可能被截断；即使后续只筛到一个，也不能说全局唯一。保守做法是直接拒绝写入并提高上限、缩小扫描范围或改条件搜索。
-3. 用第二个独立条件（这里是相邻两个 u32 的布局）做改善搜索，再要求恰好一个。0 个和多于 1 个都停止。
-4. 写入前再次核对当前值；写入后读回校验。对很多目标，仅仅 `readU32`/`writeU32` 能成功并不能证明地址就是你以为的字段。
+| 常见需求 | 便捷入口与行为 |
+| --- | --- |
+| 找唯一整数并改掉它 | `gg::memory::replaceUnique<T>(library, expected, next)`。`T` 仅支持 8 种整数映射 `int8_t/uint8_t/int16_t/uint16_t/int32_t/uint32_t/int64_t/uint64_t`；`float/double` 会被编译期拒绝，不能自动改。 |
+| 先拿唯一命中，再读值或按偏移改另一个字段 | `GG_TRY(hit, gg::memory::findUnique<T>(library, value));` 返回 `Found<T>`；`hit.value()` 是匹配时的快照，`hit.address()` 是绝对地址，`hit.read<U>([offset])` 读取，`hit.patch<U>(offset, expected, next)` 复核旧值后写入并读回。`T` 可为 10 种受支持数值类型，`Found::patch` 不限于整数。 |
+| 用多个不同类型字段共同定位结构 | `gg::memory::findGroup<T>(library, {token...})`。`T` 是第一个 token（偏移必须为 0）的类型。构造器有 `eq/ne/lt/le/gt/ge/inRange/outOfRange/bitEq/bitNotEq<T>(offset, ...)`，也可用通用 `token<T>`。 |
 
-`scanValue32` 每次清空 `matches`；`module` 必须有效、`limit > 0`。它在最后一个不足 4 字节的尾部不会越界读取，但映射在扫描期间被目标并发修改时，结果集合仍可能变化。完整、可编译且已做真机验证的「普通搜索 → 改善搜索 → 修改」模板在 [`search_refine_write.cpp`](../app/src/main/assets/cpp_sdk/examples/search_refine_write.cpp)；配套数据见 [`samples/cpp-studio-verification/templates/`](../samples/cpp-studio-verification/templates/README.md)。
+例如，这份靶场的 T0/T1/T2 初值是 U32 `1121/555/79`，可以一次窗口扫描同时检查 `offset 0` 的 U32、`offset 4` 的低 16 位、`offset 8` 的 U32，再由组首地址按字节偏移改 T2。完整模块见 [quick_group_memory.cpp](../samples/cpp-script-tutorial/quick_group_memory.cpp)：
+
+```cpp
+// 教程第 2.5 节：用类型化值组定位 T0，再按偏移读取并修改 T2。
+// 仅针对 GGTool 自有 VMP 靶场 libvmpfixture.so；T0/T1/T2 初值为 1121/555/79。
+#include <cstdint>
+#include <string>
+
+#include "ggsearch.h"
+
+namespace gg = ggtool::script;
+
+gg::Result run(gg::Context&) {
+    GG_TRY(library, gg::Library::find("libvmpfixture.so"));
+    GG_TRY(hit, gg::memory::findGroup<std::uint32_t>(library, {
+        gg::memory::eq<std::uint32_t>(0, 1121u),
+        gg::memory::eq<std::uint16_t>(4, static_cast<std::uint16_t>(555)),
+        gg::memory::eq<std::uint32_t>(8, 79u)
+    }));
+    GG_TRY(oldValue, hit.read<std::uint32_t>(8));
+    GG_TRY(changed, hit.patch<std::uint32_t>(8, oldValue, 777u));
+    return gg::ok("quick: updated T2 " + std::to_string(changed.before)
+                  + " -> " + std::to_string(changed.after));
+}
+
+GG_MODULE(run)
+```
+
+在初始靶场上运行，输出 `quick: updated T2 79 -> 777` 和 `rc=0`，只改 T2；重复运行因值组不再匹配返回 `rc=21`。这里 `hit` 是组首 T0 的 `Found<uint32_t>`，`read<uint32_t>(8)` / `patch<uint32_t>(8, ...)` 的 8 是字节偏移。偏移和字段宽度必须完整落在命中的**同一个可写 region**内：非负、不能地址溢出、不能仅部分越界或跨映射。偏移越界会在访问前返回 `InvalidOffset`，它不是跟随指针的接口。两个教程示例都以靶场初值为前提，是两条独立路线；不要在同一初始状态上先后执行后仍期待第二个成功。
+
+需要调候选起点对齐或限额时，给 `findUnique`、`replaceUnique`、`findGroup` 最后传同一个 `gg::memory::Options`：
+
+```cpp
+namespace gs = ggtool::search;
+
+gg::memory::Options options;
+options.alignment = gs::Alignment::Stride;  // Natural / Byte / Stride
+options.stride = 2;                         // 仅 Stride 使用，按字节，必须为正
+options.limits.maxHits = 4096;
+options.limits.maxBytes = 256ull * 1024 * 1024;
+options.limits.deadline = std::chrono::milliseconds(3000);
+GG_TRY(change, gg::memory::replaceUnique<std::uint32_t>(
+        library, 1121u, 12648430u, options));
+```
+
+便捷搜索始终只搜指定库的可写映射，没有“包含只读映射”选项，也不靠吞掉错误换取方便：不完整（候选上限、字节预算、截止时间、取消或读取失败等）返回 `PartialSession`，零候选返回 `NoCandidate`，多个候选返回 `Multiple`；这些失败都不会自动写入。`replaceUnique` 只对整数 Eq 自动写；需要浮点位型、范围/位比较、模糊/未知值、字节模式、只读枚举或多候选分页时，仍用 `gs::Session` 和 `gghost.h`，语义见 [C++ 内存搜索 API](cpp-memory-search-api.md)。`ggmemory.h::scanValue32` 仍保留给旧代码，但它只是有上限的 U32 浅扫描，达到上限或命中多个都不能证明唯一，新模块不应再手写那套写入条件。和 `Address::patch` 一样，写后读回失败时目标值可能已经改变，错误不是回滚承诺；失败后先读回确认现状。
 
 ### 2.6 指针链：每一步都用库函数读
 
@@ -952,6 +954,9 @@ int gg_user_entry(const std::string &input, std::string &output) {
 | `writeU32` 返回 false | 只读/可执行映射的 `mprotect` 被拒、权限或地址问题；恢复权限失败时写入可能已发生，先读回确认，不要盲目重试 |
 | 写后读回不相等或值很快变回 | 偏移/字段宽度不对、目标应用自己在同一时刻改写，或选到了偶然命中。检查是否写对版本；持续写入只能用周期模块幂等重做，不能阻止目标覆盖 |
 | `scanValue32` 找不到值 | 值在目标扫描时已经变化；库没有该映射；值不在允许的映射权限里。默认仅扫可写映射，可显式试 `writableOnly=false`，但之后仍要验证地址和权限 |
+| `gg::memory` 报没有候选、多个候选或不完整 | 分别对应 `NoCandidate`、`Multiple`、`PartialSession`，三种情况都不会自动写。确认库/初值/对齐没有变化；多个候选要加独立的布局条件，Partial 要减小范围或调高有界预算，不能把部分结果当唯一。 |
+| `Found::read/patch` 报 `InvalidOffset` | 偏移按字节，必须非负且整个字段宽度都落在命中的同一个可写 region 内；地址溢出、跨映射和只读映射都不会被隐式处理。 |
+| `replaceUnique<float>` 编译失败，或便捷搜索找不到只读映射 | 自动写入只开放给 8 种整数；浮点搜索用 `findUnique<float>` 后在确需写入时显式 `Found::patch`。便捷层始终只搜可写映射，只读报告要用 `gs::Session`。 |
 | 扫描命中很多，或不知道选哪个 | 绝不写第一个。加入独立条件（相邻字段布局、第二次搜索、改变目标状态后复扫等），要求唯一；注意 `matches.size() == limit` 是截断信号，应拒绝继续 |
 | 悬浮窗结果以 `…` 结尾 | 显示/日志只保留前 220 个字符并折成一行；把关键输出缩短放前面。`std::cout`/`printf` 不显示在面板上 |
 | 输出末尾 `rc=4` 但界面好像“运行中” | 入口非 0 是自定义返回码，不是异常分类；看 `output` 文本与读回结果。未捕获异常或包装层失败会显示为执行失败 |
@@ -963,6 +968,7 @@ int gg_user_entry(const std::string &input, std::string &output) {
 
 - 这是**当前目标进程内**的 API：`/proc/self/maps`、本进程映射、当前 UID/SELinux 权限。没有 root、ptrace、跨进程附加或绕过反作弊；换一个应用不会自动获得权限。只能对你有权测试的进程和已授权的自有靶场使用。
 - `ggmemory.h` 的旧 `scanValue32` 只做精确 `uint32_t` 扫描；更完整的有界类型/范围/连续筛选由 `ggsearch.h` 提供，但两者仍不是通用 Cheat Engine：不提供跨进程搜索、指针扫描器、自动偏移推导、代码注入或内核驱动。所有候选都需要验证，Partial 不能用于唯一写入。
+- `gg::memory` 的便利以保留安全条件为前提：只查可写映射、必须完整且唯一、旧值复核与写后读回都没有省略；`Options` 只调对齐和有界限额，不增加绕过选项。
 - `ggmemory.h` 的读写会检查映射范围/权限，但这只是内存安全边界，不是业务正确性的证明。错误偏移可以成功读到另一个字段，正确地址也可能因目标重写而变回旧值。
 - 当前自动注入只支持独立 APK 的 `arm64-v8a`；不处理 split/App Bundle。重新签名可能导致目标数据丢失，先在测试副本上做。不要用重新打包的 APK 绕过软件授权或访问授权范围之外的数据。
 - 修改内存、注入和运行任意 `.so` 都有风险；本教程里的默认名称、地址、偏移、数值只用于本仓库自有 VMP fixture。把代码套用到其他目标前，先核对法律授权、库版本、ABI、偏移和权限，并保留只读验证/唯一性检查。
@@ -973,7 +979,7 @@ int gg_user_entry(const std::string &input, std::string &output) {
 - [ ] `ui.valid()` 失败会报错；`ui.legacy()` 时说明没有交互控件，或优雅兼容。
 - [ ] 每个会改变动作的条件使用当前 `values` 快照和明确的事件名/键；权限开关默认 false；数值先范围检查再转换。
 - [ ] 模块名、库版本、符号/偏移、宽度都针对当前目标验证过；不把示例偏移复制到别的版本。
-- [ ] 搜索结果的 `limit` 截断、0 命中、多命中都已拒绝写入；写入前核对了旧值。
+- [ ] 用 `gg::memory` 时只有返回成功才写入，`PartialSession / NoCandidate / Multiple` 均已拒绝；用旧 `scanValue32` 时 `limit` 截断、0 命中、多命中都不写。写入前均核对了旧值。
 - [ ] 每次实际写入都读回比较；失败时保留 `lastError()` 摘要；未把 OFF 当作回滚。
 - [ ] 改完源码重新编译；改完 UI 方案重新注入安装；需要重启目标让新库生效。
 - [ ] 只对自有/已授权目标测试，先记录原值并准备恢复方法。

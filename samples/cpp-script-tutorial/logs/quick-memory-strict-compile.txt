@@ -1,0 +1,8 @@
+2026-12-24 17:31 +08:00; NDK r27.3.13390308
+Android (12470979, based on r522817c) clang version 18.0.3
+Target: aarch64-unknown-linux-android29
+flags: -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -c
+quick_memory.cpp: exit=0
+quick_group_memory.cpp: exit=0
+samples/cpp-authoring/check.ps1: full host + Android29 strict check exit=0
+host milestones: easy memory facade: PASS; SEARCH CORE TESTS PASS

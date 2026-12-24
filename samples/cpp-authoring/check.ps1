@@ -83,7 +83,7 @@ foreach ($test in @('reject_type', 'reject_entry', 'reject_memory_type')) {
     Write-Output "expected compiler rejection: PASS $test"
 }
 if (-not $HostOnly) {
-    $sources = $examples.FullName + $hostCases + @("$tests\mixed.cpp", "$tests\refusal.cpp", "$tutorial\hello.cpp", "$tutorial\ui_memory_demo.cpp")
+    $sources = $examples.FullName + $hostCases + @("$tests\mixed.cpp", "$tests\refusal.cpp", "$tutorial\hello.cpp", "$tutorial\ui_memory_demo.cpp", "$tutorial\quick_memory.cpp", "$tutorial\quick_group_memory.cpp")
     $nm = Join-Path (Split-Path $clang -Parent) 'llvm-nm.exe'
     $sources += (Get-ChildItem -LiteralPath "$sdk\examples" -Filter '*.cpp' | Where-Object Name -ne 'ui_preview.cpp').FullName
     $sources += (Get-ChildItem -LiteralPath "$PSScriptRoot\native" -Filter '*.cpp').FullName
