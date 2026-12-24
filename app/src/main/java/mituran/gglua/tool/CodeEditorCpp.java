@@ -47,6 +47,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry;
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel;
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver;
 import io.github.rosemoe.sora.widget.CodeEditor;
+import mituran.gglua.tool.cppstudio.CppCompletionLanguage;
 
 
 public class CodeEditorCpp extends AppCompatActivity {
@@ -144,7 +145,9 @@ public class CodeEditorCpp extends AppCompatActivity {
             var language = TextMateLanguage.create(
                     languageScopeName, true
             );
-            codeEditor.setEditorLanguage(language);
+            codeEditor.setEditorLanguage(CppCompletionLanguage.forProject(
+                    language, this, new File(dirPath)));
+            CppCompletionLanguage.configureCompletion(codeEditor);
 
         } catch (Exception e) {
             throw new RuntimeException(e);

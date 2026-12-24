@@ -175,7 +175,9 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
         GrammarRegistry.getInstance().loadGrammars("textmate/language.json");
         editor.setColorScheme(TextMateColorScheme.create(registry));
         EditorChrome.theme(editor, theme);
-        editor.setEditorLanguage(TextMateLanguage.create("source.cpp", true));
+        editor.setEditorLanguage(CppCompletionLanguage.forProject(
+                TextMateLanguage.create("source.cpp", true), this, projectDir));
+        CppCompletionLanguage.configureCompletion(editor);
     }
 
     private void wireEditor() {
@@ -357,13 +359,17 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
             final String prefix = token.prefix;
             List<CppApiManifest.Item> candidates = new ArrayList<>();
             for (CppApiManifest.Item item : manifest.items)
-                if (prefix.isEmpty() || item.insert.startsWith(prefix)) candidates.add(item);
+                if ((token.owner.isEmpty() || ownerMatches(token.owner, item))
+                        && (prefix.isEmpty() || completionLeaf(item.insert).regionMatches(true, 0,
+                        prefix, 0, prefix.length()))) candidates.add(item);
             File bindings = new File(projectDir, "include/ggui_bindings.h");
             List<CppApiManifest.Item> bindingItems = new ArrayList<>();
             if (bindings.isFile()) {
                 bindingItems.addAll(CppApiManifest.bindings(CppProject.readText(bindings)));
                 for (CppApiManifest.Item item : bindingItems)
-                    if (prefix.isEmpty() || item.insert.startsWith(prefix)) candidates.add(item);
+                    if ((token.owner.isEmpty() || ownerMatches(token.owner, item))
+                            && (prefix.isEmpty() || completionLeaf(item.insert).regionMatches(true, 0,
+                            prefix, 0, prefix.length()))) candidates.add(item);
             }
             if (candidates.isEmpty()) { toastEditor("没有匹配的补全项"); return; }
             String[] labels = new String[candidates.size()];
@@ -375,8 +381,9 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
                             + bindingItems.size() + " 控件绑定")
                     .setItems(labels, (dialog, index) -> {
                         CppApiManifest.Item item = candidates.get(index);
-                        editor.getText().replace(line, token.start, line, token.end, item.insert);
-                        editor.setSelection(line, token.start + item.insert.length());
+                        String insertion = completionLeaf(item.insert);
+                        editor.getText().replace(line, token.start, line, token.end, insertion);
+                        editor.setSelection(line, token.start + insertion.length());
                         editor.ensureSelectionVisible();
                     }).setNegativeButton("关闭", null).show();
         } catch (Exception failure) {
@@ -386,6 +393,30 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
 
     private void toastEditor(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private static String completionLeaf(String value) {
+        String text = value == null ? "" : value;
+        int generic = text.indexOf('<');
+        if (generic >= 0) text = text.substring(0, generic);
+        int split = Math.max(text.lastIndexOf("::"), Math.max(text.lastIndexOf('.'), text.lastIndexOf("->")));
+        return split < 0 ? text : text.substring(split + (text.startsWith("->", split) ? 2 : 1));
+    }
+
+    private static boolean ownerMatches(String owner, CppApiManifest.Item item) {
+        String label = item == null ? "" : item.label;
+        int generic = label.indexOf('<');
+        String value = generic >= 0 ? label.substring(0, generic) : label;
+        int split = Math.max(value.lastIndexOf("::"), value.lastIndexOf('.'));
+        if (split < 0) {
+            return "ggui_bindings".equals(owner) && item != null
+                    && "ggui_bindings.h".equals(item.header);
+        }
+        String candidateOwner = value.substring(0, split).replaceAll("\\s+", "");
+        String current = owner == null ? "" : owner.replaceAll("\\s+", "");
+        return current.equals(candidateOwner) || current.endsWith("::" + candidateOwner)
+                || (candidateOwner.equals("ggtool::script") && current.equals("gg"))
+                || (candidateOwner.equals("gg") && current.endsWith("ggtool::script"));
     }
 
     private void showUiConsistency() {

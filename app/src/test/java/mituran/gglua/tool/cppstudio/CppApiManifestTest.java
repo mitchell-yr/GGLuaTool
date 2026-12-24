@@ -22,7 +22,18 @@ public class CppApiManifestTest {
         String line = "ggui_bindings::id_ + 3";
         CppCompletionEdit.Token token = CppCompletionEdit.at(line, "ggui_bindings::id_".length());
         assertEquals("id_", token.prefix);
+        assertEquals("ggui_bindings", token.owner);
         assertEquals("ggui_bindings::id_slider + 3", CppCompletionEdit.apply(line, token, "id_slider"));
+    }
+
+    @Test public void completionTokenUnderstandsNamespacesAndEmptyMemberPrefix() {
+        CppCompletionEdit.Token qualified = CppCompletionEdit.at("std::vec", 8);
+        assertEquals("vec", qualified.prefix);
+        assertEquals("std", qualified.owner);
+
+        CppCompletionEdit.Token empty = CppCompletionEdit.at("std::vector::", "std::vector::".length());
+        assertEquals("", empty.prefix);
+        assertEquals("std::vector", empty.owner);
     }
 
     @Test public void bundledManifestMatchesBundledSdkHeader() throws Exception {

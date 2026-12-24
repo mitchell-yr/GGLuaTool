@@ -4,6 +4,8 @@ import android.content.SharedPreferences;
 import android.util.Log;
 import android.widget.Toast;
 
+import java.io.File;
+
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -67,7 +69,7 @@ final class CppEditorSettings {
         GrammarRegistry.getInstance().loadGrammars("textmate/language.json");
         editor.setColorScheme(TextMateColorScheme.create(registry));
         EditorChrome.theme(editor, themeName);
-        editor.setEditorLanguage(TextMateLanguage.create("source.cpp", true));
+        installCppLanguage(activity, editor);
         CppEditorSettings settings = new CppEditorSettings(activity, editor);
         settings.loadEditorSettings();
     }
@@ -154,13 +156,22 @@ final class CppEditorSettings {
             // Spans from the previous palette keep their underline/italic style
             // bits. Re-analysis is required when returning from a dark theme to
             // blueprint; otherwise those old token styles visibly leak through.
-            editor.setEditorLanguage(TextMateLanguage.create("source.cpp", true));
+            installCppLanguage(activity, editor);
             return true;
         } catch (Exception failure) {
             Toast.makeText(activity, "主题切换失败：" + failure.getMessage(), Toast.LENGTH_SHORT).show();
             Log.e("CppEditorTheme", "theme switch failed", failure);
             return false;
         }
+    }
+
+    private static void installCppLanguage(AppCompatActivity activity, CodeEditor editor) {
+        File project = null;
+        String path = activity.getIntent().getStringExtra("project");
+        if (path != null && !path.trim().isEmpty()) project = new File(path);
+        editor.setEditorLanguage(CppCompletionLanguage.forProject(
+                TextMateLanguage.create("source.cpp", true), activity, project));
+        CppCompletionLanguage.configureCompletion(editor);
     }
 
     void showFontSizeDialog() {
