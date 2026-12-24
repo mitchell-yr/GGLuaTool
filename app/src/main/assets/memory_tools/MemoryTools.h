@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <conio.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <thread>
@@ -11,12 +10,14 @@
 #include <string.h>
 #include <stdio.h>
 #include <assert.h>
+#include <stdint.h>
+#include <atomic>
+#include <errno.h>
 
 struct MAPS
 {
 	long int addr;
 	long int taddr;
-	char* value;
 	struct MAPS *next;
 };
 struct RESULT
@@ -44,7 +45,7 @@ typedef long int OFFSET;
 typedef long int ADDRESS;
 typedef char PACKAGENAME;
 typedef unsigned char     uint8;
-typedef unsigned long    uint32;
+typedef uint32_t          uint32;
 enum type{ DWORD, FLOAT, BYTE};
 enum Range
 {
@@ -88,16 +89,18 @@ PFREEZE Pfreeze = NULL;			// 用于存储冻结的数据
 PFREEZE pEnd = NULL;
 PFREEZE pNew = NULL;
 int FreezeCount = 0;			// 冻结数据个数
-int Freeze = 0;					// 开关
+std::atomic<int> Freeze(0);			// 开关（冻结线程会读取）
+int FreezeStarted = 0;			// 是否有可 join 的冻结线程
 int ttt = 0;
 pthread_t pth;
 pthread_t FrT;
 char Fbm[64];					// 包名
 long int delay = 30000;			// 冻结延迟,默认30000us
 int ResCount = 0;				// 结果数量
+TYPE ResultType = DWORD;			// 当前 Res 链表的值类型
 int MemorySearchRange = 0;		// 0为所有
 int SetTextColor(int color);// 设置文本颜色
-int getRoot(char **argv);		// 获取root权限
+int getRoot(char **argv);		// 确认 root 身份（不做自动提权）
 int getPID(char bm[64]);		// 获取pid
 void SetTar(char* pName); 		//设置全局目标进程 必须最先设置，不然此插件不生效
 int SetSearchRange(int type);	// 设置搜索范围
@@ -138,17 +141,17 @@ void MemoryWrite(char *value, long int offset, int type);	// 内存写入
 int MemoryWrite_DWORD(int value, PMAPS pBuff, long int offset);	// 内存写入DWORD
 int MemoryWrite_FLOAT(float value, PMAPS pBuff, long int offset);	// 内存写入FLOAT
 
-// 请使用独立线程
+// 写入全部结果并登记冻结，随后启动冻结线程（不会永久阻塞调用者）
 void MemoryWrite_Fr(char* value, OFFSET offset, TYPE type); //写入并冻结
 int MemoryWrite_DWORD_Fr(int value, PMAPS pBuff, OFFSET offset); //写入整数并冻结
 int MemoryWrite_FLOAT_Fr(float value, PMAPS pBuff, OFFSET offset); //写入单浮点并冻结
 
 
-void GetAddress(long int addr, TYPE type); //读内存
-void ReadAddress(long int addr, TYPE type); // 读内存
+int GetAddress(long int addr, TYPE type); //读内存（返回 DWORD/BYTE 值或 FLOAT 的位模式）
+int ReadAddress(long int addr, TYPE type); // 读内存（GetAddress 别名）
 int GetAddress_DWORD(ADDRESS addr); //读整数
 float GetAddress_FLOAT(ADDRESS addr); //读单浮点
-char GetAddress_BYTE(ADDRESS addr);
+int GetAddress_BYTE(ADDRESS addr);
 PMAPS MemorySearch_BYTE(int value, COUNT * gs, PMAPS pMap);
 PMAPS MemoryOffset_BYTE(int value, OFFSET offset, PMAPS pBuff, COUNT * gs);
 
@@ -185,6 +188,42 @@ int PrintFreezeItems();			// 打印冻结表
 int iPID;						// 读写目标PID
 char* iPackage;					// 读写目标包名
 
+static int mt_open_mem(void)
+{
+	if (iPID <= 0) return -1;
+	char path[64];
+	snprintf(path, sizeof(path), "/proc/%d/mem", iPID);
+	int fd = open(path, O_RDWR);
+	if (fd < 0) fprintf(stderr, "MemoryTools: cannot open %s: %s\n", path, strerror(errno));
+	return fd;
+}
+
+static int mt_read_mem(int fd, void *buffer, size_t length, long int address)
+{
+	unsigned char *p = (unsigned char *)buffer;
+	size_t done = 0;
+	while (done < length)
+	{
+		ssize_t got = pread64(fd, p + done, length - done, (off64_t)(address + (long int)done));
+		if (got <= 0) return -1;
+		done += (size_t)got;
+	}
+	return 0;
+}
+
+static int mt_write_mem(int fd, const void *buffer, size_t length, long int address)
+{
+	const unsigned char *p = (const unsigned char *)buffer;
+	size_t done = 0;
+	while (done < length)
+	{
+		ssize_t put = pwrite64(fd, p + done, length - done, (off64_t)(address + (long int)done));
+		if (put <= 0) return -1;
+		done += (size_t)put;
+	}
+	return 0;
+}
+
 
 int SetTextColor(COLOR color)
 {
@@ -205,40 +244,40 @@ int SetTextColor(COLOR color)
 
 int getRoot(char **argv)
 {
-	char ml[64];
-	sprintf(ml, "chmod 777 ", argv);
-	//sprintf(ml, "su -c %s", argv);
-	system(ml);
-	return 0;
+	(void)argv;
+	if (geteuid() == 0) return 0;
+	fprintf(stderr, "MemoryTools: root is required; start this program through su.\n");
+	return -1;
 }
 
 int getPID(PACKAGENAME * PackageName)
 {
-	DIR *dir = NULL;
+	if (PackageName == NULL || PackageName[0] == '\0') return 0;
+	DIR *dir = opendir("/proc");
+	if (dir == NULL) return 0;
+	int found = 0;
 	struct dirent *ptr = NULL;
-	FILE *fp = NULL;
-	char filepath[1024];
-	char filetext[128];
-	dir = opendir("/proc");
-	if (NULL != dir)
+	while ((ptr = readdir(dir)) != NULL)
 	{
-		while ((ptr = readdir(dir)) != NULL)
+		if (ptr->d_name[0] < '1' || ptr->d_name[0] > '9') continue;
+		char *end = NULL;
+		long pid = strtol(ptr->d_name, &end, 10);
+		if (end == ptr->d_name || *end != '\0' || pid <= 0) continue;
+		char filepath[64];
+		snprintf(filepath, sizeof(filepath), "/proc/%ld/cmdline", pid);
+		FILE *fp = fopen(filepath, "r");
+		if (fp == NULL) continue;
+		char filetext[128] = {0};
+		size_t got = fread(filetext, 1, sizeof(filetext) - 1, fp);
+		fclose(fp);
+		if (got > 0 && strcmp(filetext, PackageName) == 0)
 		{
-			if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0)) continue;
-			if (ptr->d_type != DT_DIR) continue;
-			sprintf(filepath, "/proc/%s/cmdline", ptr->d_name);
-			fp = fopen(filepath, "r");
-			if (NULL != fp)
-			{
-				fgets(filetext, sizeof(filetext), fp);
-				if (strcmp(filetext, PackageName) == 0){ break;}
-				fclose(fp);
-			}
+			found = (int)pid;
+			break;
 		}
 	}
-	if (readdir(dir) == NULL){ return 0;}
 	closedir(dir);
-	return atoi(ptr->d_name);
+	return found;
 }
 
 int SetSearchRange(TYPE type)
@@ -297,7 +336,7 @@ PMAPS readmaps_all()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -349,7 +388,7 @@ PMAPS readmaps_bad()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -401,7 +440,7 @@ PMAPS readmaps_c_alloc()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -453,7 +492,7 @@ PMAPS readmaps_c_bss()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -505,7 +544,7 @@ PMAPS readmaps_c_data()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -542,7 +581,7 @@ PMAPS readmaps_c_data()
 	fclose(fp);					// 关闭文件指针
 	return pHead;
 }
-int hunxiao(char* t){return 0;}
+int hunxiao(char* t){(void)t;return 0;}
 PMAPS readmaps_c_heap()
 {
 	PMAPS pHead = NULL;
@@ -557,7 +596,7 @@ PMAPS readmaps_c_heap()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -609,7 +648,7 @@ PMAPS readmaps_java_heap()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -661,7 +700,7 @@ PMAPS readmaps_a_anonmyous()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -713,7 +752,7 @@ PMAPS readmaps_code_system()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -765,7 +804,7 @@ PMAPS readmaps_stack()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -817,7 +856,7 @@ PMAPS readmaps_ashmem()
 	if (fp == NULL)
 	{
 		puts("内存分析错误");
-		return NULL;
+		free(pNew); return NULL;
 	}
 	while (!feof(fp))
 	{
@@ -860,32 +899,57 @@ void Print()
 {
 	PMAPS temp = Res;
 	int i;
-	for (i = 0; i < ResCount; i++)
+	for (i = 0; i < ResCount && temp != NULL; i++)
 	{
-		printf("No.%d Address: 0x%lX, Value: %d\n", i,temp->addr, temp->value);
+		if (ResultType == FLOAT)
+			printf("No.%d Address: 0x%lX, Value: %g\n", i, temp->addr, GetAddress_FLOAT((ADDRESS)temp->addr));
+		else if (ResultType == BYTE)
+			printf("No.%d Address: 0x%lX, Value: %u\n", i, temp->addr,
+				(unsigned int)(unsigned char)GetAddress_BYTE((ADDRESS)temp->addr));
+		else
+			printf("No.%d Address: 0x%lX, Value: %u\n", i, temp->addr,
+				(unsigned int)GetAddress_DWORD((ADDRESS)temp->addr));
 		temp = temp->next;		// 指向下一个节点
 	}
 }
 void Next()
 {
+	if (Res != NULL)
+	{
+		PMAPS old = Res;
 		Res = Res->next;
+		free(old);
+		if (ResCount > 0) ResCount -= 1;
+	}
 }
 
 void ClearResults()				// 清空
 {
-	PMAPS pHead = Res;
-	PMAPS pTemp = pHead;
-	int i;
-	for (i = 0; i < ResCount; i++)
+	PMAPS pTemp = Res;
+	while (pTemp != NULL)
 	{
-		pTemp = pHead;
-		pHead = pHead->next;
+		PMAPS pNext = pTemp->next;
 		free(pTemp);
+		pTemp = pNext;
+	}
+	Res = NULL;
+	ResCount = 0;
+}
+
+void ClearMaps(PMAPS pMap)			// 清空 maps 链表
+{
+	while (pMap != NULL)
+	{
+		PMAPS pNext = pMap->next;
+		free(pMap);
+		pMap = pNext;
 	}
 }
 
 void BaseAddressSearch(char *value, COUNT * gs, TYPE type, ADDRESS BaseAddr)
 {
+	if (gs == NULL) return;
+	*gs = 0;
 	PMAPS pHead = NULL;
 	PMAPS pMap = NULL;
 	switch (MemorySearchRange)
@@ -915,13 +979,17 @@ void BaseAddressSearch(char *value, COUNT * gs, TYPE type, ADDRESS BaseAddr)
 	case FLOAT: pHead = BaseAddressSearch_FLOAT(atof(value), gs, BaseAddr, pMap); break;
 	default: printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
+	ClearMaps(pMap);
 	if (pHead == NULL)
 	{
-		puts("search error");
+		ClearResults();
+		ResultType = type;
 		return (void)0;
 	}
+	ClearResults();
 	ResCount = *gs;
 	Res = pHead;				// Res指针指向链表
+	ResultType = type;
 }
 
 PMAPS BaseAddressSearch_DWORD(int value, COUNT * gs, ADDRESS BaseAddr, PMAPS pMap)
@@ -937,9 +1005,10 @@ PMAPS BaseAddressSearch_DWORD(int value, COUNT * gs, ADDRESS BaseAddr, PMAPS pMa
 	int handle;
 	char lj[64];
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
-	void *BUF[8];
+	int readValue = 0;
 	PMAPS pTemp = pMap;
 	while (pTemp != NULL)
 	{
@@ -947,8 +1016,7 @@ PMAPS BaseAddressSearch_DWORD(int value, COUNT * gs, ADDRESS BaseAddr, PMAPS pMa
 		for (int j = 0; j < c; j++)
 		{
 			ADDR = pTemp->addr + j * 4096 + BaseAddr;
-			pread64(handle, BUF, 8, ADDR);
-			if (*(int *)&BUF[0] == value)
+			if (mt_read_mem(handle, &readValue, sizeof(readValue), ADDR) == 0 && readValue == value)
 			{
 				iCount++;
 				*gs += 1;
@@ -972,8 +1040,9 @@ PMAPS BaseAddressSearch_DWORD(int value, COUNT * gs, ADDRESS BaseAddr, PMAPS pMa
 		}
 		pTemp = pTemp->next;
 	}
+	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 PMAPS BaseAddressSearch_FLOAT(float value, COUNT * gs, ADDRESS BaseAddr, PMAPS pMap)
@@ -988,9 +1057,10 @@ PMAPS BaseAddressSearch_FLOAT(float value, COUNT * gs, ADDRESS BaseAddr, PMAPS p
 	int iCount = 0;
 	char lj[64];
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
-	void *BUF[8];
+	float readValue = 0;
 	PMAPS pTemp = pMap;
 	while (pTemp != NULL)
 	{
@@ -998,8 +1068,7 @@ PMAPS BaseAddressSearch_FLOAT(float value, COUNT * gs, ADDRESS BaseAddr, PMAPS p
 		for (int j = 0; j < c; j++)
 		{
 			ADDR = pTemp->addr + j * 4096 + BaseAddr;
-			pread64(handle, BUF, 8, ADDR);
-			if (*(float *)&BUF[0] == value)
+			if (mt_read_mem(handle, &readValue, sizeof(readValue), ADDR) == 0 && readValue == value)
 			{
 				iCount++;
 				*gs += 1;
@@ -1023,12 +1092,15 @@ PMAPS BaseAddressSearch_FLOAT(float value, COUNT * gs, ADDRESS BaseAddr, PMAPS p
 		}
 		pTemp = pTemp->next;
 	}
+	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 void RangeMemorySearch(char *from_value, char *to_value, COUNT * gs, TYPE type)	// 范围搜索
 {
+	if (gs == NULL) return;
+	*gs = 0;
 	PMAPS pHead = NULL;
 	PMAPS pMap = NULL;
 	switch (MemorySearchRange)
@@ -1055,25 +1127,35 @@ void RangeMemorySearch(char *from_value, char *to_value, COUNT * gs, TYPE type)	
 	switch (type)
 	{
 	case DWORD:
+	{
 		if (atoi(from_value) > atoi(to_value))
 			pHead = RangeMemorySearch_DWORD(atoi(to_value), atoi(from_value), gs, pMap);
 		else
-			pHead = RangeMemorySearch_DWORD(atoi(from_value), atoi(to_value), gs, pMap); break;
+			pHead = RangeMemorySearch_DWORD(atoi(from_value), atoi(to_value), gs, pMap);
+		break;
+	}
 	case FLOAT:
+	{
 		if (atof(from_value) > atof(to_value))
 			pHead = RangeMemorySearch_FLOAT(atof(to_value), atof(from_value), gs, pMap);
 		else
-			pHead = RangeMemorySearch_FLOAT(atof(from_value), atof(to_value), gs, pMap); break;
+			pHead = RangeMemorySearch_FLOAT(atof(from_value), atof(to_value), gs, pMap);
+		break;
+	}
 	default:
 		printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
+	ClearMaps(pMap);
 	if (pHead == NULL)
 	{
-		puts("RangeSearch Error");
+		ClearResults();
+		ResultType = type;
 		return (void)0;
 	}
+	ClearResults();
 	ResCount = *gs;
 	Res = pHead;				// Res指针指向链表
+	ResultType = type;
 }
 
 PMAPS RangeMemorySearch_DWORD(int from_value, int to_value, COUNT * gs, PMAPS pMap)	// DWORD
@@ -1093,14 +1175,15 @@ PMAPS RangeMemorySearch_DWORD(int from_value, int to_value, COUNT * gs, PMAPS pM
 	int buff[1024] = { 0 };		// 缓冲区
 	memset(buff, 0, 4);
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
 	while (pTemp != NULL)		// 读取maps里面的地��
 	{
 		c = (pTemp->taddr - pTemp->addr) / 4096;
 		for (int j = 0; j < c; j++)
 		{
-			pread64(handle, buff, 0x1000, pTemp->addr + j * 4096);
+			if (mt_read_mem(handle, buff, sizeof(buff), pTemp->addr + j * 4096) != 0) continue;
 			for (int i = 0; i < 1024; i++)
 			{
 				if (buff[i] >= from_value && buff[i] <= to_value)	// 判断值是否在这两者之间
@@ -1129,7 +1212,7 @@ PMAPS RangeMemorySearch_DWORD(int from_value, int to_value, COUNT * gs, PMAPS pM
 	}
 	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 PMAPS RangeMemorySearch_FLOAT(float from_value, float to_value, COUNT * gs, PMAPS pMap)	// FLOAT
@@ -1148,14 +1231,15 @@ PMAPS RangeMemorySearch_FLOAT(float from_value, float to_value, COUNT * gs, PMAP
 	char lj[64];				// 路径
 	float buff[1024] = { 0 };	// 缓冲区
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
-	while (pTemp->next != NULL)
+	while (pTemp != NULL)
 	{
 		c = (pTemp->taddr - pTemp->addr) / 4096;
 		for (int j = 0; j < c; j += 1)
 		{
-			pread64(handle, buff, 0x1000, pTemp->addr + (j * 4096));
+			if (mt_read_mem(handle, buff, sizeof(buff), pTemp->addr + (j * 4096)) != 0) continue;
 			for (int i = 0; i < 1024; i += 1)
 			{
 				if (buff[i] >= from_value && buff[i] <= to_value)	// 判断。。。
@@ -1187,11 +1271,13 @@ PMAPS RangeMemorySearch_FLOAT(float from_value, float to_value, COUNT * gs, PMAP
 	}
 	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 void MemorySearch(char *value, int *gs, TYPE type)
 {
+	if (gs == NULL) return;
+	*gs = 0;
 	PMAPS pHead = NULL;
 	PMAPS pMap = NULL;
 	switch (MemorySearchRange)
@@ -1221,13 +1307,17 @@ void MemorySearch(char *value, int *gs, TYPE type)
 	case BYTE: pHead = MemorySearch_BYTE(atoi(value), gs, pMap); break;
 	default: printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
+	ClearMaps(pMap);
 	if (pHead == NULL)
 	{
-		puts("search error");
+		ClearResults();
+		ResultType = type;
 		return (void)0;
 	}
+	ClearResults();
 	ResCount = *gs;
 	Res = pHead;				// Res指针指向链表
+	ResultType = type;
 }
 
 PMAPS MemorySearch_DWORD(int value, COUNT * gs, PMAPS pMap)
@@ -1247,14 +1337,15 @@ PMAPS MemorySearch_DWORD(int value, COUNT * gs, PMAPS pMap)
 	int buff[1024] = { 0 };		// 缓冲区
 	memset(buff, 0, 4);
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
 	while (pTemp != NULL)		// 读取maps里面的地址
 	{
 		c = (pTemp->taddr - pTemp->addr) / 4096;
 		for (int j = 0; j < c; j++)
 		{
-			pread64(handle, buff, 0x1000, pTemp->addr + j * 4096);
+			if (mt_read_mem(handle, buff, sizeof(buff), pTemp->addr + j * 4096) != 0) continue;
 			for (int i = 0; i < 1024; i++)
 			{
 				if (buff[i] == value)
@@ -1284,7 +1375,7 @@ PMAPS MemorySearch_DWORD(int value, COUNT * gs, PMAPS pMap)
 	}
 	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 PMAPS MemorySearch_FLOAT(float value, COUNT * gs, PMAPS pMap)
@@ -1303,14 +1394,15 @@ PMAPS MemorySearch_FLOAT(float value, COUNT * gs, PMAPS pMap)
 	char lj[64];				// 路径
 	float buff[1024] = { 0 };	// 缓冲区
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
-	while (pTemp->next != NULL)
+	while (pTemp != NULL)
 	{
 		c = (pTemp->taddr - pTemp->addr) / 4096;
 		for (int j = 0; j < c; j += 1)
 		{
-			pread64(handle, buff, 0x1000, pTemp->addr + (j * 4096));
+			if (mt_read_mem(handle, buff, sizeof(buff), pTemp->addr + (j * 4096)) != 0) continue;
 			for (int i = 0; i < 1024; i += 1)
 			{
 				if (buff[i] == value)
@@ -1342,15 +1434,13 @@ PMAPS MemorySearch_FLOAT(float value, COUNT * gs, PMAPS pMap)
 	}
 	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 PMAPS MemorySearch_BYTE(int value, COUNT * gs, PMAPS pMap)
 {
-	
 	*gs = 0;
-	PMAPS pTemp = NULL;
-	pTemp = pMap;
+	PMAPS pTemp = pMap;
 	PMAPS n, e;
 	e = n = (PMAPS) malloc(LEN);
 	PMAPS pBuff;
@@ -1359,30 +1449,41 @@ PMAPS MemorySearch_BYTE(int value, COUNT * gs, PMAPS pMap)
 	int iCount = 0;				// 链表长度
 	int c;
 	char lj[64];	// 路径
-	int buff[1024] = { 0 };	// 缓冲区
+	unsigned char buff[4096];	// 单字节搜索必须按 4096 个字节扫描
 	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);	// 打开mem文件
+	handle = mt_open_mem();
+	if (handle < 0) { free(n); return NULL; }
 	lseek(handle, 0, SEEK_SET);
-	while (pTemp->next != NULL)
+	while (pTemp != NULL)
 	{
 		c = (pTemp->taddr - pTemp->addr) / 4096;
 		for (int j = 0; j < c; j += 1)
 		{
-			pread64(handle, buff, 0x1000, pTemp->addr + (j * 4096));
-			for (int i = 0; i < 1024; i += 1)
+			if (mt_read_mem(handle, buff, sizeof(buff), pTemp->addr + (j * 4096)) != 0) continue;
+			for (int i = 0; i < (int)sizeof(buff); i += 1)
 			{
-				if (buff[i] == value) { iCount++; *gs += 1; ResCount += 1; n->addr = (pTemp->addr) + (j * 4096) + (i * 4); if (iCount == 1) { n->next = NULL; e = n; pBuff = n; } else { n->next = NULL; e->next = n; e = n; } n = (PMAPS) malloc(LEN); }
+				if ((int)buff[i] == value)
+				{
+					iCount++;
+					*gs += 1;
+					n->addr = (pTemp->addr) + (j * 4096) + i;
+					if (iCount == 1) { n->next = NULL; e = n; pBuff = n; }
+					else { n->next = NULL; e->next = n; e = n; }
+					n = (PMAPS) malloc(LEN);
+				}
 			}
 		}
 		pTemp = pTemp->next;
 	}
 	free(n);
 	close(handle);
-	return pBuff;
+	return iCount > 0 ? pBuff : NULL;
 }
 
 void MemoryOffset(char *value, OFFSET offset, COUNT * gs, TYPE type)
 {
+	if (gs == NULL) return;
+	*gs = 0;
 	PMAPS pHead = NULL;
 	switch (type)
 	{
@@ -1393,303 +1494,164 @@ void MemoryOffset(char *value, OFFSET offset, COUNT * gs, TYPE type)
 	}
 	if (pHead == NULL)
 	{
-		puts("offset error");
+		ClearResults();
+		ResultType = type;
 		return (void)0;
 	}
-	ResCount = *gs;				// 全局个数
-	ClearResults();				// 清空存储的数据(释放空间)
+	ClearResults();				// 先按旧数量释放旧结果
 	Res = pHead;				// 指向新搜索到的空间
+	ResCount = *gs;				// 全局个数
+	ResultType = type;
 }
 
 PMAPS MemoryOffset_DWORD(int value, OFFSET offset, PMAPS pBuff, COUNT * gs)	// 搜索偏移
 {
-	
-	*gs = 0;					// 初始个数为0
-	PMAPS pEnd = NULL;
-	PMAPS pNew = NULL;
-	PMAPS pTemp = pBuff;
-	PMAPS BUFF = NULL;
-	pEnd = pNew = (PMAPS) malloc(LEN);
-	BUFF = pNew;
-	int iCount = 0, handle;		// 个数与句柄
-	char lj[64];				// 路径
-	long int all;				// 总和
-	int *buf = (int *)malloc(sizeof(int));	// 缓冲区
-	int jg;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (pTemp != NULL)
+	*gs = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return NULL;
+	PMAPS pHead = NULL, pEnd = NULL;
+	for (PMAPS pTemp = pBuff; pTemp != NULL; pTemp = pTemp->next)
 	{
-		all = pTemp->addr + offset;
-		pread64(handle, buf, 4, all);
-		jg = *buf;
-		if (jg == value)
-		{
-			iCount++;
-			*gs += 1;
-			pNew->addr = pTemp->addr;
-			if (iCount == 1)
-			{
-				pNew->next = NULL;
-				pEnd = pNew;
-				BUFF = pNew;
-			}
-			else
-			{
-				pNew->next = NULL;
-				pEnd->next = pNew;
-				pEnd = pNew;
-			}
-			pNew = (PMAPS) malloc(LEN);
-			if (ResCount == 1)
-			{
-				free(pNew);
-				close(handle);
-				return BUFF;
-			}
-		}
-		/* else { printf("jg:%d,value:%d\n",jg,value); } */
-		pTemp = pTemp->next;	// 指向下一个节点读取数据
+		int jg = 0;
+		if (mt_read_mem(handle, &jg, sizeof(jg), pTemp->addr + offset) != 0 || jg != value) continue;
+		PMAPS node = (PMAPS)malloc(LEN);
+		if (node == NULL) break;
+		node->addr = pTemp->addr;
+		node->next = NULL;
+		if (pHead == NULL) pHead = node; else pEnd->next = node;
+		pEnd = node;
+		*gs += 1;
 	}
-	free(pNew);
 	close(handle);
-	return BUFF;
+	return pHead;
 }
 
 PMAPS MemoryOffset_FLOAT(float value, OFFSET offset, PMAPS pBuff, COUNT * gs)	// 搜索偏移
 {
-	
-	*gs = 0;					// 初始个数为0
-	PMAPS pEnd = NULL;
-	PMAPS pNew = NULL;
-	PMAPS pTemp = pBuff;
-	PMAPS BUFF = NULL;
-	pEnd = pNew = (PMAPS) malloc(LEN);
-	BUFF = pNew;
-	int iCount = 0, handle;		// 个数与句柄
-	char lj[64];				// 路径
-	long int all;				// 总和
-	float *buf = (float *)malloc(sizeof(float));	// 缓冲区
-	// int buf[16]; //出现异常使用
-	float jg;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (pTemp != NULL)
+	*gs = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return NULL;
+	PMAPS pHead = NULL, pEnd = NULL;
+	for (PMAPS pTemp = pBuff; pTemp != NULL; pTemp = pTemp->next)
 	{
-		all = pTemp->addr + offset;	// 偏移后的地址
-		pread64(handle, buf, 4, all);
-		jg = *buf;
-		if (jg == value)
-		{
-			iCount++;
-			*gs += 1;
-			// printf("偏移成功,addr:%lx\n",all);
-			pNew->addr = pTemp->addr;
-			if (iCount == 1)
-			{
-				pNew->next = NULL;
-				pEnd = pNew;
-				BUFF = pNew;
-			}
-			else
-			{
-				pNew->next = NULL;
-				pEnd->next = pNew;
-				pEnd = pNew;
-			}
-			pNew = (PMAPS) malloc(LEN);
-			if (ResCount == 1)
-			{
-				free(pNew);
-				close(handle);
-				return BUFF;
-			}
-		}
-		/* else { printf("jg:%e,value:%e\n",jg,value); } */
-		pTemp = pTemp->next;	// 指向下一个节点读取数据
+		float jg = 0;
+		if (mt_read_mem(handle, &jg, sizeof(jg), pTemp->addr + offset) != 0 || jg != value) continue;
+		PMAPS node = (PMAPS)malloc(LEN);
+		if (node == NULL) break;
+		node->addr = pTemp->addr;
+		node->next = NULL;
+		if (pHead == NULL) pHead = node; else pEnd->next = node;
+		pEnd = node;
+		*gs += 1;
 	}
-	free(pNew);
 	close(handle);
-	return BUFF;
+	return pHead;
 }
 
 PMAPS MemoryOffset_BYTE(int value, OFFSET offset, PMAPS pBuff, COUNT * gs)	// 搜索偏移
 {
-	
-	*gs = 0;					// 初始个数为0
-	PMAPS pEnd = NULL;
-	PMAPS pNew = NULL;
-	PMAPS pTemp = pBuff;
-	PMAPS BUFF = NULL;
-	pEnd = pNew = (PMAPS) malloc(LEN);
-	BUFF = pNew;
-	int iCount = 0, handle;		// 个数与句柄
-	char lj[64];				// 路径
-	long int all;				// 总和
-	int* buf = (int*)malloc(2);	// 缓冲区
-	// int buf[16]; //出现异常使用
-	int jg;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (pTemp != NULL)
+	*gs = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return NULL;
+	PMAPS pHead = NULL, pEnd = NULL;
+	for (PMAPS pTemp = pBuff; pTemp != NULL; pTemp = pTemp->next)
 	{
-		all = pTemp->addr + offset;	// 偏移后的地址
-		pread64(handle, buf, 2, all);
-		jg = *buf;
-		if (jg == value)
-		{
-			iCount++; *gs += 1; pNew->addr = pTemp->addr; if (iCount == 1) { pNew->next = NULL; pEnd = pNew; BUFF = pNew; } else { pNew->next = NULL; pEnd->next = pNew; pEnd = pNew; } pNew = (PMAPS) malloc(LEN); if (ResCount == 1) { free(pNew); close(handle); return BUFF; }
-		}
-		pTemp = pTemp->next;
+		unsigned char jg = 0;
+		if (mt_read_mem(handle, &jg, sizeof(jg), pTemp->addr + offset) != 0 || (int)jg != value) continue;
+		PMAPS node = (PMAPS)malloc(LEN);
+		if (node == NULL) break;
+		node->addr = pTemp->addr;
+		node->next = NULL;
+		if (pHead == NULL) pHead = node; else pEnd->next = node;
+		pEnd = node;
+		*gs += 1;
 	}
-	free(pNew);
 	close(handle);
-	return BUFF;
+	return pHead;
 }
 
 void RangeMemoryOffset(char *from_value, char *to_value, OFFSET offset, COUNT * gs, TYPE type)	// 范围偏移
 {
+	if (gs == NULL) return;
+	*gs = 0;
 	PMAPS pHead = NULL;
 	switch (type)
 	{
 	case DWORD:
+	{
 		if (atoi(from_value) > atoi(to_value))
 			pHead = RangeMemoryOffset_DWORD(atoi(to_value), atoi(from_value), offset, Res, gs);
 		else
-			pHead = RangeMemoryOffset_DWORD(atoi(from_value), atoi(to_value), offset, Res, gs); break;
+			pHead = RangeMemoryOffset_DWORD(atoi(from_value), atoi(to_value), offset, Res, gs);
+		break;
+	}
 	case FLOAT:
+	{
 		if (atof(from_value) > atof(to_value))
 			pHead = RangeMemoryOffset_FLOAT(atof(to_value), atof(from_value), offset, Res, gs);
 		else
-			pHead = RangeMemoryOffset_FLOAT(atof(from_value), atof(to_value), offset, Res, gs); break;
+			pHead = RangeMemoryOffset_FLOAT(atof(from_value), atof(to_value), offset, Res, gs);
+		break;
+	}
 	default:
 		printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
 	if (pHead == NULL)
 	{
-		puts("RangeOffset error");
+		ClearResults();
+		ResultType = type;
 		return (void)0;
 	}
-	ResCount = *gs;				// 全局个数
-	ClearResults();				// 清空��储的数据(释放空间)
+	ClearResults();				// 先按旧数量释放旧结果
 	Res = pHead;				// 指向新搜索到的空间
+	ResCount = *gs;				// 全局个数
+	ResultType = type;
 }
 
 PMAPS RangeMemoryOffset_DWORD(int from_value, int to_value, OFFSET offset, PMAPS pBuff, COUNT * gs)	// 搜索偏移DWORD
 {
-	
-	*gs = 0;					// 初始个数为0
-	PMAPS pEnd = NULL;
-	PMAPS pNew = NULL;
-	PMAPS pTemp = pBuff;
-	PMAPS BUFF = NULL;
-	pEnd = pNew = (PMAPS) malloc(LEN);
-	BUFF = pNew;
-	int iCount = 0, handle;		// 个数与句柄
-	char lj[64];				// 路径
-	long int all;				// 总和
-	int *buf = (int *)malloc(sizeof(int));	// 缓冲区
-	int jg;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (pTemp != NULL)
+	*gs = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return NULL;
+	PMAPS pHead = NULL, pEnd = NULL;
+	for (PMAPS pTemp = pBuff; pTemp != NULL; pTemp = pTemp->next)
 	{
-		all = pTemp->addr + offset;
-		pread64(handle, buf, 4, all);
-		jg = *buf;
-		if (jg >= from_value && jg <= to_value)
-		{
-			iCount++;
-			*gs += 1;
-			pNew->addr = pTemp->addr;
-			if (iCount == 1)
-			{
-				pNew->next = NULL;
-				pEnd = pNew;
-				BUFF = pNew;
-			}
-			else
-			{
-				pNew->next = NULL;
-				pEnd->next = pNew;
-				pEnd = pNew;
-			}
-			pNew = (PMAPS) malloc(LEN);
-			if (ResCount == 1)
-			{
-				free(pNew);
-				close(handle);
-				return BUFF;
-			}
-		}
-		/* else { printf("jg:%d,value:%d\n",jg,value); } */
-		pTemp = pTemp->next;	// 指向下一个节点读取数据
+		int jg = 0;
+		if (mt_read_mem(handle, &jg, sizeof(jg), pTemp->addr + offset) != 0
+			|| jg < from_value || jg > to_value) continue;
+		PMAPS node = (PMAPS)malloc(LEN);
+		if (node == NULL) break;
+		node->addr = pTemp->addr;
+		node->next = NULL;
+		if (pHead == NULL) pHead = node; else pEnd->next = node;
+		pEnd = node;
+		*gs += 1;
 	}
-	free(pNew);
 	close(handle);
-	return BUFF;
+	return pHead;
 }
 
 PMAPS RangeMemoryOffset_FLOAT(float from_value, float to_value, OFFSET offset, PMAPS pBuff, COUNT * gs)	// 搜索偏移FLOAT
 {
-	
-	*gs = 0;					// 初始个数为0
-	PMAPS pEnd = NULL;
-	PMAPS pNew = NULL;
-	PMAPS pTemp = pBuff;
-	PMAPS BUFF = NULL;
-	pEnd = pNew = (PMAPS) malloc(LEN);
-	BUFF = pNew;
-	int iCount = 0, handle;		// 个数与句柄
-	char lj[64];				// 路径
-	long int all;				// 总和
-	float *buf = (float *)malloc(sizeof(float));	// 缓冲区
-	// int buf[16]; //出现异常使用
-	float jg;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (pTemp != NULL)
+	*gs = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return NULL;
+	PMAPS pHead = NULL, pEnd = NULL;
+	for (PMAPS pTemp = pBuff; pTemp != NULL; pTemp = pTemp->next)
 	{
-		all = pTemp->addr + offset;	// 偏移后的地址
-		pread64(handle, buf, 4, all);
-		jg = *buf;
-		if (jg >= from_value && jg <= to_value)
-		{
-			iCount++;
-			*gs += 1;
-			// printf("偏移成功,addr:%lx\n",all);
-			pNew->addr = pTemp->addr;
-			if (iCount == 1)
-			{
-				pNew->next = NULL;
-				pEnd = pNew;
-				BUFF = pNew;
-			}
-			else
-			{
-				pNew->next = NULL;
-				pEnd->next = pNew;
-				pEnd = pNew;
-			}
-			pNew = (PMAPS) malloc(LEN);
-			if (ResCount == 1)
-			{
-				free(pNew);
-				close(handle);
-				return BUFF;
-			}
-		}
-		/* else { printf("jg:%e,value:%e\n",jg,value); } */
-		pTemp = pTemp->next;	// 指向下一个节点读取数据
+		float jg = 0;
+		if (mt_read_mem(handle, &jg, sizeof(jg), pTemp->addr + offset) != 0
+			|| jg < from_value || jg > to_value) continue;
+		PMAPS node = (PMAPS)malloc(LEN);
+		if (node == NULL) break;
+		node->addr = pTemp->addr;
+		node->next = NULL;
+		if (pHead == NULL) pHead = node; else pEnd->next = node;
+		pEnd = node;
+		*gs += 1;
 	}
-	free(pNew);
 	close(handle);
-	return BUFF;
+	return pHead;
 }
 
 uint32 base64_encode(const uint8 *text, uint32 text_len, uint8 *encode)
@@ -1759,14 +1721,34 @@ uint32 base64_decode(const uint8 *code, uint32 code_len, uint8 *plain)
 
 char * Base64_Dec(char* input)
 {
-	char *b;
-	uint8 *text = (uint8 *) input;
-	uint32 text_len = (uint32) strlen((char *)text);
-	uint8 buffer[1024], buffer2[4096];
-	uint32 size = base64_decode(text, text_len, buffer);
-	buffer[size] = 0;
-	sprintf(b,"%s", buffer);
-	//printf("%s",b);
+	if (input == NULL) return NULL;
+	size_t text_len = strlen(input);
+	if (text_len == 0 || text_len % 4 != 0) return NULL;
+	size_t padding = input[text_len - 1] == '=' ? 1 : 0;
+	if (padding && input[text_len - 2] == '=') padding = 2;
+	if (text_len <= padding) return NULL;
+	for (size_t i = 0; i < text_len; i++)
+	{
+		if (i >= text_len - padding)
+		{
+			if (input[i] != '=') return NULL;
+		}
+		else if (reverse_map[(unsigned char)input[i]] >= 64)
+		{
+			return NULL;
+		}
+	}
+	uint8 *text = (uint8 *)input;
+	uint8 *buffer = (uint8 *)malloc(text_len / 4 * 3 + 1);
+	if (buffer == NULL) return NULL;
+	uint32 size = base64_decode(text, (uint32)text_len, buffer);
+	char *b = (char *)malloc((size_t)size + 1);
+	if (b != NULL)
+	{
+		memcpy(b, buffer, size);
+		b[size] = '\0';
+	}
+	free(buffer);
 	return b;
 }
 
@@ -1782,44 +1764,26 @@ void MemoryWrite(char *value, OFFSET offset, TYPE type)
 
 int MemoryWrite_DWORD(int value, PMAPS pBuff, OFFSET offset)
 {
-	
-	PMAPS pTemp = NULL;
-	char lj[64];
-	int handle;
-	pTemp = pBuff;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	int i;
-	for (i = 0; i < ResCount; i++)
-	{
-		pwrite64(handle, &value, 4, pTemp->addr + offset);
-		if (pTemp->next != NULL)
-			pTemp = pTemp->next;
-	}
+	int handle = mt_open_mem();
+	if (handle < 0) return -1;
+	int result = 0;
+	PMAPS pTemp = pBuff;
+	for (int i = 0; i < ResCount && pTemp != NULL; i++, pTemp = pTemp->next)
+		if (mt_write_mem(handle, &value, sizeof(value), pTemp->addr + offset) != 0) { result = -1; break; }
 	close(handle);
-	return 0;
+	return result;
 }
 
 int MemoryWrite_FLOAT(float value, PMAPS pBuff, OFFSET offset)
 {
-	
-	PMAPS pTemp = NULL;
-	char lj[64];
-	int handle;
-	pTemp = pBuff;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	int i;
-	for (i = 0; i < ResCount; i++)
-	{
-		pwrite64(handle, &value, 4, pTemp->addr + offset);
-		if (pTemp->next != NULL)
-			pTemp = pTemp->next;
-	}
+	int handle = mt_open_mem();
+	if (handle < 0) return -1;
+	int result = 0;
+	PMAPS pTemp = pBuff;
+	for (int i = 0; i < ResCount && pTemp != NULL; i++, pTemp = pTemp->next)
+		if (mt_write_mem(handle, &value, sizeof(value), pTemp->addr + offset) != 0) { result = -1; break; }
 	close(handle);
-	return 0;
+	return result;
 }
 
 void MemoryWrite_Fr(char *value, OFFSET offset, TYPE type)
@@ -1837,157 +1801,121 @@ void MemoryWrite_Fr(char *value, OFFSET offset, TYPE type)
 
 int MemoryWrite_DWORD_Fr(int value, PMAPS pBuff, OFFSET offset)
 {
-	
-	char lj[64];
-	int handle;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (true)
-	{
-		PMAPS pTemp = NULL;
-		pTemp = pBuff;
-		int i;
-		for (i = 0; i < ResCount; i++)
-		{
-			pwrite64(handle, &value, 4, pTemp->addr + offset);
-			if (pTemp->next != NULL)
-			pTemp = pTemp->next;
-		}
-	}
-	close(handle);
-	return 0;
+	if (Freeze.load() == 1) return -1;
+	if (MemoryWrite_DWORD(value, pBuff, offset) != 0) return -1;
+	char text[32];
+	snprintf(text, sizeof(text), "%d", value);
+	PMAPS pTemp = pBuff;
+	for (int i = 0; i < ResCount && pTemp != NULL; i++, pTemp = pTemp->next)
+		if (AddFreezeItem_DWORD((ADDRESS)(pTemp->addr + offset), text) != 0) return -1;
+	return StartFreeze();
 }
 
 int MemoryWrite_FLOAT_Fr(float value, PMAPS pBuff, OFFSET offset)
 {
-	char lj[64];
-	int handle;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	while (true)
-	{
-		PMAPS pTemp = NULL;
-		pTemp = pBuff;
-		int i;
-		for (i = 0; i < ResCount; i++)
-		{
-			pwrite64(handle, &value, 4, pTemp->addr + offset);
-			if (pTemp->next != NULL)
-			pTemp = pTemp->next;
-		}
-	}
-	close(handle);
-	return 0;
+	if (Freeze.load() == 1) return -1;
+	if (MemoryWrite_FLOAT(value, pBuff, offset) != 0) return -1;
+	char text[64];
+	snprintf(text, sizeof(text), "%.9g", (double)value);
+	PMAPS pTemp = pBuff;
+	for (int i = 0; i < ResCount && pTemp != NULL; i++, pTemp = pTemp->next)
+		if (AddFreezeItem_FLOAT((ADDRESS)(pTemp->addr + offset), text) != 0) return -1;
+	return StartFreeze();
 }
 
 void *SearchAddress(ADDRESS addr)	// 返回一个void指针,可以自行转换类型
 {
-	char lj[64];
-	int handle;
 	void *buf = malloc(8);
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	pread64(handle, buf, 8, addr);
+	if (buf == NULL) return NULL;
+	int handle = mt_open_mem();
+	if (handle < 0) { free(buf); return NULL; }
+	if (mt_read_mem(handle, buf, 8, addr) != 0) { close(handle); free(buf); return NULL; }
 	close(handle);
 	return buf;
 }
 
-void ReadAddress(ADDRESS addr, TYPE type)
+int ReadAddress(ADDRESS addr, TYPE type)
 {
-	switch (type)
-	{	
-		case DWORD: GetAddress_DWORD(addr); break;
-		case FLOAT: GetAddress_FLOAT(addr); break;
-		default: printf("\033[32;1mYou Select A NULL Type!\n"); break;
-	}
+	return GetAddress(addr, type);
 }
 
-void GetAddress(ADDRESS addr, TYPE type)
+int GetAddress(ADDRESS addr, TYPE type)
 {
 	switch (type)
 	{	
-		case DWORD: GetAddress_DWORD(addr); break;
-		case FLOAT: GetAddress_FLOAT(addr); break;
+		case DWORD: return GetAddress_DWORD(addr);
+		case FLOAT:
+		{
+			float value = GetAddress_FLOAT(addr);
+			int bits = 0;
+			memcpy(&bits, &value, sizeof(bits));
+			return bits;
+		}
+		case BYTE: return GetAddress_BYTE(addr);
 		default: printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
+	return 0;
 }
 
 int GetAddress_DWORD(ADDRESS addr)
 {
-	char lj[64];
-	int handle;
-	long int all;
-	int *buf = (int*)malloc(sizeof(int));
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	pread64(handle, buf, 4, addr);
+	int value = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return 0;
+	if (mt_read_mem(handle, &value, sizeof(value), addr) != 0) value = 0;
 	close(handle);
-	return *buf;
+	return value;
 }
 
 float GetAddress_FLOAT(ADDRESS addr)
 {
-	char lj[64];
-	int handle;
-	long int all;
-	float *buf = (float*)malloc(sizeof(float));
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	pread64(handle, buf, 4, addr);
+	float value = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return 0;
+	if (mt_read_mem(handle, &value, sizeof(value), addr) != 0) value = 0;
 	close(handle);
-	return *buf;
+	return value;
 }
 
-char GetAddress_BYTE(ADDRESS addr)
+int GetAddress_BYTE(ADDRESS addr)
 {
-	char lj[64];
-	int handle;
-	long int all;
-	char buf[2] = "";
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	pread64(handle, buf, 2, addr);
+	unsigned char value = 0;
+	int handle = mt_open_mem();
+	if (handle < 0) return 0;
+	if (mt_read_mem(handle, &value, sizeof(value), addr) != 0) value = 0;
 	close(handle);
-	return *buf;
+	return (int)value;
 }
 
-int WriteAddress(ADDRESS addr, char *value, TYPE type) //写内存
+int WriteAddress(ADDRESS addr, void *value, TYPE type) //写内存
 {
-	char lj[64];
-	int handle;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
+	if (value == NULL) return -1;
+	int handle = mt_open_mem();
+	if (handle < 0) return -1;
+	int result = 0;
 	switch (type)
 	{
 	case DWORD:
-		pwrite64(handle, (int *)value, 4, addr); break;
+		if (mt_write_mem(handle, value, sizeof(int), addr) != 0) result = -1;
+		break;
 	case FLOAT:
-		pwrite64(handle, (float *)value, 4, addr); break;
+		if (mt_write_mem(handle, value, sizeof(float), addr) != 0) result = -1;
+		break;
 	default:
 		printf("\033[32;1mYou Select A NULL Type!\n"); break;
 	}
 	close(handle);
-	return 0;
+	return result;
 }
 
 
 int WriteAddress_FLOAT(ADDRESS addr, float value) //写内存
 {
-	char lj[64];
-	int handle;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	lseek(handle, 0, SEEK_SET);
-	pwrite64(handle, &value, 4, addr);
+	int handle = mt_open_mem();
+	if (handle < 0) return -1;
+	int result = mt_write_mem(handle, &value, sizeof(value), addr);
 	close(handle);
-	return 0;
+	return result;
 }
 
 int isapkinstalled(PACKAGENAME * bm)
@@ -2002,6 +1930,7 @@ int isapkinstalled(PACKAGENAME * bm)
 	}
 	else
 	{
+		closedir(dir);
 		return 1;
 	}
 }
@@ -2030,6 +1959,7 @@ int isapkrunning(PACKAGENAME * bm)
 				fgets(filetext, sizeof(filetext), fp);	// 读取文件
 				if (strcmp(filetext, bm) == 0)
 				{
+					fclose(fp);
 					closedir(dir);
 					return 1;
 				}
@@ -2037,7 +1967,7 @@ int isapkrunning(PACKAGENAME * bm)
 			}
 		}
 	}
-	closedir(dir);				// 关闭路径
+	if (dir != NULL) closedir(dir);	// 关闭路径
 	return 0;
 }
 
@@ -2046,7 +1976,6 @@ int uninstallapk(PACKAGENAME * bm)
 	char ml[128];
 	sprintf(ml, "pm uninstall %s", bm);
 	system(ml);
-	clrscr();
 	return 0;
 }
 
@@ -2055,7 +1984,6 @@ int installapk(char *lj)
 	char ml[128];
 	sprintf(ml, "pm install %s", lj);
 	system(ml);
-	clrscr();
 	return 0;
 }
 
@@ -2095,8 +2023,7 @@ char GetProcessState(PACKAGENAME * bm)
 	FILE *fp;
 	char lj[64];
 	char buff[64];
-	char zt;
-	char zt1[16];
+	char zt = 0;
 	sprintf(lj, "/proc/%d/status", pid);
 	fp = fopen(lj, "r");		// 打开status文件
 	if (fp == NULL)
@@ -2151,7 +2078,6 @@ int killGG()					// 杀掉GG修改器
 	struct dirent *ptr = NULL;
 	struct dirent *ptrGG = NULL;
 	char filepath[256];			// 大小随意，能装下cmdline文件的路径即可
-	char filetext[128];			// 大小随意，能装下要识别的命令行文本即可
 	dir = opendir("/data/data");	// 打开路径
 	// puts("正在杀GG");
 	int flag = 1;
@@ -2185,12 +2111,13 @@ int killGG()					// 杀掉GG修改器
 							killprocess(ptr->d_name);
 					}
 				}
+				closedir(dirGG);
+				dirGG = NULL;
 			}
 			/* else { puts(filepath);//调试 } */
 		}
 	}
-	closedir(dir);				// 关闭
-	closedir(dirGG);
+	if (dir != NULL) closedir(dir);	// 关闭
 	return 0;
 }
 
@@ -2199,7 +2126,6 @@ int killXs()					// 杀掉Xs
 	DIR *dir = NULL;
 	struct dirent *ptr = NULL;
 	char filepath[256];			// 大小随意，能装下cmdline文件的路径即可
-	char filetext[128];			// 大小随意，能装下要识别的命令行文本即可
 	dir = opendir("/data/data");	// 打开路径
 	FILE *fp = NULL;
 	if (NULL != dir)
@@ -2218,45 +2144,43 @@ int killXs()					// 杀掉Xs
 				continue;
 			else				// 如果读取成功(xs正在运行)
 			{
+				fclose(fp);
+				fp = NULL;
 				killprocess(ptr->d_name);
 				// 杀进程
 			}
 			// killprocess(ptr->d_name);
 		}
 	}
-	closedir(dir);				// 关闭
+	if (dir != NULL) closedir(dir);	// 关闭
 	return 0;
 }
 
 void *FreezeThread(void *a)
 {
-	int handle;
-	int pid;
-	char lj[64];
+	(void)a;
 	int buf_i;
 	float buf_f;
-	sprintf(lj, "/proc/%d/mem", iPID);
-	handle = open(lj, O_RDWR);
-	if (handle == -1)
+	int handle = mt_open_mem();
+	if (handle < 0)
 	{
-		puts("Error -2");
+		Freeze.store(0);
 		return (void *)0;
 	}
-	lseek(handle, 0, SEEK_SET);
 	PFREEZE pTemp = Pfreeze;
-	while (Freeze == 1)
+	while (Freeze.load() == 1)
 	{
-		for (int i = 0; i < FreezeCount; i++)
+		for (int i = 0; i < FreezeCount && pTemp != NULL; i++)
 		{
 			switch (pTemp->type)
 			{
 			case DWORD:
 				buf_i = atoi(pTemp->value);
-				pwrite64(handle, &buf_i, 4, pTemp->addr);
+				if (mt_write_mem(handle, &buf_i, sizeof(buf_i), pTemp->addr) != 0) Freeze.store(0);
 				break;
 			case FLOAT:
 				buf_f = atof(pTemp->value);
-				pwrite64(handle, &buf_f, 4, pTemp->addr);
+				if (mt_write_mem(handle, &buf_f, sizeof(buf_f), pTemp->addr) != 0) Freeze.store(0);
 				break;
 			default:
 				break;
@@ -2266,6 +2190,7 @@ void *FreezeThread(void *a)
 		}
 		pTemp = Pfreeze;		// 重新指向头指针
 	}
+	close(handle);
 	return NULL;
 }
 
@@ -2283,27 +2208,26 @@ PMAPS GetResults()				// 获取搜索出的结果
 
 int AddFreezeItem_All(char *Value, TYPE type, OFFSET offset)
 {
-	if (ResCount == 0)
-	{
-		return -1;
-	}
+	if (Freeze.load() == 1) return -1;
+	if (ResCount == 0 || Value == NULL) return -1;
 	PMAPS pTemp = Res;
-	for (int i = 0; i < ResCount; i++)
+	for (int i = 0; i < ResCount && pTemp != NULL; i++, pTemp = pTemp->next)
 	{
+		int added = 0;
 		switch (type)
 		{
 		case DWORD:
-			AddFreezeItem(pTemp->addr, Value, DWORD, offset);
+			added = AddFreezeItem(pTemp->addr, Value, DWORD, offset);
 			break;
 		case FLOAT:
-			AddFreezeItem(pTemp->addr, Value, FLOAT, offset);
+			added = AddFreezeItem(pTemp->addr, Value, FLOAT, offset);
 			break;
 		default:
 			SetTextColor(COLOR_SKY_BLUE);
 			puts("You Choose a NULL type");
 			break;
 		}
-		pTemp = pTemp->next;
+		if (added != 0) return added;
 	}
 	return 0;
 }
@@ -2313,131 +2237,122 @@ int AddFreezeItem(ADDRESS addr, char *value, TYPE type, OFFSET offset)
 	switch (type)
 	{
 	case DWORD:
-		AddFreezeItem_DWORD(addr + offset, value); break;
+		return AddFreezeItem_DWORD(addr + offset, value);
 	case FLOAT:
-		AddFreezeItem_FLOAT(addr + offset, value); break;
+		return AddFreezeItem_FLOAT(addr + offset, value);
 	default:
 		SetTextColor(COLOR_SKY_BLUE);
 		puts("You Choose a NULL type"); break;
 	}
-	return 0;
+	return -1;
 }
 
 int AddFreezeItem_DWORD(ADDRESS addr, char *value)
 {
-	if (FreezeCount == 0)		// 如果没有数据
-	{
-		Pfreeze = pEnd = pNew = (PFREEZE) malloc(FRE);	// 分配新空间
-		pNew->next = NULL;
-		pEnd = pNew;
-		Pfreeze = pNew;
-		pNew->addr = addr;		// 储存地���
-		pNew->type = DWORD;
-		pNew->value = value;
-		FreezeCount += 1;
-	}
-	else
-	{
-		pNew = (PFREEZE) malloc(FRE);	// 分配空间
-		pNew->next = NULL;
-		pEnd->next = pNew;
-		pEnd = pNew;
-		pNew->addr = addr;
-		pNew->type = DWORD;
-		pNew->value = value;
-		FreezeCount += 1;
-	}
+	if (Freeze.load() == 1 || value == NULL) return -1;
+	PFREEZE node = (PFREEZE)malloc(FRE);
+	if (node == NULL) return -1;
+	node->value = strdup(value);
+	if (node->value == NULL) { free(node); return -1; }
+	node->addr = addr;
+	node->type = DWORD;
+	node->next = NULL;
+	if (Pfreeze == NULL) Pfreeze = node;
+	else if (pEnd != NULL) pEnd->next = node;
+	else { free(node->value); free(node); return -1; }
+	pEnd = node;
+	pNew = node;
+	FreezeCount += 1;
 	return 0;
 }
 
 int AddFreezeItem_FLOAT(ADDRESS addr, char *value)
 {
-	if (FreezeCount == 0)		// 如果没有数据
-	{
-		Pfreeze = pEnd = pNew = (PFREEZE) malloc(FRE);	// 分配新空间
-		pNew->next = NULL;
-		pEnd = pNew;
-		Pfreeze = pNew;
-		pNew->addr = addr;		// 储存地址
-		pNew->type = FLOAT;
-		pNew->value = value;
-		FreezeCount += 1;
-	}
-	else
-	{
-		pNew = (PFREEZE) malloc(FRE);	// 分配空间
-		pNew->next = NULL;
-		pEnd->next = pNew;
-		pEnd = pNew;
-		pNew->addr = addr;
-		pNew->type = FLOAT;
-		pNew->value = value;
-		FreezeCount += 1;
-	}
+	if (Freeze.load() == 1 || value == NULL) return -1;
+	PFREEZE node = (PFREEZE)malloc(FRE);
+	if (node == NULL) return -1;
+	node->value = strdup(value);
+	if (node->value == NULL) { free(node); return -1; }
+	node->addr = addr;
+	node->type = FLOAT;
+	node->next = NULL;
+	if (Pfreeze == NULL) Pfreeze = node;
+	else if (pEnd != NULL) pEnd->next = node;
+	else { free(node->value); free(node); return -1; }
+	pEnd = node;
+	pNew = node;
+	FreezeCount += 1;
 	return 0;
 }
 
 int RemoveFreezeItem(ADDRESS addr)
 {
-	PFREEZE pTemp = Pfreeze;
-	PFREEZE p1 = NULL;
-	PFREEZE p2 = NULL;
-	for (int i = 0; i < FreezeCount; i++)
+	StopFreeze();
+	int removed = 0;
+	PFREEZE *link = &Pfreeze;
+	while (*link != NULL)
 	{
-		p1 = pTemp;
-		p2 = pTemp->next;
-		if (pTemp->addr == addr)
+		PFREEZE current = *link;
+		if (current->addr == addr)
 		{
-			p1->next = p2;
-			free(pTemp);
+			*link = current->next;
+			free(current->value);
+			free(current);
 			FreezeCount -= 1;
-			// printf("冻结个数:%d\n",FreezeCount);
-			// break;//防止地址重复冻结，所以不加，当然也可以加上
+			removed += 1;
 		}
-		pTemp = p2;
+		else link = &current->next;
 	}
-	return 0;
+	pEnd = Pfreeze;
+	while (pEnd != NULL && pEnd->next != NULL) pEnd = pEnd->next;
+	pNew = pEnd;
+	return removed;
 }
 
 int RemoveFreezeItem_All()
 {
-	PFREEZE pHead = Pfreeze;
-	PFREEZE pTemp = pHead;
-	int i;
-	for (i = 0; i < FreezeCount; i++)
+	StopFreeze();
+	PFREEZE current = Pfreeze;
+	while (current != NULL)
 	{
-		pTemp = pHead;
-		pHead = pHead->next;
-		free(pTemp);
-		FreezeCount -= 1;
+		PFREEZE next = current->next;
+		free(current->value);
+		free(current);
+		current = next;
 	}
-	free(Pfreeze);
-	FreezeCount -= 1;
+	Pfreeze = pEnd = pNew = NULL;
+	FreezeCount = 0;
 	return 0;
 }
 
 int StartFreeze()
 {
-	if (Freeze == 1)			// 已经开启冻结
+	if (Freeze.load() == 1 || FreezeStarted != 0 || iPackage == NULL) return -1;
+	snprintf(Fbm, sizeof(Fbm), "%s", iPackage);
+	Freeze.store(1);
+	if (pthread_create(&pth, NULL, FreezeThread, NULL) != 0)
 	{
+		Freeze.store(0);
 		return -1;
 	}
-	int a;
-	strcpy(Fbm, iPackage);			// ******
-	Freeze = 1;
-	pthread_create(&pth, NULL, FreezeThread, NULL);
-	// 创建线程(开始冻结线程)
+	FreezeStarted = 1;
 	return 0;
 }
 
 int StopFreeze()
 {
-	Freeze = 0;
+	Freeze.store(0);
+	if (FreezeStarted != 0)
+	{
+		pthread_join(pth, NULL);
+		FreezeStarted = 0;
+	}
 	return 0;
 }
 
 int SetFreezeDelay(long int De)
 {
+	if (De < 0) return -1;
 	delay = De;
 	return 0;
 }
@@ -2445,10 +2360,9 @@ int SetFreezeDelay(long int De)
 int PrintFreezeItems()
 {
 	PFREEZE pTemp = Pfreeze;
-	for (int i = 0; i < FreezeCount; i++)
+	for (int i = 0; i < FreezeCount && pTemp != NULL; i++, pTemp = pTemp->next)
 	{
 		printf("FreezeAddr:%lx,type:%s,value:%s\n", pTemp->addr, pTemp->type == DWORD ? "DWORD" : "FLOAT", pTemp->value);
-		pTemp = pTemp->next;
 	}
 	return 0;
 }
@@ -2457,7 +2371,3 @@ void SetTar(char* pName) { SetTextColor(COLOR_SKY_BLUE);
 printf("作者:浮殇"); 
 iPackage = pName; iPID = getPID(pName); 
 }
-
-
-
-

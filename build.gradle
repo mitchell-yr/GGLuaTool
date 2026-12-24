@@ -2,3 +2,18 @@
 plugins {
 alias(libs.plugins.android.application) apply false
 }
+
+// aidl.exe on Windows can put its command line (including C:\Users\...) in
+// generated comments. javac treats \U inside any comment as a unicode escape.
+tasks.withType(JavaCompile).configureEach {
+    doFirst {
+        File generated = project.layout.buildDirectory.dir('generated/aidl_source_output_dir').get().asFile
+        if (!generated.exists()) return
+        generated.eachFileRecurse(groovy.io.FileType.FILES) { File javaFile ->
+            if (!javaFile.name.endsWith('.java')) return
+            String text = javaFile.getText('UTF-8')
+            String cleaned = text.replaceAll(/(?m)^ \* Using:.*\r?\n/, ' * Using: [omitted on Windows]\n')
+            if (cleaned != text) javaFile.setText(cleaned, 'UTF-8')
+        }
+    }
+}

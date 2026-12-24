@@ -7,10 +7,10 @@ import io.github.rosemoe.sora.event.SelectionChangeEvent;
 import io.github.rosemoe.sora.widget.CodeEditor;
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme;
 
-final class EditorChrome {
+public final class EditorChrome {
     private EditorChrome() {}
 
-    static void attach(Activity activity, CodeEditor editor) {
+    public static void attach(Activity activity, CodeEditor editor) {
         float dp = activity.getResources().getDisplayMetrics().density;
         editor.setTypefaceText(Typeface.MONOSPACE);
         editor.setTypefaceLineNumber(Typeface.MONOSPACE);
@@ -25,7 +25,7 @@ final class EditorChrome {
         });
     }
 
-    static void theme(CodeEditor editor, String name) {
+    public static void theme(CodeEditor editor, String name) {
         if ("blueprint".equals(name)) {
             EditorColorScheme scheme = editor.getColorScheme();
             scheme.setColor(EditorColorScheme.LINE_DIVIDER, 0xffced6e4);

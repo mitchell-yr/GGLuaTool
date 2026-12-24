@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:paddingHorizontal="4dp">
+        <ImageButton
+            android:id="@+id/cpp_back"
+            style="@style/CppIcon"
+            android:contentDescription="@string/cpp_ui_back"
+            android:src="@drawable/bp_arrowleft" />
+        <LinearLayout
+            android:id="@+id/cpp_environment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="52dp"
+            android:gravity="center_vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:orientation="vertical"
+            android:background="?attr/selectableItemBackground">
+            <TextView
+                android:id="@+id/cpp_project_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="19sp"
+                android:textStyle="bold"
+                android:textColor="@color/ink"
+                android:singleLine="true"
+                android:ellipsize="end" />
+            <TextView
+                android:id="@+id/cpp_environment_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:drawablePadding="6dp"
+                android:gravity="center_vertical"
+                android:textSize="12sp"
+                android:textColor="@color/muted"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+        <EditText
+            android:id="@+id/cpp_search_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_weight="1"
+            android:paddingHorizontal="6dp"
+            android:background="@null"
+            android:hint="@string/cpp_ui_query"
+            android:textSize="16sp"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions"
+            android:singleLine="true"
+            android:imeOptions="actionSearch"
+            android:saveEnabled="false"
+            android:visibility="gone" />
+        <ImageButton
+            android:id="@+id/cpp_search"
+            style="@style/CppIcon"
+            android:contentDescription="@string/cpp_ui_search"
+            android:src="@drawable/bp_search" />
+        <TextView
+            android:id="@+id/cpp_export"
+            style="@style/CppAction"
+            android:text="@string/cpp_ui_export"
+            android:contentDescription="@string/cpp_ui_export_project"
+            app:drawableStartCompat="@drawable/bp_fileoutput" />
+    </LinearLayout>
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/cpp_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/white"
+        app:tabIndicatorColor="@color/accent_blue"
+        app:tabIndicatorFullWidth="false"
+        app:tabIndicatorHeight="3dp"
+        app:tabMode="fixed"
+        app:tabPaddingStart="4dp"
+        app:tabPaddingEnd="4dp"
+        app:tabSelectedTextColor="@color/accent_blue"
+        app:tabTextAppearance="@style/CppTab"
+        app:tabTextColor="@color/muted" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E1E7F1" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#F5F7FB">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/cpp_files"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingHorizontal="14dp"
+            android:paddingBottom="22dp"
+            android:scrollbarStyle="outsideOverlay"
+            android:scrollbarSize="2dp"
+            android:scrollbars="vertical" />
+        <ScrollView
+            android:id="@+id/cpp_tools"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/cpp_tools_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp" />
+        </ScrollView>
+    </FrameLayout>
+    <include layout="@layout/cpp_console" />
+</LinearLayout>

@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="mituran.gglua.tool.cppstudio.PracticeCheck"
+        android:targetPackage="com.ggtool.authoring.practice.check" />
+</manifest>

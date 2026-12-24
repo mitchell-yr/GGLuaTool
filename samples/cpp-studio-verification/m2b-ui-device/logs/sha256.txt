@@ -1,0 +1,10 @@
+405e0e2bb1a909dd8392bf45976527da07d9e20abff6630545dad4e0c0ee59d5  485351  build/cpp-authoring/device/authoring-check.apk
+267d3a58e19d443e97174779ccb182096dd5c7483a96024f62af0c83f1ce56ad  42019652  app/build/outputs/apk/debug/app-debug.apk
+c8394942bed698bfad8162d0da7a4ac61c31f3e589ffb242fcc75d13a4bfdc3d  28288  samples/cpp-authoring/device/AuthoringCheck.java
+343edef096c7d02dc3df086040f52f2786d84f6ebdc323b692589a64e7a78d69  6081  samples/cpp-authoring/device/build.ps1
+800dc5da6362dbb6230b6f724e5ed15c20bb1092c0e2c2ca15287808f81904ee  1110  samples/cpp-authoring/recipe/control_event.cpp
+cb9de6f195b6e22862cc85bb57933c3a1b492da24640b493c654061236fa63de  607  samples/cpp-authoring/recipe/control_periodic.cpp
+6dfdd682f973c5f15035f1e351d0e372f96a16f39b67df9630c3ecd89f40cee4  7246  app/src/test/java/mituran/gglua/tool/cppstudio/CppControlRecipeTest.java
+e1c1af33c550effe3b8f6233aa9ff64a0bfe25fabc7adf46c5d0a60f7341e7b9  8388  samples/cpp-studio-verification/m2b-ui-device/logs/mi8-device.txt
+251a16b8b882fc377f7c6a7ae8c8db8d95bcdb382803d09c4c0d6eb68a7ad207  4090  samples/cpp-studio-verification/m2b-ui-device/logs/host-check.txt
+6f45a09e4b39b9e9c51e4314fcffc039fd1d10a7d3a73390d76c508c9e3c862c  2662  samples/cpp-studio-verification/m2b-ui-device/logs/gradle-jvm.txt

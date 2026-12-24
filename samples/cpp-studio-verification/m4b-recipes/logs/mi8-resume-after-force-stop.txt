@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: stream=
+M4B RESUME pid=18380 saved parameters and artifact survived force-stop PASS
+cold process form restore, parameter change 79 -> 7A, source regenerated PASS
+manual source edit warning, preview warning, decline preserves source PASS
+detach keeps schema2, exact source bytes, headers and compiled artifact PASS
+detached module UI reports no active recipe PASS
+M4B RESUME PASS
+
+INSTRUMENTATION_CODE: -1

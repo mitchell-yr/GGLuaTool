@@ -91,9 +91,10 @@ public class EncryptionOptionsDialog extends Dialog {
         }
         boolean encrypt = enabled.isChecked();
         if (encrypt && selected.isEmpty()) return;
-        if (listener != null) listener.onExport(name, encrypt,
-                encrypt ? selected.clone() : EnumSet.noneOf(EncryptionOption.class));
+        OnExportListener target = listener;
+        EnumSet<EncryptionOption> chosen = encrypt ? selected.clone() : EnumSet.noneOf(EncryptionOption.class);
         dismiss();
+        if (target != null) target.onExport(name, encrypt, chosen);
     }
 
     public void setOnExportListener(OnExportListener listener) {

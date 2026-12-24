@@ -1,0 +1,30 @@
+// Opt-in, private workbench for first-use studies. No changes to normal builds.
+beforeProject { p ->
+    if (p.path != ':app') return
+    def smoke = p.hasProperty('practiceCheck')
+    def home = p.rootProject.file('samples/cpp-authoring/practice')
+    def folder = smoke ? 'practice-check' : 'practice'
+    p.layout.buildDirectory.set(p.rootProject.file("build/cpp-authoring/$folder"))
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { android ->
+            android.defaultConfig.applicationId = 'com.ggtool.authoring.practice' + (smoke ? '.check' : '')
+            android.sourceSets.main.manifest.srcFile(new File(home, 'AndroidManifest.xml'))
+            android.sourceSets.debug.java.srcDir(new File(home, 'src'))
+            android.sourceSets.debug.res.srcDir(new File(home, 'res'))
+            def subset = p.layout.buildDirectory.dir('practiceAssets')
+            def assets = p.tasks.register('practiceAssets', org.gradle.api.tasks.Sync) {
+                from(p.file('src/main/assets')) {
+                    include 'cpp_sdk/**', 'textmate/**', 'licenses/**', 'Lucide-LICENSE.txt'
+                }
+                into(subset)
+            }
+            android.sourceSets.main.assets.setSrcDirs([subset.get().asFile])
+            p.tasks.matching { it.name == 'mergeDebugAssets' }.configureEach { dependsOn(assets) }
+            if (smoke) {
+                android.sourceSets.debug.manifest.srcFile(new File(home, 'test/AndroidManifest.xml'))
+                android.sourceSets.debug.java.srcDir(new File(home, 'test'))
+                android.sourceSets.debug.java.srcDir(new File(home, '../ui/shared'))
+            }
+        }
+    }
+}

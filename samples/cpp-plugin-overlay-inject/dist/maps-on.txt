@@ -1,0 +1,4 @@
+﻿76b0e84000-76b0e90000 r--p 00000000 103:05 3130295                       /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/lib/arm64/libggplugin.so
+76b0e93000-76b0eb4000 r-xp 0000b000 103:05 3130295                       /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/lib/arm64/libggplugin.so
+76b0eb7000-76b0ebb000 r--p 0002b000 103:05 3130295                       /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/lib/arm64/libggplugin.so
+76b0ebe000-76b0ebf000 rw-p 0002e000 103:05 3130295                       /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/lib/arm64/libggplugin.so

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "m_eb589c60",
+      "name": "模板1 · 搜索改善修改",
+      "source": "m_eb589c60.cpp",
+      "origin": "built",
+      "sha256": "f6af8d965fe6c8faee44d34864239b8f29ca06b3d3aa80980e39d40c4b97e7b3",
+      "sourceSha256": "f96f5c0bcadc6e2defa6b5b567ad215d3a930b67262dc489ab4f0884f590059a",
+      "builtAt": 1797955531306,
+      "buildError": "",
+      "intervalMs": 0
+    },
+    {
+      "id": "m_379afd0c",
+      "name": "模板2 · 基址偏移修改",
+      "source": "m_379afd0c.cpp",
+      "origin": "built",
+      "sha256": "d0edc370aced9d4f627d6a6d247dc382841b0c68142ca73467d86ed0ca6768b5",
+      "sourceSha256": "b978abd9f350c5f03f5907bfbb38ee0bedd1b29ca266a34343a5fe5c7220e9c5",
+      "builtAt": 1797955543867,
+      "buildError": "",
+      "intervalMs": 0
+    }
+  ]
+}

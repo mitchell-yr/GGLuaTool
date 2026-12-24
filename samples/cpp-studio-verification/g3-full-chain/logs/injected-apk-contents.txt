@@ -1,0 +1,11 @@
+resources.arsc	40
+classes.dex	9300
+lib/arm64-v8a/libvmpfixture.so	6560
+AndroidManifest.xml	3132
+classes2.dex	63792
+lib/arm64-v8a/libggtool_runtime.so	8248
+lib/arm64-v8a/libggm_m_12a32103.so	682968
+assets/ggtool_inject.json	672
+META-INF/GGTOOL_T.SF	907
+META-INF/GGTOOL_T.RSA	1231
+META-INF/MANIFEST.MF	780

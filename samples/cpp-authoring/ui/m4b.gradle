@@ -1,0 +1,14 @@
+// Use with -I only. M4B checkout/restart checks on the real workbench, isolated test package.
+beforeProject { p ->
+    if (p.path != ':app') return
+    p.layout.buildDirectory.set(p.rootProject.file('build/cpp-authoring/m4b'))
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { android ->
+            def ui = p.rootProject.file('samples/cpp-authoring/ui')
+            android.defaultConfig.applicationId = 'com.ggtool.authoring.check'
+            android.sourceSets.main.manifest.srcFile(new File(ui, 'm4b-AndroidManifest.xml'))
+            android.sourceSets.debug.java.srcDir(new File(ui, 'src'))
+            android.sourceSets.debug.java.srcDir(new File(ui, 'shared'))
+        }
+    }
+}

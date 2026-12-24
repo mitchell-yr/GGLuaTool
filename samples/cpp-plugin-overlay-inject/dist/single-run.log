@@ -1,0 +1,12 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-22 19:36:42.524 I/GGToolOverlay(30795): PROVIDER_ON_CREATE pid=30795
+12-22 19:36:42.525 I/GGToolOverlay(30795): INSTALL pid=30795 canDraw=true periodMs=1200
+12-22 19:36:42.659 I/GGToolOverlay(30795): OVERLAY_ATTACHED pid=30795 package=com.ggtool.vmpfixture active=false
+12-22 19:37:16.569 I/GGToolOverlay(30795): LIBRARY_LOAD_BEGIN ggplugin
+12-22 19:37:16.572 I/GGToolOverlay(30795): LIBRARY_LOAD_OK ggplugin
+12-22 19:37:16.573 I/GGToolOverlay(30795): STATE enabled=true pid=30795
+12-22 19:37:16.600 I/GGToolOverlay(30795): EXEC n=1 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:17.783 I/GGToolOverlay(30795): EXEC n=2 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:18.986 I/GGToolOverlay(30795): EXEC n=3 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:20.187 I/GGToolOverlay(30795): EXEC n=4 result=user-ok pid=30795 input=overlay-on rc=0

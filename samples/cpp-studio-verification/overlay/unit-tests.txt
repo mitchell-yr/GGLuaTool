@@ -1,0 +1,8 @@
+﻿Command: gradlew.bat :app:testDebugUnitTest --offline (final overlay change)
+suites=29 tests=200 failures=0 errors=0 skipped=0
+Added CppOverlaySettingsTest (5 tests):
+jsonFallbackAndInjectedTitleAreStable
+iconFitsOneWideGlyphOrTwoAsciiCharacters
+summaryAndLayoutLabelsDescribeTheChosenPreset
+normalizesEveryFieldIndependently
+oldProjectUsesDefaultsAndPresetRoundTripsInProjectJson

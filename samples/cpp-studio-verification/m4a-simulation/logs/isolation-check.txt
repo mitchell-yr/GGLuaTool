@@ -1,0 +1,36 @@
+M4A isolation observation on MI 8 (e848a359), 2026-12-23 23:07-23:11.
+
+Installed app hash after final install:
+$ adb shell pm path mituran.gglua.tool
+package:/data/app/mituran.gglua.tool-Z-PhtZRHPh9TBneLW3Jakg==/base.apk
+$ adb shell sha256sum /data/app/mituran.gglua.tool-Z-PhtZRHPh9TBneLW3Jakg==/base.apk
+267d3a58e19d443e97174779ccb182096dd5c7483a96024f62af0c83f1ce56ad
+This equals app/build/outputs/apk/debug/app-debug.apk
+(267D3A58E19D443E97174779CCB182096DD5C7483A96024F62AF0C83F1CE56AD).
+
+While the simulation page was open and after running the UI / restore-failure
+examples:
+$ adb shell pidof com.ggtool.vmpfixture
+(no output: the fixture process was not running)
+
+The project and export directory were not touched by simulation:
+$ adb shell ls -l /sdcard/GGtool/project/M3iBndQA/cpp_project.json
+1424  2026-12-23 22:06
+$ adb shell ls -l /sdcard/GGtool/project/M3iBndQA/src/m_deba1e2e.cpp
+483   2026-12-23 21:30
+$ adb shell ls -lt /sdcard/GGtool/export | head -5
+205020 2026-12-23 22:32 chainqa_so_20261223-223210.zip
+14206  2026-12-23 22:31 chainqa_cpp_20261223-223151.zip
+258829 2026-12-23 22:23 chainqa_injected_20261223-222346.apk
+The newest export predates the M4A simulation page by more than 30 minutes.
+
+APK packaging check from the host:
+- app-debug.apk contains lib/arm64-v8a/libggtool_sim.so (612,424 bytes).
+- The optional library is NOT under assets/cpp_sdk, is not referenced by
+  CppBuildInputs/CppBuilder/CppInjector/CppExporter, and is not in either
+  chainqa source or SO export from the G3 run.
+- assets/cpp_sdk still contains only the documented ggmemory.h, ggui.h,
+  ggtool.h, api_manifest.json and examples (no test double header or .so).
+- JVM test CppSimulationTest.simulationScreenIsIsolatedFromProjectBuildInjectionAndExport
+  passes and checks the source of both simulation classes for forbidden
+  references plus the jniLibs placement.

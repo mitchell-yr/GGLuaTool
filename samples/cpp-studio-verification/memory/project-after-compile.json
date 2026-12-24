@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_a10c0ffe",
+      "name": "示例A · 符号改写 T0",
+      "source": "gold_symbol.cpp",
+      "origin": "built",
+      "sha256": "a68eaf76f642306a670b3121af3936be4c2c9376022d766ddb266c66723fd0bb",
+      "sourceSha256": "f7305ed9debaa2aa5197c7e8d90c2ccf17294b0ad4ffa723b393efde4aa199bb",
+      "builtAt": 1797944001938,
+      "buildError": "",
+      "intervalMs": 0
+    },
+    {
+      "id": "m_b0b50001",
+      "name": "示例B · 扫描冻结 T1",
+      "source": "armor_scan.cpp",
+      "origin": "built",
+      "sha256": "023c3b930deefa7dbd312ec54e1569bed79a2a38fd498ed593ca56754c74cad9",
+      "sourceSha256": "92a6c6bdda8321cad5fefaef044646f38030f6500ba0a382fba6f5af3e0c75c5",
+      "builtAt": 1797943988054,
+      "buildError": "",
+      "intervalMs": 500
+    }
+  ]
+}

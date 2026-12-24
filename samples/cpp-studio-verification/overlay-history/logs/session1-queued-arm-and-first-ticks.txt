@@ -1,0 +1,12 @@
+﻿12-23 23:49:22.907 19859 19859 I GGToolOverlay: UI_EVENT key=arm event=change value=true target=m_0a11ab01 seq=1 active=false
+12-23 23:49:28.532 19859 19859 I GGToolOverlay: STATE enabled=true pid=19859
+12-23 23:49:28.533 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"change","id":"arm","value":"true","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:28.537 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=1 result=idle rc=0
+12-23 23:49:29.599 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:29.600 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=2 result=idle rc=0
+12-23 23:49:30.660 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:30.660 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=3 result=idle rc=0
+12-23 23:49:31.720 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:31.721 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=4 result=idle rc=0
+12-23 23:49:32.777 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:32.778 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=5 result=idle rc=0

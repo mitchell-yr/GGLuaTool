@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="CppIcon" parent="Widget.AppCompat.ImageButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:padding">0dp</item>
+    </style>
+    <style name="CppTab" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="CppAction" parent="Widget.AppCompat.TextView">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">5dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/accent_blue</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+    <string name="cpp_ui_back">返回</string>
+    <string name="cpp_ui_query">搜索模块、文件或 SO</string>
+    <string name="cpp_ui_search">搜索工程文件</string>
+    <string name="cpp_ui_export_project">导出工程</string>
+    <string name="cpp_ui_export">导出</string>
+    <string name="cpp_ui_console">构建日志</string>
+    <string name="cpp_ui_copy">复制</string>
+    <string name="cpp_ui_clear">清空</string>
+    <string name="cpp_ui_no_output">编译或导出后，日志会显示在这里。</string>
+    <string name="cpp_ui_save">保存</string>
+    <string name="cpp_ui_save_build">保存并编译</string>
+    <string name="cpp_ui_build">编译</string>
+    <string name="cpp_ui_editor_options">更多与编辑器设置</string>
+    <string name="cpp_ui_undo">撤销</string>
+    <string name="cpp_ui_redo">重做</string>
+    <string name="cpp_ui_paste">粘贴</string>
+    <string name="cpp_ui_find">查找与替换</string>
+    <string name="cpp_ui_outline">函数与类型大纲</string>
+    <string name="cpp_ui_line_actions">编辑与行操作</string>
+    <string name="cpp_ui_version">C++17</string>
+    <string name="cpp_ui_goto">跳转到行</string>
+    <string name="cpp_ui_start_position">行 1   列 1</string>
+    <string name="cpp_ui_actions">文件操作</string>
+    <string name="cpp_ui_wrap">自动换行</string>
+    <string name="cpp_ui_failure_detail">%1$s  ›</string>
+    <string name="cpp_ui_dirty_title">%1$s  •</string>
+    <string name="cpp_ui_preset">当前方案：%1$s · %2$d 个模块</string>
+</resources>

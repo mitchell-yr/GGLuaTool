@@ -1,0 +1,32 @@
+﻿{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_a10c0ffe",
+      "name": "示例A · 符号改写 T0",
+      "library": "libggm_m_a10c0ffe.so",
+      "enabled": true,
+      "intervalMs": 0
+    },
+    {
+      "id": "m_b0b50001",
+      "name": "示例B · 扫描冻结 T1",
+      "library": "libggm_m_b0b50001.so",
+      "enabled": true,
+      "intervalMs": 500
+    }
+  ],
+  "overlay": {
+    "version": 1,
+    "palette": "aurora",
+    "opacity": 90,
+    "icon": "M1",
+    "stateDot": false,
+    "width": "compact",
+    "fontSize": "large",
+    "anchor": "bottomRight",
+    "title": "MEMqA",
+    "detail": "concise",
+    "summary": false
+  }
+}

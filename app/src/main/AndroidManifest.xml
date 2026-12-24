@@ -23,8 +23,10 @@
     <!-- Explicit visibility contract for the separately installed framework plugin. -->
     <queries>
         <package android:name="dev.uframe.lite" />
+        <package android:name="com.ggtool.clang.plugin" />
     </queries>
     <uses-permission android:name="mituran.gglua.tool.permission.USE_FRAMEWORK" />
+    <uses-permission android:name="com.ggtool.clang.plugin.permission.COMPILE" />
 
     <!-- Signature-level access gate used by the framework entry activity. -->
     <permission
@@ -134,6 +136,11 @@
             android:parentActivityName=".MainActivity">
         </activity>
         <activity
+            android:name=".tutorial.CppTutorialActivity"
+            android:theme="@style/Theme.悠然GG助手"
+            android:parentActivityName=".MainActivity">
+        </activity>
+        <activity
             android:name=".tutorial.GGFunctionAddingTutorialActivity"
             android:theme="@style/Theme.悠然GG助手"
             android:parentActivityName=".MainActivity">
@@ -192,6 +199,35 @@
             android:name=".communityFragment.ResourceDetailActivity"
             android:theme="@style/Theme.悠然GG助手"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".cppstudio.CppProjectActivity"
+            android:label="C++ 项目"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.悠然GG助手"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".cppstudio.CppOverlaySettingsActivity"
+            android:label="悬浮窗样式"
+            android:theme="@style/Theme.悠然GG助手"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity
+            android:name=".cppstudio.CppRecipeActivity"
+            android:label="新建功能模块"
+            android:theme="@style/Theme.悠然GG助手"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".cppstudio.CppSimulationActivity"
+            android:label="模拟测试"
+            android:theme="@style/Theme.悠然GG助手"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity
+            android:name=".cppstudio.CppSourceEditorActivity"
+            android:label="C++ 源码"
+            android:theme="@style/Theme.悠然GG助手"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
     </application>
     <queries>
         <!-- 查询所有已安装应用（用于APK修改工具的来源选择） -->

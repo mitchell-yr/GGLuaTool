@@ -1,0 +1,87 @@
+--------- beginning of main
+12-22 20:56:10.396 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=3 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:11.063 18358 18358 I VmpFixture: DUMP target=12648430,777777,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-22 20:56:11.068 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=4 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:11.732 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=5 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:11.933 18358 18358 I VmpFixture: RESET target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-22 20:56:12.397 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=6 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (scan) rc=0
+12-22 20:56:12.891 18358 18358 I VmpFixture: DUMP target=1121,777777,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-22 20:56:13.093 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=7 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:13.693 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=8 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:14.056 18358 18358 I GGToolOverlay: STATE enabled=false pid=18358
+12-22 20:56:14.941 18358 18358 I GGToolOverlay: STATE enabled=true pid=18358
+12-22 20:56:15.009 18358 19446 I GGToolOverlay: EXEC module=m_a10c0ffe n=1 result=A: real write ggs_vmp_target[0]=0x00C0FFEE @ 0x76b3af9b00 rc=0
+12-22 20:56:15.157 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=1 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:15.825 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=2 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:16.472 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=3 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:16.643 18358 18358 I VmpFixture: DUMP target=12648430,777777,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-22 20:56:17.157 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=4 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:17.853 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=5 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:18.539 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=6 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:19.195 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=7 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:19.892 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=8 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:20.560 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=9 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:21.236 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=10 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:21.895 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=11 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:22.578 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=12 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:23.254 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=13 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:23.892 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=14 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:24.577 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=15 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:25.273 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=16 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:25.949 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=17 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:26.626 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=18 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:27.314 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=19 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:27.997 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=20 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:28.654 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=21 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:29.329 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=22 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:30.015 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=23 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:30.712 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=24 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:31.377 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=25 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:32.072 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=26 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:32.749 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=27 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:33.434 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=28 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:34.093 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=29 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:34.776 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=30 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:35.470 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=31 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:36.125 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=32 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:36.815 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=33 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:37.515 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=34 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:38.172 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=35 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:38.811 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=36 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:39.496 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=37 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:40.192 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=38 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:40.868 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=39 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:41.555 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=40 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:42.251 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=41 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:42.928 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=42 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:43.587 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=43 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:44.275 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=44 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:44.911 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=45 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:45.596 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=46 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:46.253 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=47 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:46.934 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=48 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:47.634 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=49 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:48.297 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=50 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:48.990 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=51 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:49.667 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=52 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:50.354 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=53 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:51.007 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=54 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:51.696 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=55 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:52.382 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=56 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:53.074 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=57 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:53.759 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=58 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:54.453 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=59 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:55.127 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=60 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:55.775 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=61 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:56.448 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=62 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:57.137 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=63 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:57.818 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=64 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:58.487 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=65 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:59.176 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=66 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:56:59.875 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=67 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:00.531 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=68 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:01.205 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=69 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:01.894 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=70 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:02.562 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=71 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:03.251 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=72 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0
+12-22 20:57:03.927 18358 19446 I GGToolOverlay: EXEC module=m_b0b50001 n=73 result=B: real freeze ggs_vmp_target[1]=777777 @ 0x76b3af9b04 (symbol+4) rc=0

@@ -1,0 +1,19 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-22 19:39:46.444 I/GGToolOverlay( 5937): PROVIDER_ON_CREATE pid=5937
+12-22 19:39:46.445 I/GGToolOverlay( 5937): INSTALL pid=5937 canDraw=true periodMs=1200
+12-22 19:39:46.571 I/GGToolOverlay( 5937): OVERLAY_ATTACHED pid=5937 package=com.ggtool.vmpfixture active=false
+12-22 19:39:50.163 I/GGToolOverlay( 5937): LIBRARY_LOAD_BEGIN ggplugin
+12-22 19:39:50.164 I/GGToolOverlay( 5937): STATE enabled=true pid=5937
+12-22 19:39:50.166 I/GGToolOverlay( 5937): LIBRARY_LOAD_OK ggplugin
+12-22 19:39:50.179 I/GGToolOverlay( 5937): EXEC n=1 result=multi:overlay-on rc=0
+12-22 19:39:51.371 I/GGToolOverlay( 5937): EXEC n=2 result=multi:overlay-on rc=0
+12-22 19:39:52.575 I/GGToolOverlay( 5937): EXEC n=3 result=multi:overlay-on rc=0
+12-22 19:39:53.782 I/GGToolOverlay( 5937): EXEC n=4 result=multi:overlay-on rc=0
+12-22 19:39:54.979 I/GGToolOverlay( 5937): EXEC n=5 result=multi:overlay-on rc=0
+12-22 19:39:56.045 I/GGToolOverlay( 5937): STATE enabled=false pid=5937
+12-22 19:40:00.481 I/GGToolOverlay( 5937): STATE enabled=true pid=5937
+12-22 19:40:00.497 I/GGToolOverlay( 5937): EXEC n=1 result=multi:overlay-on rc=0
+12-22 19:40:01.686 I/GGToolOverlay( 5937): EXEC n=2 result=multi:overlay-on rc=0
+12-22 19:40:02.913 I/GGToolOverlay( 5937): EXEC n=3 result=multi:overlay-on rc=0
+12-22 19:40:04.097 I/GGToolOverlay( 5937): EXEC n=4 result=multi:overlay-on rc=0

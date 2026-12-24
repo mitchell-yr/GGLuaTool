@@ -1,0 +1,11 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-24 10:35:47.142 24671 24671 I GGToolOverlay: PROVIDER_ON_CREATE
+12-24 10:35:47.154 24671 24671 I GGToolOverlay: CONFIG modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=重注入版本验收 pages=3 controls=6
+12-24 10:35:47.154 24671 24671 I GGToolOverlay: INSTALL pid=24671 canDraw=true modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=重注入版本验收 pages=3 controls=6
+12-24 10:35:47.244 24671 24671 I GGToolOverlay: OVERLAY_ATTACHED pid=24671 package=com.ggtool.vmpfixture expanded=false x=898 y=2158 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=重注入版本验收 pages=3 controls=6
+12-24 10:35:49.416 24671 24671 I GGToolOverlay: OVERLAY_EXPANDED x=211 y=1691 width=858 height=665 page=page_main
+12-24 10:35:50.753 24671 24749 I GGToolOverlay: UI_REQUEST module=m_vercheck input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:35:50.754 24671 24749 I GGToolOverlay: EXEC module=m_vercheck n=1 result=library-version=v2 rc=0
+12-24 10:35:50.755 24671 24671 I GGToolOverlay: STATE enabled=true pid=24671
+12-24 10:35:50.791 24671 24671 I GGToolOverlay: OVERLAY_REPOSITIONED y=1647 height=709

@@ -1,0 +1,5 @@
+suites=45 tests=283 failures=0 errors=0 skipped=0
+CppControlRecipeTest tests=7 failures=0 errors=0 skipped=0
+added: standaloneControlGoldensStayInSyncWithGenerator
+gradlew :app:testDebugUnitTest --offline -> BUILD SUCCESSFUL
+

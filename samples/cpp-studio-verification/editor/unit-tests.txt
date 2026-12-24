@@ -1,0 +1,20 @@
+﻿GGtool :app:testDebugUnitTest (final build)
+Total: 195 tests, 0 failures/errors
+New editor tests: 15
+
+Selected new tests:
+PASS  mituran.gglua.tool.cppstudio.CppEditorStorageTest.automaticBackupsAreCappedButManualBackupsSurvive
+PASS  mituran.gglua.tool.cppstudio.CppEditorStorageTest.draftRoundTripIsIsolatedFromProjectFiles
+PASS  mituran.gglua.tool.cppstudio.CppEditorStorageTest.compareReportsFirstChangedBlockAndCommonTail
+PASS  mituran.gglua.tool.cppstudio.CppEditorStorageTest.draftsAndHistoriesBelongToOneSource
+PASS  mituran.gglua.tool.cppstudio.CppEditorStorageTest.corruptedOversizedDraftIsRejectedAndOriginalBackupRemainsReadable
+PASS  mituran.gglua.tool.cppstudio.CppEditorTextTest.blankOnlySourceIsUntouched
+PASS  mituran.gglua.tool.cppstudio.CppEditorTextTest.alreadyCommentedSelectionIsUncommented
+PASS  mituran.gglua.tool.cppstudio.CppEditorTextTest.commentsOnlyUncommentedLinesAndPreservesIndent
+PASS  mituran.gglua.tool.cppstudio.CppEditorTextTest.crlfSeparatorIsPreserved
+PASS  mituran.gglua.tool.cppstudio.CppEditorTextTest.mixedSelectionCommentsEveryNonBlankLineOnce
+PASS  mituran.gglua.tool.cppstudio.CppOutlineTest.templatesNamespaceQualifiedNamesAndTrailingReturn
+PASS  mituran.gglua.tool.cppstudio.CppOutlineTest.outlinesFunctionsAndTypesInSourceOrder
+PASS  mituran.gglua.tool.cppstudio.CppOutlineTest.commentsStringsAndCharactersNeverCreateRows
+PASS  mituran.gglua.tool.cppstudio.CppOutlineTest.controlFlowIsNotPartOfTheOutline
+PASS  mituran.gglua.tool.cppstudio.CppOutlineTest.emptyAndOversizedSourcesAreSafe

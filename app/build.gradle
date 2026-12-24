@@ -38,6 +38,13 @@ android {
         targetCompatibility JavaVersion.VERSION_17
         coreLibraryDesugaringEnabled true//脱糖
     }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    buildFeatures {
+        aidl true
+    }
 
 }
 
@@ -47,6 +54,7 @@ dependencies {
     implementation libs.material
     implementation libs.gridlayout
     testImplementation libs.junit
+    testImplementation 'org.json:json:20240303'
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
 
@@ -126,4 +134,3 @@ tasks.withType(Test).configureEach {
         mustRunAfter(generateGgProbe)
     }
 }
-

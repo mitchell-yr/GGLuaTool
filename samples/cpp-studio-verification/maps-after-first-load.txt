@@ -1,0 +1,35 @@
+﻿
+770e144000-770e150000 r--p 00000000 103:05 3130363                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_4562555c.so
+770e153000-770e174000 r-xp 0000b000 103:05 3130363                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_4562555c.so
+770e177000-770e17b000 r--p 0002b000 103:05 3130363                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_4562555c.so
+770e17e000-770e17f000 rw-p 0002e000 103:05 3130363                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_4562555c.so
+770e183000-770e18f000 r--p 00000000 103:05 3130364                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_5832020a.so
+770e192000-770e1b3000 r-xp 0000b000 103:05 3130364                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_5832020a.so
+770e1b6000-770e1ba000 r--p 0002b000 103:05 3130364                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_5832020a.so
+770e1bd000-770e1be000 rw-p 0002e000 103:05 3130364                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_5832020a.so
+770e3c3000-770e3cf000 r--p 00000000 103:05 3130362                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_dfa135b2.so
+770e3d2000-770e3f3000 r-xp 0000b000 103:05 3130362                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_dfa135b2.so
+770e3f6000-770e3fa000 r--p 0002b000 103:05 3130362                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_dfa135b2.so
+770e3fd000-770e3fe000 rw-p 0002e000 103:05 3130362                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggm_m_dfa135b2.so
+770e412000-770e413000 r--p 00000000 103:05 3130361                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggtool_runtime.so
+770e416000-770e417000 r-xp 00000000 103:05 3130361                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggtool_runtime.so
+770e41a000-770e41c000 r--p 00000000 103:05 3130361                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggtool_runtime.so
+770e41f000-770e420000 rw-p 00001000 103:05 3130361                       
+/data/app/com.ggtool.vmpfixture-PfJ_kXgAW--1uv4gBkH7GA==/lib/arm64/libggtool_runtime.so
+
+

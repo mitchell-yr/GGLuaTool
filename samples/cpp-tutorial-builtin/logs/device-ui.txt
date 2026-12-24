@@ -1,0 +1,73 @@
+date: 2026-12-23 (device local time; screenshots 11:18-11:21)
+device serial: oftw7tjrjfmnbm4x
+device model: M2012K10C (ares)
+Android: 11 / API 30
+ABI: arm64-v8a,armeabi-v7a,armeabi
+display: 1080x2400 @ 440dpi
+
+test build
+  package: mituran.gglua.tool.tutorialtest
+  source: the same app code, manifest and built-in manual as this round's app-debug.apk
+  offset: only applicationId changed for side-by-side installation; the temporary build.gradle edit was reverted byte-for-byte
+  cert: CN=Android Debug, SHA-256 3b586ee5f13f016b4b39338d86bcb56952ac1ae1f2f4c1df5bfc710c7ec14bc4
+  installed with adb install -r; first-run agreement accepted and storage prompt cancelled on this disposable clone only
+
+observations
+  1. Community tab is offline ("社区暂时离线"), local cards still render.
+     Tutorial section shows two-column grid: GG 使用教程, C++ 模块编写教程, 函数文档, 加密教程, 函数添加.
+     screenshot: screenshots/01-community-card.png
+  2. Tap "C++ 模块编写教程" -> CppTutorialActivity.
+     title "C++ 模块编写教程", count "8 章".
+     chapter index:
+       开始之前 / 先看懂一次调用 / 入口、输入与输出 / 使用 ggmemory.h /
+       对接悬浮窗控件 / 组合实战：控件触发一次受保护的内存写入 / 调试、边界与检查表 / 相关文件
+     screenshots: 02-chapter-index.png; raw tree: evidence/ui/chapter-index.xml
+  3. Open chapter 4 "使用 ggmemory.h":
+     toolbar title "使用 ggmemory.h", subtitle "第 4 章  /  共 8 章".
+     body renders heading levels, inline code, fenced blocks and numbered/bullet lists.
+     toolbar has 搜索/退出 only; raw tree does NOT contain 运行器.
+     screenshots: 03-memory-chapter.png; raw tree: evidence/ui/memory-chapter.xml
+  4. Scroll into the API table: header, borders, rows and cell wrapping render with TablePlugin.
+     screenshot: 04-memory-table.png
+  5. Open chapter 6 through 下一章 twice:
+     toolbar title "组合实战：控件触发一次受保护的内存写入", subtitle "第 6 章  /  共 8 章".
+     title ellipsizes in the toolbar, full title remains in the body and chapter index.
+     screenshot: 05-full-example.png; raw tree: evidence/ui/full-example.xml
+  6. In-chapter search: tap search, type applyValue -> counter "1/2", view scrolls to highlighted applyValue inside the full C++ source block.
+     screenshot: 06-in-chapter-search.png; raw tree: evidence/ui/in-chapter-search.xml
+  7. Close search, return to chapter index, directory search type ggmemory -> count changes from "8 章" to "6 章";
+     remaining rows: 开始之前, 先看懂一次调用, 使用 ggmemory.h, 组合实战…, 调试、边界与检查表.
+     screenshot: 07-directory-search.png; raw tree: evidence/ui/directory-search.xml
+  8. Back to Community, tap 全部教程 -> dialog "全部教程".
+     Under 开发文档: GG 使用教程 (9 章), GG Lua 函数文档 (参考手册), C++ 模块编写教程 (8 章).
+     Under 专题: Lua 脚本加密教程, 修改器函数添加教程, plus the two existing 待开放 rows.
+     screenshot: 08-all-tutorials.png; raw tree: evidence/ui/all-tutorials.xml
+     Tapping the C++ row opens CppTutorialActivity with the same 8-chapter index.
+  9. Regression: open GG 使用教程 chapter 1 -> toolbar still contains 运行器; C++ chapter raw tree does not.
+     screenshot: 09-gg-tutorial-runner-regression.png; raw tree: evidence/ui/gg-regression.xml
+ 10. logcat checked after navigation: no FATAL EXCEPTION for the clone process; no CppTutorial load failure logged.
+
+initial clone install note
+  The pre-existing mituran.gglua.tool on this device was signed with a different debug certificate
+  (sig SHA-256 1d45e9e4...744e2), so the new app-debug.apk (3b586ee5...14bc4) could not replace it in place.
+  The clone was uninstalled after the first UI pass. The final app-debug.apk was also checked separately:
+  package mituran.gglua.tool, v2 signature valid, manual asset present, no tutorialtest bytes.
+
+final install pass (after the old-version report)
+  A. Backup private app data: /data/data/mituran.gglua.tool had only shared_prefs/AppPreferences.xml (173 bytes,
+     isFirstTime=false, agreementAccepted=true); files/ and cache were empty. Saved locally with adb exec-out.
+     /sdcard/Android/data/mituran.gglua.tool/files was empty. /sdcard/GGtool was not touched.
+  B. adb uninstall mituran.gglua.tool -> Success; adb install dist/cpp-studio/ggtool-cpp-studio-debug.apk -> Success.
+     Phone package list: only mituran.gglua.tool (no tutorialtest). Installed APK pulled back:
+     40538989 bytes, sha256 2ce07a4228c28fc06b252f7ae593a69117d386ead482384e99c9b64dd3898f81 (equals dist).
+  C. Restored shared_prefs/AppPreferences.xml through adb push + run-as cp; content read back identical.
+  D. First launch after reinstall asks storage permission ("存储权限申请" / 取消 / 前往设置); tapped 取消.
+     Home then Community tab load. UI tree package is mituran.gglua.tool.
+     Community shows C++ 模块编写教程 in the tutorial grid -> screenshots/10-final-installed-community.png.
+  E. Tapped card -> CppTutorialActivity, title "C++ 模块编写教程", "8 章", all eight chapters listed.
+     Resumed activity: mituran.gglua.tool/.tutorial.CppTutorialActivity.
+     screenshots/11-final-installed-index.png; evidence/ui/final-installed-index.xml.
+  F. Tapped chapter 4 -> "使用 ggmemory.h" renders; contains ggmemory.h content; UI tree has no 运行器.
+     screenshots/12-final-installed-memory.png; evidence/ui/final-installed-memory.xml.
+     Pressed back to leave the phone on the C++ tutorial index page.
+  G. logcat since reinstall launch has no FATAL EXCEPTION / AndroidRuntime crash for mituran.gglua.tool.

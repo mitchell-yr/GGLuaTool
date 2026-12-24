@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="com.ggtool.authoring.check">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+    <uses-permission android:name="com.ggtool.clang.plugin.permission.COMPILE"/>
+    <queries>
+        <package android:name="com.ggtool.clang.plugin"/>
+    </queries>
+    <application android:label="GGtool SDK Check" android:testOnly="true"
+                 android:extractNativeLibs="true" android:allowBackup="false" android:debuggable="true"/>
+    <instrumentation android:name="mituran.gglua.tool.cppstudio.AuthoringCheck"
+                     android:targetPackage="com.ggtool.authoring.check"/>
+</manifest>

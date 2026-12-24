@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_12a32103",
+      "name": "基址偏移修改",
+      "library": "libggm_m_12a32103.so",
+      "enabled": true,
+      "intervalMs": 0
+    }
+  ],
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "chainqa",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  }
+}

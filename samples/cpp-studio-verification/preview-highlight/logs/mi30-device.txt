@@ -1,0 +1,6 @@
+INSTRUMENTATION_RESULT: stream=
+Sora preview visible=true editable=false chars=880 scheme=io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
+screenshot=/storage/emulated/0/Android/data/com.ggtool.authoring.check/files/preview-highlight/preview.png
+PREVIEW HIGHLIGHT PASS
+
+INSTRUMENTATION_CODE: -1

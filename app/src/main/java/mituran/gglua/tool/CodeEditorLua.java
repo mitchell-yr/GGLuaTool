@@ -40,6 +40,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme;
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage;
@@ -675,18 +676,61 @@ public class CodeEditorLua extends AppCompatActivity {
             return;
         }
         EncryptionOptionsDialog dialog = new EncryptionOptionsDialog(this, bundle);
-        dialog.setOnExportListener((filename, encrypt, options) -> new Thread(() -> {
+        dialog.setOnExportListener((filename, encrypt, options) ->
+                prepareExport(bundle, filename, encrypt, options, code));
+        dialog.show();
+    }
+
+    private void prepareExport(boolean bundle, String filename, boolean encrypt,
+                               Set<LuaEncryptionModule.EncryptionOption> options, String code) {
+        boolean localVm = encrypt && options.contains(LuaEncryptionModule.EncryptionOption.LOCAL_VM);
+        boolean usesVmp = false;
+        if (!localVm) {
+            try {
+                usesVmp = VmpFallback.uses(new File(dirPath), code);
+            } catch (IOException ignored) {
+                // The normal export path reports project/module read errors.
+            }
+        }
+        if (usesVmp) {
+            confirmVmpFallback(bundle, filename, encrypt, options, code);
+        } else {
+            startExport(bundle, filename, encrypt, options, code, false);
+        }
+    }
+
+    private void confirmVmpFallback(boolean bundle, String filename, boolean encrypt,
+                                    Set<LuaEncryptionModule.EncryptionOption> options, String code) {
+        new SheetBuilder(this)
+                .setTitle("未启用本地 VM 保护")
+                .setMessage("脚本使用了本地 VM 专用的 vmp 接口，\n但本次是普通打包。\n\n"
+                        + "同意后仅对本次编译自动降级：\n"
+                        + "· vmp.searchGroup → gg.searchNumber\n  + gg.getResults\n"
+                        + "· vmp.editAll → gg.setValues\n"
+                        + "· vmp.decoyTransactions → 空操作\n\n"
+                        + "原脚本不会修改，仍可继续编辑或重新打包。\n"
+                        + "降级后仅使用普通 GG 调用，\n不再具有抗日志还原效果。")
+                .setNegativeButton("取消导出", null)
+                .setPositiveButton("同意并降级", (dialog, which) ->
+                        startExport(bundle, filename, encrypt, options, code, true))
+                .show();
+    }
+
+    private void startExport(boolean bundle, String filename, boolean encrypt,
+                             Set<LuaEncryptionModule.EncryptionOption> options,
+                             String code, boolean allowVmpFallback) {
+        new Thread(() -> {
             LuaCompiler compiler = new LuaCompiler(logManager);
             java.io.File result = compiler.export(new java.io.File(dirPath),
-                    filename, new java.io.File(path).getName(), code, bundle, encrypt, options);
+                    filename, new java.io.File(path).getName(), code, bundle, encrypt, options,
+                    allowVmpFallback);
             if (result != null && encrypt) new ExportProfiles(getApplicationContext()).remember(options);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (result != null) showExportSuccessDialog(result.getAbsolutePath(), compiler.exportNotice());
                 else openLogSheet();
             });
-        }, "lua-export").start());
-        dialog.show();
+        }, "lua-export").start();
     }
 
     private void showExportSuccessDialog(String outputPath, String notice) {

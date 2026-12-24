@@ -1,0 +1,42 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-22 19:36:42.524 I/GGToolOverlay(30795): PROVIDER_ON_CREATE pid=30795
+12-22 19:36:42.525 I/GGToolOverlay(30795): INSTALL pid=30795 canDraw=true periodMs=1200
+12-22 19:36:42.659 I/GGToolOverlay(30795): OVERLAY_ATTACHED pid=30795 package=com.ggtool.vmpfixture active=false
+12-22 19:37:16.569 I/GGToolOverlay(30795): LIBRARY_LOAD_BEGIN ggplugin
+12-22 19:37:16.572 I/GGToolOverlay(30795): LIBRARY_LOAD_OK ggplugin
+12-22 19:37:16.573 I/GGToolOverlay(30795): STATE enabled=true pid=30795
+12-22 19:37:16.600 I/GGToolOverlay(30795): EXEC n=1 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:17.783 I/GGToolOverlay(30795): EXEC n=2 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:18.986 I/GGToolOverlay(30795): EXEC n=3 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:20.187 I/GGToolOverlay(30795): EXEC n=4 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:21.392 I/GGToolOverlay(30795): EXEC n=5 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:22.590 I/GGToolOverlay(30795): EXEC n=6 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:23.799 I/GGToolOverlay(30795): EXEC n=7 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:24.996 I/GGToolOverlay(30795): EXEC n=8 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:26.193 I/GGToolOverlay(30795): EXEC n=9 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:27.398 I/GGToolOverlay(30795): EXEC n=10 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:28.599 I/GGToolOverlay(30795): EXEC n=11 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:29.804 I/GGToolOverlay(30795): EXEC n=12 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:31.003 I/GGToolOverlay(30795): EXEC n=13 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:32.203 I/GGToolOverlay(30795): EXEC n=14 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:32.267 I/GGToolOverlay(30795): STATE enabled=false pid=30795
+12-22 19:37:44.219 I/GGToolOverlay(30795): STATE enabled=true pid=30795
+12-22 19:37:44.226 I/GGToolOverlay(30795): EXEC n=1 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:45.427 I/GGToolOverlay(30795): EXEC n=2 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:46.630 I/GGToolOverlay(30795): EXEC n=3 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:47.834 I/GGToolOverlay(30795): EXEC n=4 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:49.033 I/GGToolOverlay(30795): EXEC n=5 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:50.234 I/GGToolOverlay(30795): EXEC n=6 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:51.437 I/GGToolOverlay(30795): EXEC n=7 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:52.638 I/GGToolOverlay(30795): EXEC n=8 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:53.842 I/GGToolOverlay(30795): EXEC n=9 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:55.042 I/GGToolOverlay(30795): EXEC n=10 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:56.246 I/GGToolOverlay(30795): EXEC n=11 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:57.447 I/GGToolOverlay(30795): EXEC n=12 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:58.661 I/GGToolOverlay(30795): EXEC n=13 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:37:59.854 I/GGToolOverlay(30795): EXEC n=14 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:38:01.053 I/GGToolOverlay(30795): EXEC n=15 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:38:02.255 I/GGToolOverlay(30795): EXEC n=16 result=user-ok pid=30795 input=overlay-on rc=0
+12-22 19:38:02.341 I/GGToolOverlay(30795): STATE enabled=false pid=30795
+12-22 19:38:02.360 I/GGToolOverlay(30795): OVERLAY_DETACHED pid=30795

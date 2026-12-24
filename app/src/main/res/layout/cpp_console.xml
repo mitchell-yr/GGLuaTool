@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E1E7F1" />
+    <LinearLayout
+        android:id="@+id/cpp_console_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="54dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="14dp"
+        android:gravity="center_vertical"
+        android:background="?attr/selectableItemBackground">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/cpp_ui_console"
+            android:gravity="center_vertical"
+            app:drawableStartCompat="@drawable/bp_squareterminal"
+            android:drawablePadding="9dp"
+            android:textColor="@color/ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/cpp_console_state"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:gravity="end"
+            android:paddingHorizontal="12dp"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+        <TextView
+            android:id="@+id/cpp_console_copy"
+            style="@style/CppAction"
+            android:text="@string/cpp_ui_copy"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/cpp_console_clear"
+            style="@style/CppAction"
+            android:text="@string/cpp_ui_clear"
+            android:visibility="gone" />
+        <ImageView
+            android:id="@+id/cpp_console_toggle"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/bp_chevronup" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/cpp_console_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="46dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="6dp"
+        android:gravity="center_vertical"
+        android:background="#FFF1EF"
+        android:foreground="?attr/selectableItemBackground"
+        app:drawableStartCompat="@drawable/bp_circlealert"
+        app:drawableEndCompat="@drawable/bp_chevronright"
+        app:drawableTint="@color/bp_danger"
+        android:drawablePadding="8dp"
+        android:textColor="@color/bp_danger"
+        android:textSize="14sp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:visibility="gone" />
+    <ScrollView
+        android:id="@+id/cpp_console_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="190dp"
+        android:fillViewport="true"
+        android:background="#101B31"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/cpp_console_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="#DAE6FF"
+            android:textColorHint="#99AECE"
+            android:fontFamily="monospace"
+            android:hint="@string/cpp_ui_no_output"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+    </ScrollView>
+</LinearLayout>

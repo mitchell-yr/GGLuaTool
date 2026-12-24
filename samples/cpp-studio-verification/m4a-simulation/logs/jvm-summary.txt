@@ -1,0 +1,8 @@
+suites=45 tests=282 failures=0 errors=0 skipped=0
+CppSimulationTest: tests=6 failures=0 errors=0
+  faultCatalogCoversM1RefusalScenarios
+  resultParsingKeepsReturnCodeOutputStageAndData
+  messageBuilderEscapesUserTextAsJson
+  messageBuilderMatchesM1UiRefusalMessages
+  simulationScreenIsIsolatedFromProjectBuildInjectionAndExport
+  missingNativeLibraryDegradesWithoutThrowing

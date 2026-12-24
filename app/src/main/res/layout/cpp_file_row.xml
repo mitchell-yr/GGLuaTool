@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:paddingStart="14dp"
+    android:paddingEnd="2dp">
+    <LinearLayout
+        android:id="@+id/cpp_open_file"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="72dp"
+        android:paddingVertical="13dp"
+        android:gravity="center_vertical"
+        android:background="?attr/selectableItemBackground">
+        <TextView
+            android:id="@+id/cpp_file_kind"
+            android:layout_width="36dp"
+            android:layout_height="42dp"
+            android:paddingTop="8dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:textSize="12sp"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="9sp"
+            android:autoSizeMaxTextSize="12sp"
+            android:autoSizeStepGranularity="1sp"
+            android:maxLines="1"
+            android:textStyle="bold"
+            android:background="@drawable/cpp_file" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/cpp_file_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="middle"
+                android:textColor="@color/ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/cpp_file_path"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:fontFamily="monospace"
+                android:singleLine="true"
+                android:ellipsize="middle"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+            <TextView
+                android:id="@+id/cpp_file_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:drawablePadding="6dp"
+                android:gravity="center_vertical"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/cpp_file_action"
+        style="@style/CppAction"
+        android:layout_height="48dp"
+        android:paddingHorizontal="11dp" />
+    <ImageButton
+        android:id="@+id/cpp_file_more"
+        android:contentDescription="@string/cpp_ui_actions"
+        style="@style/CppIcon"
+        android:src="@drawable/bp_ellipsis" />
+</LinearLayout>

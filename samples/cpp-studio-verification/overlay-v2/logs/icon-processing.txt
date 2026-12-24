@@ -1,0 +1,2 @@
+original: (256, 256) RGBA
+stored: (160, 160) RGBA; bytes=5961; base64_chars=7948; png_signature=True

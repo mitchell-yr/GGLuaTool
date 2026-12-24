@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "sdkApiVersion": 2,
+  "items": [
+    {"label":"gg::Context","insert":"Context","header":"ggtool.h","detail":"读取并校验悬浮窗调用输入"},
+    {"label":"gg::Library::find","insert":"find","header":"ggtool.h","detail":"按模块名定位已加载库"},
+    {"label":"library.symbol<T>","insert":"library.symbol","header":"ggtool.h","detail":"解析导出符号地址"},
+    {"label":"library.address<T>","insert":"library.address","header":"ggtool.h","detail":"按模块相对偏移获取地址"},
+    {"label":"gg::findUniqueU32","insert":"findUniqueU32","header":"ggtool.h","detail":"搜索并要求唯一候选"},
+    {"label":"address.patch","insert":"address.patch","header":"ggtool.h","detail":"校验旧值后写入并读回"},
+    {"label":"address.writeVerified","insert":"address.writeVerified","header":"ggtool.h","detail":"写入并校验结果"},
+    {"label":"GG_TRY","insert":"GG_TRY","header":"ggtool.h","detail":"检查 Result 并传播错误"},
+    {"label":"gg::ok","insert":"ok","header":"ggtool.h","detail":"返回成功结果"},
+    {"label":"gg::fail","insert":"fail","header":"ggtool.h","detail":"返回带阶段和错误码的失败"}
+  ]
+}

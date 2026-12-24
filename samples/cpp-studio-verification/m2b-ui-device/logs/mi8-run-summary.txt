@@ -1,0 +1,7 @@
+instrument_exit=0
+elapsed_ms=138002
+SDK CHECK PASS: present
+INSTRUMENTATION_CODE: -1
+compiled modules (ELF PASS lines): 20
+message matrix cases: native_ui=15, control_event=10, control_periodic=5
+

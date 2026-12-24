@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+        <ImageButton
+            android:id="@+id/cpp_editor_back"
+            android:layout_width="44dp"
+            android:layout_height="46dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_back"
+            android:src="@drawable/bp_arrowleft" />
+        <LinearLayout
+            android:id="@+id/cpp_switch_file"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp">
+            <TextView
+                android:id="@+id/cpp_editor_title"
+                android:layout_width="wrap_content"
+                app:drawableEndCompat="@drawable/bp_chevrondown"
+                android:drawablePadding="5dp"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+
+                android:textColor="@color/ink"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/cpp_editor_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_save"
+            android:layout_width="44dp"
+            android:layout_height="46dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_save"
+            android:src="@drawable/bp_save" />
+        <TextView
+            android:id="@+id/cpp_btn_compile"
+            style="@style/CppAction"
+            android:layout_marginHorizontal="4dp"
+            android:background="@drawable/cpp_build_action"
+            app:drawableStartCompat="@drawable/bp_hammer"
+            android:contentDescription="@string/cpp_ui_save_build"
+            android:text="@string/cpp_ui_build" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_manage"
+            android:layout_width="44dp"
+            android:layout_height="46dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_editor_options"
+            android:src="@drawable/bp_ellipsis" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_undo"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_undo"
+            android:src="@drawable/bp_undo2" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_redo"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_redo"
+            android:src="@drawable/bp_redo2" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_copy"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_copy"
+            android:src="@drawable/bp_copy" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_paste"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_paste"
+            android:src="@drawable/bp_clipboard" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_find"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_find"
+            android:src="@drawable/bp_search" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_outline"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_outline"
+            android:src="@drawable/bp_bookopen" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/cpp_btn_edit"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cpp_ui_line_actions"
+            android:src="@drawable/bp_pencil" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/hairline" />
+
+    <include layout="@layout/bp_editor_find" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingTop="0dp">
+        <io.github.rosemoe.sora.widget.CodeEditor
+            android:id="@+id/editor"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:background="@drawable/bp_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/cpp_ui_version"
+            android:textColor="@color/accent_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/cpp_editor_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:paddingStart="14dp"
+            android:paddingEnd="0dp"
+            android:singleLine="true"
+
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+        <TextView
+            android:id="@+id/cpp_wrap"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:textSize="12sp"
+            android:background="?attr/selectableItemBackground" />
+        <TextView
+            android:id="@+id/editor_position"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:paddingStart="10dp"
+            android:paddingEnd="0dp"
+            android:contentDescription="@string/cpp_ui_goto"
+            android:text="@string/cpp_ui_start_position"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/symbol_bar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="#F0F4FB"
+        android:scrollbars="none">
+        <LinearLayout
+            android:id="@+id/symbol_container"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:paddingBottom="2dp"
+            android:paddingEnd="4dp"
+            android:paddingStart="4dp"
+            android:paddingTop="2dp" />
+    </HorizontalScrollView>
+</LinearLayout>

@@ -1,0 +1,4 @@
+﻿main apk 1ea41e893c755cb009c01248d41e9dd278d677fbf2e01f7e013d568e98d42223  /data/app/mituran.gglua.tool-5mMAN6_8OpCa8zKN4crTtw==/base.apk
+main package: package:mituran.gglua.tool
+test package: 
+fixture pid: 

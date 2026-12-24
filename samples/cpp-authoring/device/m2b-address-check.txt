@@ -1,0 +1,74 @@
+INSTRUMENTATION_RESULT: stream=
+MI 8 API 29
+hello bundled NDK PASS (1)
+ui_preview bundled NDK PASS (10)
+base_offset bundled NDK PASS (2)
+ui bundled NDK PASS (10)
+unique bundled NDK PASS (2)
+process backend PASS (25)
+GGTool Clang 0.5.0
+hello runtime PASS
+hello ELF PASS 308624 bytes 3146 ms SHA256 fce6726d3dd2975759dc3e3a77fa2514f8d5c7bc522a52dcd6ea4f893300f8c8
+hello_128 runtime PASS
+hello_128 ELF PASS 308624 bytes 3200 ms SHA256 659798370a37c1a77f05569351a54db2cdbc3f3a5ce2e138c860e5709222ace9
+legacy PASS (code.cpp migrated, 129 rejected, 128 rebuilt, digest upgraded)
+ui_preview runtime PASS
+ui_preview ELF PASS 342384 bytes 5455 ms SHA256 a8c70ace93eb5b39d96471c28b62b6bc8693039a03b660af55d862c98a48b527
+base_offset runtime PASS
+base_offset ELF PASS 341368 bytes 5410 ms SHA256 188164260fed7dacb32fe4747c306077f880fd0cf10d4668787b041bafec8d61
+ui runtime PASS
+ui ELF PASS 347392 bytes 5723 ms SHA256 caad18f39b4e0189241bb8f0634d4b2c652d6aa820eb64927281292af63cae8d
+unique runtime PASS
+unique ELF PASS 341304 bytes 5424 ms SHA256 aa5b15975b5afe8c11b892b2f9347c07d97fb2844f2b0f0cd3d055a0792745dc
+script_minimal runtime PASS
+script_minimal ELF PASS 335632 bytes 5165 ms SHA256 26061a0d42027127061de805d336317d1ab5b8cc34de7bf41d59ea169b5ea10c
+recipe golden PASS, lookup rc=20, JNI T3 888 -> 305419896, repeat rc=31, reset PASS
+recipe runtime PASS
+recipe ELF PASS 682968 bytes 6480 ms SHA256 a1d9dfac490e09c9419b1fd0d452d396b2c07a0ae0c4b483236cf952a8f281e1
+value_search T0 1121 -> 12648430, other fields unchanged, repeat rc=21, reset PASS
+value_search runtime PASS
+value_search ELF PASS 686752 bytes 6480 ms SHA256 4b1e0f93c146e62bcafa5b67ea3815aa1dbc2f07b8b81bc05b3ac91153dd9b9a
+value_neighbors T0 1121 -> 12648430, other fields unchanged, repeat rc=21, reset PASS
+value_neighbors runtime PASS
+value_neighbors ELF PASS 686832 bytes 6638 ms SHA256 9b2a89bd03e45ddb7cfaa02bf9f92dd8da0bc40767d6c7aedbd3e0a540b3b602
+symbol value 888 rc=0 JNI PASS
+symbol runtime PASS
+symbol ELF PASS 681544 bytes 6388 ms SHA256 259f99cc9e5d95f1cb130cf36eea08aba5ba0a6b704f7312342267436b5855f2
+symbol_write updated 888 -> 305419896 rc=0 JNI PASS
+symbol_write runtime PASS
+symbol_write ELF PASS 684568 bytes 6462 ms SHA256 7fee2708205d42a6a16078371bad19d23d77e121a2696c93a07332f8b9a01ecb
+symbol_offset value 888 rc=0 JNI PASS
+symbol_offset runtime PASS
+symbol_offset ELF PASS 681696 bytes 6322 ms SHA256 484e6fd7c572bda0b5709ffdceb44638bf5521256d71c5de6e4acd78eac458b6
+symbol_missing locate: symbol not exported: ggs_missing_test_symbol (undefined symbol: ggs_missing_test_symbol); check exported data symbol: ggs_missing_test_symbol rc=20 JNI PASS
+symbol_missing runtime PASS
+symbol_missing ELF PASS 681544 bytes 6316 ms SHA256 4dacf396ca312d8d5b3099a712d08b727d72860aa7d8cfb776560411c1d2e372
+pointer_chain value 777 rc=0 JNI PASS
+pointer_chain runtime PASS
+pointer_chain ELF PASS 685008 bytes 6413 ms SHA256 9a521cbfb37fb6b97ebac9c1016e5427cb6d1c83b73bea182acd7cb199f60236
+pointer_chain_write updated 777 -> 305419896 rc=0 JNI PASS
+pointer_chain_write runtime PASS
+pointer_chain_write ELF PASS 688280 bytes 6516 ms SHA256 5086f155e26ca652bc45994b5ab94703ece46a2bfd0cc873fd21ac06e41ad968
+process_module independent read-back and restore PASS
+process_module runtime PASS
+process_module ELF PASS 691256 bytes 6671 ms SHA256 098359e24f91924a1c2b7d796e9a7544804f7a9e7232282328281adbd7235287
+SDK CHECK PASS
+
+INSTRUMENTATION_CODE: -1
+
+INSTRUMENTATION_RESULT: stream=
+cancel PASS
+failed save, header rollback and retry PASS
+field correction, recreate, save without build PASS
+build PASS 38d889e6fad4cf916f4554ff96882ebc8348af948a682e2373807590825ffcb6
+build PASS da39485a580da047e8f830e4967916f1db2cf88a1573ef52f219b1d9f1fe63e7
+kNewValue 0x12345678u -> 0x12345679u PASS
+three entries, confirmed overwrite, stale SO PASS
+build PASS 0bc73875cefa56675a5fbbc5908fde529ee0aef9cffcfda9d735856a19115207
+Dword, Qword, search validation, switch drafts, recreate and compile PASS
+build PASS f9a1062247efba74bdca71301571bb72feb39da6e889f7987706e4407f849a24
+build PASS ef796bfbe07311147323f6dbc1c4be8788cd534b63d107ad49c626ae7793f920
+symbol write, chain read, validation, restore, save and compile PASS
+RECIPE UI PASS
+
+INSTRUMENTATION_CODE: -1

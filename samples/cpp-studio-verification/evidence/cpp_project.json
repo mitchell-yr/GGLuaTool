@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_dfa135b2",
+      "name": "主模块",
+      "source": "main.cpp",
+      "origin": "built",
+      "sha256": "b192b3aecb33b9e0986f9e974b22ce0d70bfbe7fc4fae54bf1629766690e69a3",
+      "sourceSha256": "daad5b40d70faea4a821213ff58baf3da39f19ce25fefd6086efa848153b5a43",
+      "builtAt": 1797941876869,
+      "buildError": "",
+      "intervalMs": 0
+    },
+    {
+      "id": "m_5832020a",
+      "name": "周期模块B",
+      "source": "m_5832020a.cpp",
+      "origin": "built",
+      "sha256": "c4556422f4a7b6b70904d0d59a34810cdfd4f95a613dc898a0092bc5d0aed425",
+      "sourceSha256": "69cfc735351fa342d263cabecaa9a8ca2c4d957bdaad5aace64b5e4d853b65c9",
+      "builtAt": 1797941865364,
+      "buildError": "",
+      "intervalMs": 500
+    },
+    {
+      "id": "m_4562555c",
+      "name": "qa-import",
+      "source": null,
+      "origin": "imported",
+      "sha256": "c4556422f4a7b6b70904d0d59a34810cdfd4f95a613dc898a0092bc5d0aed425",
+      "sourceSha256": "",
+      "builtAt": 1797942677160,
+      "buildError": "",
+      "intervalMs": 0
+    }
+  ]
+}

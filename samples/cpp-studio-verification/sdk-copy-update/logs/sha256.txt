@@ -1,0 +1,5 @@
+f6eecbc9970ff985b15483cde58391c08fd7e4105ecc7a7a44d5b5e0a9d0eaff  app-debug.apk (41358681 bytes)
+98cd295094dfd37edf91d7fa6f700c393633eeb0b8065fa5ce0e8826ea9dc0c2  CppMemorySdk.java (9531 bytes)
+b99076bdb5bd5a3db9ca25db42cd1bf3fe85952044004d6d27ba351c3b796abc  CppProjectActivity.java (62586 bytes)
+4f49a767cb8a0efb2c520ca4a097537a6e485972285849012a49c389f98d75ba  CppRecipeActivity.java (55497 bytes)
+ebcefbda918bd06dee2f907461046c72a8f0815b76ab48235ee71ae1073daf97  CppSdkUpdateTest.java (3980 bytes)

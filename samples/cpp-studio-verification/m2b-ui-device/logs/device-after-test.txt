@@ -1,0 +1,5 @@
+package com.ggtool.authoring.check uninstalled: Success
+pm path com.ggtool.authoring.check: (empty)
+pidof com.ggtool.vmpfixture: (empty)
+retained: mituran.gglua.tool, com.ggtool.authoring.practice, com.ggtool.clang.plugin, com.ggtool.vmpfixture
+

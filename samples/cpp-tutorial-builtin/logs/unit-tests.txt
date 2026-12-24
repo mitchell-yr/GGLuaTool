@@ -1,0 +1,17 @@
+date: 2026-12-23
+command: gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain --no-daemon --offline
+result: BUILD SUCCESSFUL
+
+test suites=32
+tests=211
+failures=0
+errors=0
+skipped=0
+
+new suite: mituran.gglua.tool.tutorial.CppTutorialManualTest
+  tests=2 failures=0 errors=0 skipped=0
+  - splitsOnlyOutsideFencesAndCleansChapterTitles
+  - normalizesLineEndingsAndAcceptsLongerClosingFences
+
+previous baseline: 31 suites / 209 tests
+this round adds: 1 suite / 2 tests

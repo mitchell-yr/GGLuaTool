@@ -13,7 +13,7 @@ import io.github.rosemoe.sora.widget.CodeEditor;
 import io.github.rosemoe.sora.widget.EditorSearcher;
 
 /** Inline find bar. File previews never expose replacement controls. */
-final class EditorFind {
+public final class EditorFind {
     private final EditorSearcher searcher;
     private final EditText query, replacement;
     private final TextView count;
@@ -21,7 +21,7 @@ final class EditorFind {
     private final OnBackPressedCallback back;
     private boolean pending;
 
-    static void show(AppCompatActivity host, CodeEditor editor, boolean editable) {
+    public static void show(AppCompatActivity host, CodeEditor editor, boolean editable) {
         View bar = host.findViewById(R.id.editor_find);
         EditorFind find = (EditorFind) bar.getTag();
         if (find == null) {

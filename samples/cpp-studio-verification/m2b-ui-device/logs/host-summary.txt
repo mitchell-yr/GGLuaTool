@@ -1,0 +1,11 @@
+exit=0
+android29 strict: PASS count=30
+M4A simulation cases: PASS (46)
+base_offset scenario checks: PASS (8)
+ui scenario checks: PASS (17)
+unique scenario checks: PASS (12)
+ui-flow-test: PASS (click, tick, legacy, other button, malformed input)
+expected compiler rejection: PASS reject_type
+expected compiler rejection: PASS reject_entry
+expected compiler rejection: PASS reject_memory_type
+

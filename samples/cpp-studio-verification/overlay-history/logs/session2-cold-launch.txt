@@ -1,0 +1,7 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-23 23:50:04.564 21852 21852 I GGToolOverlay: PROVIDER_ON_CREATE
+12-23 23:50:04.575 21852 21852 I GGToolOverlay: CONFIG modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:04.576 21852 21852 I GGToolOverlay: INSTALL pid=21852 canDraw=true modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:04.728 21852 21852 I GGToolOverlay: OVERLAY_ATTACHED pid=21852 package=com.ggtool.vmpfixture expanded=false x=898 y=1920 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:04.736 21852 21852 I VmpFixture: ACTIVITY target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

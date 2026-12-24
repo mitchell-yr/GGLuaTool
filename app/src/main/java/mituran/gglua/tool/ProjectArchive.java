@@ -25,6 +25,9 @@ final class ProjectArchive {
         if (mode == Mode.SNAPSHOT) return true;
         return path.equals("project_info.json") || path.equals("code.lua") || path.equals("code.cpp")
                 || path.equals("code.json") || path.equals("modules")
+                || path.equals("cpp_project.json") || path.equals("src") || path.startsWith("src/")
+                || path.equals("include") || path.startsWith("include/")
+                || path.equals("artifacts") || path.startsWith("artifacts/")
                 || (path.startsWith("modules/") && name.endsWith(".lua") && !name.startsWith("."));
     }
 

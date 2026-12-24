@@ -70,6 +70,25 @@ local written = vmp.editAll(hits, 5, gg.TYPE_DWORD, {candidates = 4})
 -- 通过 copyMemory 从临时页写入命中地址；调用 vmp.editAll 不会产生真实 editAll 日志。
 ```
 
+### 普通打包的编译期自动降级
+
+`vmp.*` 只在本地 VM 宿主注入。如果脚本引用了全局 `vmp`，打包时却未启用“本地 VM 保护”（包括不加密、只做普通字节码导出，以及选择字符串加密/变量混淆等普通选项），点击导出后会先显示与编辑器相同的 `SheetBuilder` 底部确认弹层：
+
+- **取消导出**：不生成任何文件。
+- **同意并降级**：只对本次编译输入做临时处理，原 `.lua` 和模块文件不会写回、不会被改写。
+
+检测使用 LuaJ 编译后的字节码，只识别真正的全局 `vmp` 引用：注释、字符串、局部变量或普通表字段恰好叫 `vmp` 不会误触发。主脚本和项目模块使用与正式导出相同的打包输入，因此只在模块中调用 `vmp.*` 也会被识别。
+
+同意后的普通产物不再包含 VM 的私有实现，而是在编译输入前临时加入普通 GG 适配层（行号不变）；未加密完整包里的 `_source.lua` 仍是未改动的原文。降级对应关系：
+
+| 原调用 | 普通打包下的行为 |
+| --- | --- |
+| `vmp.searchGroup(pattern, type, options)` | `gg.searchNumber(pattern, type)` + `gg.getResults(maxResults)`，按 GG 返回的记录筛出首 token、去重并按可写范围过滤，返回同样形状的 `{address, flags}` 表。完整 pattern 会出现在 GG 日志中。 |
+| `vmp.editAll(hits, value, type, options)` | 对 `hits` 中的地址逐个准备 `{address, flags, value}`，用普通 `gg.setValues` 写入并返回写入数量；不再使用 arena、随机候选或 `copyMemory`。 |
+| `vmp.decoyTransactions(count, options)` | 不执行假搜索/假编辑，直接返回请求的 `count` 以保持脚本原有控制流。 |
+
+降级产物没有任何抗日志还原效果，`gg.searchNumber` 的完整模式、`gg.setValues` 的目标和值都会出现在普通调用日志中。`gg.searchNumber` 原样透传的普通调用、编辑器“仅编译检查”和普通运行不在此流程内。编译入口也要求显式同意标志；未同意时直接拒绝普通导出，不会静默生成运行时会因 `vmp` 为 nil 而失败的产物。
+
 ### `vmp.searchGroup(pattern, type, options?)`
 
 - `pattern` 是用 `;` 分隔的**精确非负整数**（1～16 个）：纯数字按十进制；`0x..`、数字加 `h` 后缀或含 `a-f` 的 token 按十六进制。例：`"1121;555;0x4f;888"`。不支持范围、通配、小数、负数、模糊/加密/分组后缀，也不支持 QWORD；不符合就报错，不会退回明文搜索。

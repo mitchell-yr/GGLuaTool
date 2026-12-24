@@ -1,0 +1,13 @@
+﻿device: oftw7tjrjfmnbm4x M2012K10C (ares), Android 11 / API 30
+package: mituran.gglua.tool
+version: 1.0 (code 1), targetSdk 35
+installed path: /data/app/~~muLBE23QgnHkLodp0694Jw==/mituran.gglua.tool-Jb1JhjhOBC6OdnSOf9M2QA==/base.apk
+dist APK bytes: 41323180
+dist APK SHA-256: 6d2ea587c36df53521ad8cc4fb4cdd200607044ad7e3db37bb530c97d470b1f5
+device readback bytes: 41323180
+device readback SHA-256: 6d2ea587c36df53521ad8cc4fb4cdd200607044ad7e3db37bb530c97d470b1f5
+installed hash equals dist: True
+signature: Android Debug, APK Signature Scheme v2, cert SHA-256 3b586ee5f13f016b4b39338d86bcb56952ac1ae1f2f4c1df5bfc710c7ec14bc4
+all-files authorization (granted through the system settings switch):
+Uid mode: MANAGE_EXTERNAL_STORAGE: allow
+MANAGE_EXTERNAL_STORAGE: default; time=+2m25s893ms ago; rejectTime=+3m20s949ms ago

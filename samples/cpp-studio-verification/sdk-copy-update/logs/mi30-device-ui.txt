@@ -1,0 +1,8 @@
+INSTRUMENTATION_RESULT: stream=
+plan dialog shown, confirm button found
+screenshot=/storage/emulated/0/Android/data/com.ggtool.authoring.check/files/sdk-update-dialog.png
+backup=ggtool.h.v0.bak bytes=81
+updated bytes=21944 ggui/ggmemory unchanged
+SDK UPDATE UI PASS
+
+INSTRUMENTATION_CODE: -1

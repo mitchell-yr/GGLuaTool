@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "m_ca0cb3b0",
+      "name": "主模块",
+      "source": "main.cpp",
+      "origin": "none",
+      "sha256": "",
+      "sourceSha256": "",
+      "builtAt": 0,
+      "buildError": "",
+      "intervalMs": 0
+    },
+    {
+      "id": "m_0a868062",
+      "name": "基址偏移修改",
+      "source": "m_0a868062.cpp",
+      "origin": "built",
+      "sha256": "58a1d846f1d248fbea0fd74d685f8ea0a8c1ea211b297626cd51c3298237a71d",
+      "sourceSha256": "inputs-v1:873d13b6ff8f252fa6fdeb9eb4dcb92142ed99a73a8e9d5bb3f2892e92a7caee",
+      "builtAt": 1798045143843,
+      "buildError": "",
+      "intervalMs": 0,
+      "authoring": {
+        "kind": "recipe",
+        "recipe": "base_offset",
+        "recipeVersion": 1,
+        "parameters": {
+          "name": "基址偏移修改",
+          "control": {
+            "timing": "",
+            "trigger": "",
+            "arm": "",
+            "number": "",
+            "low": "0",
+            "high": "100",
+            "bind": "",
+            "idle": "等待触发",
+            "refused": "请先打开安全开关",
+            "done": "已接收",
+            "error": "数值无效"
+          },
+          "library": "libvmpfixture.so",
+          "type": "u32",
+          "moduleOffset": "0x3B0C",
+          "fieldOffset": "0",
+          "newValue": "0x1234567A",
+          "expectedEnabled": true,
+          "expected": "888"
+        },
+        "generatedSha256": "9197a6e55954fa23dfdba6e2f80833fee7d67bfd9c6a8f2169eb0d77aa5766d7",
+        "detached": true
+      }
+    }
+  ]
+}

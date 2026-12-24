@@ -1,0 +1,7 @@
+2782424a0ad4170c3b9defcb0f1399a69e9441b75e0d201e304a129f00a583b2  samples/cpp-authoring/native/ui.cpp
+b477daf01b8aec556d6ba6321f8913e51cc06fc1ef5b03039fa8f551643843ee  app/src/main/assets/inject/bridge.dex
+a2332e8c305c5a3077803eff0ee628e8cd34d42a03c16ee1ae1153ea3b77f4c9  app/src/main/assets/inject/libggtool_runtime.so
+28c79dc03badf55bd3933e7b51bc5a9e8b7ed5872bb2d77b3dd98ec3b4fe6f26  samples/cpp-studio-verification/overlay-history/repackage.py
+95ef01818c09c6e0f1a6cb6ad19fc522d2b21c62fcfc2b8a357fe9b4c61eb925  samples/cpp-studio-verification/overlay-history/artifacts/native_ui.so
+2a3fe8b720fdb0ab11314afbbe2f5ded5dbdf9916ff95a7b1163c2e29652516b  samples/cpp-studio-verification/overlay-history/artifacts/native-ui-config.json
+b4cf255c80d584d9ca10182c07c1990f128482b83f0a2566feaf03326b203510  samples/cpp-studio-verification/overlay-history/artifacts/overlay-history-injected.apk

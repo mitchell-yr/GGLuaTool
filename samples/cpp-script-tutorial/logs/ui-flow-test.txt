@@ -1,0 +1,5 @@
+compiler: g++.exe (MinGW-W64) 16.2.0 (Rev3, Built by MSYS2 project)
+command: g++ -std=c++17 -O2 -Wall -Wextra -Werror -I app/src/main/assets/cpp_sdk samples/cpp-script-tutorial/tests/ui_flow_test.cpp -o <temp>/ggtool-ui-flow-test.exe
+compile exit=0 (no diagnostics)
+run exit=0
+ui-flow-test: PASS (click, tick, legacy, other button, malformed input)

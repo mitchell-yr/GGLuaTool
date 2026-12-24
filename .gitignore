@@ -14,3 +14,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local release/test builds and signing material are never source.
+/dist/
+*.keystore
+*.jks
+samples/**/build/
+samples/**/out/
+
+# Probe outputs and screenshots written to the repository root stay local.
+/gg_*.png
+/gg_*.lua

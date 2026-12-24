@@ -1,0 +1,4 @@
+4d091ba2543ec6c025da6910ca76688bda0d71cfc5e0a804ac7312073b31ebc3  app-debug.apk (41975024 bytes)
+cf228b2e6e74fbb0e235acbdbf8a9fe6f78f4ceb315e3de6305fdba7a4b034df  CppBindings.java (8488 bytes)
+3153b261b6242c397fa9aec25845ae68d146ffdc86f2930db050bd543f25de84  CppOverlaySettingsActivity.java (117041 bytes)
+8e0b2c1b8ea10a115c8c9b24eaa5b16c80215f411ade86e306d6013f02265405  CppBindingsTest.java (13295 bytes)

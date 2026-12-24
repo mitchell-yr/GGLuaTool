@@ -1,0 +1,3 @@
+﻿Command: gradlew.bat :app:testDebugUnitTest --console=plain --offline
+Result: suites=33 tests=213 failures=0 errors=0 skipped=0
+New suite: mituran.gglua.tool.ProjectStorageAccessTest tests=2 failures=0 errors=0 skipped=0

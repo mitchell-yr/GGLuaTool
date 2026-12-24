@@ -1,0 +1,6 @@
+INSTRUMENTATION_RESULT: stream=
+outdated SDK failure offers explicit update action
+backup=ggtool.h.v0.bak updated=21944 sourceModules=1 (not auto-saved)
+RECIPE SDK ACTION PASS
+
+INSTRUMENTATION_CODE: -1

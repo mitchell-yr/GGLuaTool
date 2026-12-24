@@ -1,0 +1,118 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-24 10:33:17.394 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:17.397 23412 23412 I GGToolOverlay: STATE enabled=true pid=23412
+12-24 10:33:17.617 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=1 result=sched-a n=1 body=220ms rc=0
+12-24 10:33:17.682 23412 23412 I GGToolOverlay: OVERLAY_REPOSITIONED y=1283 height=1073
+12-24 10:33:17.699 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:17.881 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=1 result=legacy-handwritten n=1 body=180ms rc=0
+12-24 10:33:17.946 23412 23412 I GGToolOverlay: OVERLAY_REPOSITIONED y=1195 height=1161
+12-24 10:33:17.962 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:18.223 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=1 result=sched-c n=1 body=260ms rc=0
+12-24 10:33:18.264 23412 23412 I GGToolOverlay: OVERLAY_REPOSITIONED y=1151 height=1205
+12-24 10:33:18.305 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:18.525 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=2 result=sched-a n=2 body=220ms rc=0
+12-24 10:33:18.930 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:19.111 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=2 result=legacy-handwritten n=2 body=180ms rc=0
+12-24 10:33:19.193 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:19.414 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=3 result=sched-a n=3 body=220ms rc=0
+12-24 10:33:19.981 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:20.201 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=4 result=sched-a n=4 body=220ms rc=0
+12-24 10:33:20.283 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:20.463 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=3 result=legacy-handwritten n=3 body=180ms rc=0
+12-24 10:33:20.545 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:20.806 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=2 result=sched-c n=2 body=260ms rc=0
+12-24 10:33:20.887 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:21.108 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=5 result=sched-a n=5 body=220ms rc=0
+12-24 10:33:21.514 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:21.695 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=4 result=legacy-handwritten n=4 body=180ms rc=0
+12-24 10:33:21.777 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:21.998 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=6 result=sched-a n=6 body=220ms rc=0
+12-24 10:33:22.567 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:22.787 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=7 result=sched-a n=7 body=220ms rc=0
+12-24 10:33:22.870 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:23.052 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=5 result=legacy-handwritten n=5 body=180ms rc=0
+12-24 10:33:23.134 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:23.396 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=3 result=sched-c n=3 body=260ms rc=0
+12-24 10:33:23.479 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:23.700 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=8 result=sched-a n=8 body=220ms rc=0
+12-24 10:33:24.108 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:24.290 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=6 result=legacy-handwritten n=6 body=180ms rc=0
+12-24 10:33:24.372 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:24.593 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=9 result=sched-a n=9 body=220ms rc=0
+12-24 10:33:25.161 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:25.383 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=10 result=sched-a n=10 body=220ms rc=0
+12-24 10:33:25.467 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:25.648 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=7 result=legacy-handwritten n=7 body=180ms rc=0
+12-24 10:33:25.729 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:25.990 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=4 result=sched-c n=4 body=260ms rc=0
+12-24 10:33:26.072 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:26.293 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=11 result=sched-a n=11 body=220ms rc=0
+12-24 10:33:26.698 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:26.879 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=8 result=legacy-handwritten n=8 body=180ms rc=0
+12-24 10:33:26.961 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:27.181 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=12 result=sched-a n=12 body=220ms rc=0
+12-24 10:33:27.750 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:27.971 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=13 result=sched-a n=13 body=220ms rc=0
+12-24 10:33:28.053 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:28.234 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=9 result=legacy-handwritten n=9 body=180ms rc=0
+12-24 10:33:28.316 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:28.577 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=5 result=sched-c n=5 body=260ms rc=0
+12-24 10:33:28.659 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:28.881 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=14 result=sched-a n=14 body=220ms rc=0
+12-24 10:33:29.286 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:29.467 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=10 result=legacy-handwritten n=10 body=180ms rc=0
+12-24 10:33:29.549 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:29.770 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=15 result=sched-a n=15 body=220ms rc=0
+12-24 10:33:30.336 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:30.557 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=16 result=sched-a n=16 body=220ms rc=0
+12-24 10:33:30.638 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:30.818 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=11 result=legacy-handwritten n=11 body=180ms rc=0
+12-24 10:33:30.899 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:31.160 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=6 result=sched-c n=6 body=260ms rc=0
+12-24 10:33:31.242 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:31.463 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=17 result=sched-a n=17 body=220ms rc=0
+12-24 10:33:31.867 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:32.048 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=12 result=legacy-handwritten n=12 body=180ms rc=0
+12-24 10:33:32.130 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:32.350 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=18 result=sched-a n=18 body=220ms rc=0
+12-24 10:33:32.922 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:33.142 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=19 result=sched-a n=19 body=220ms rc=0
+12-24 10:33:33.224 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:33.405 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=13 result=legacy-handwritten n=13 body=180ms rc=0
+12-24 10:33:33.487 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:33.748 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=7 result=sched-c n=7 body=260ms rc=0
+12-24 10:33:33.830 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:34.050 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=20 result=sched-a n=20 body=220ms rc=0
+12-24 10:33:34.457 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:34.638 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=14 result=legacy-handwritten n=14 body=180ms rc=0
+12-24 10:33:34.719 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:34.940 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=21 result=sched-a n=21 body=220ms rc=0
+12-24 10:33:35.508 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:35.729 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=22 result=sched-a n=22 body=220ms rc=0
+12-24 10:33:35.811 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:35.991 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=15 result=legacy-handwritten n=15 body=180ms rc=0
+12-24 10:33:36.074 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:36.335 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=8 result=sched-c n=8 body=260ms rc=0
+12-24 10:33:36.417 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:36.638 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=23 result=sched-a n=23 body=220ms rc=0
+12-24 10:33:37.044 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:37.225 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=16 result=legacy-handwritten n=16 body=180ms rc=0
+12-24 10:33:37.307 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:37.527 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=24 result=sched-a n=24 body=220ms rc=0
+12-24 10:33:38.098 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:38.318 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=25 result=sched-a n=25 body=220ms rc=0
+12-24 10:33:38.400 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:38.581 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=17 result=legacy-handwritten n=17 body=180ms rc=0
+12-24 10:33:38.662 23412 23573 I GGToolOverlay: UI_REQUEST module=m_2000_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:38.923 23412 23573 I GGToolOverlay: EXEC module=m_2000_adv n=9 result=sched-c n=9 body=260ms rc=0
+12-24 10:33:39.004 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:39.225 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=26 result=sched-a n=26 body=220ms rc=0
+12-24 10:33:39.630 23412 23573 I GGToolOverlay: UI_REQUEST module=m_1000_legacy input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:39.811 23412 23573 I GGToolOverlay: EXEC module=m_1000_legacy n=18 result=legacy-handwritten n=18 body=180ms rc=0
+12-24 10:33:39.893 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:40.113 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=27 result=sched-a n=27 body=220ms rc=0
+12-24 10:33:40.680 23412 23573 I GGToolOverlay: UI_REQUEST module=m_500_adv input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:33:40.900 23412 23573 I GGToolOverlay: EXEC module=m_500_adv n=28 result=sched-a n=28 body=220ms rc=0
+12-24 10:33:40.977 23412 23412 I GGToolOverlay: STATE enabled=false pid=23412
+12-24 10:34:06.452 23667 23667 I QueueProbe: OBSERVED_AFTER_OFF_QUIET_WINDOW

@@ -1,0 +1,51 @@
+chainqa-cpp.zip
+sources/main.cpp	194
+sources/m_12a32103.cpp	935
+sources/include/ggmemory.h	12463
+sources/include/ggtool.h	21944
+sources/include/ggui.h	13785
+cpp_export.json	300
+
+cpp_export.json:
+{
+  "schema": 1,
+  "modulesWithSource": [
+    {
+      "module": "主模块",
+      "source": "main.cpp"
+    },
+    {
+      "module": "基址偏移修改",
+      "source": "m_12a32103.cpp"
+    }
+  ],
+  "missingSource": [],
+  "note": "源码导出不保证与项目内已编译\/导入的 .so 一致"
+}
+
+chainqa-so.zip
+libraries/libggm_m_12a32103.so	682968
+cpp_libraries.json	444
+
+cpp_libraries.json:
+{
+  "schema": 1,
+  "abi": "arm64-v8a",
+  "moduleAbi": "ggmodule-c-v1",
+  "modules": [
+    {
+      "id": "m_12a32103",
+      "name": "基址偏移修改",
+      "library": "libggm_m_12a32103.so",
+      "sha256": "787bc5d772667c53cab83ff89262c64dad27c17d60e963f44475fa8790ed9224",
+      "origin": "built",
+      "source": "m_12a32103.cpp"
+    }
+  ],
+  "skipped": [
+    {
+      "module": "主模块",
+      "reason": "没有可用 .so"
+    }
+  ]
+}

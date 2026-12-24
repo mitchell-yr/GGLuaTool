@@ -18,9 +18,12 @@ public class LuaCompiler {
     private Prototype compiledPrototype; // 保存编译后的原型
     private record ExportReport(String settings, int applied, String notice) {}
     private ExportReport report;
+    private String downgradeNotice = "";
 
     String exportNotice() {
-        return report == null ? "" : report.notice();
+        String notice = report == null ? "" : report.notice();
+        if (downgradeNotice.isEmpty()) return notice;
+        return notice.isEmpty() ? downgradeNotice : notice + "\n" + downgradeNotice;
     }
 
     public LuaCompiler(BuildOutputLogManager logManager) {
@@ -75,7 +78,8 @@ public class LuaCompiler {
     }
 
     /** 返回该次导出的实际处理清单。任何阶段失败均不发布文件。 */
-    private ExportReport compileWithEncryption(String luaCode, Set<EncryptionOption> options) {
+    private ExportReport compileWithEncryption(String luaCode, Set<EncryptionOption> options,
+                                               boolean downgradeVmp) {
         compiledPrototype = null;
         logManager.clear();
         if (luaCode == null || luaCode.trim().isEmpty()) {
@@ -94,8 +98,9 @@ public class LuaCompiler {
             logManager.logError("选项处理失败，" + failure.getMessage());
             return null;
         }
-        boolean unchanged = processed.code().equals(luaCode);
-        byte[] bytes = unchanged ? source : processed.code().getBytes(StandardCharsets.UTF_8);
+        String effective = downgradeVmp ? VmpFallback.apply(processed.code()) : processed.code();
+        boolean unchanged = effective.equals(luaCode);
+        byte[] bytes = unchanged ? source : effective.getBytes(StandardCharsets.UTF_8);
         Prototype output = unchanged ? original : compileStage(bytes, "处理后编译");
         if (output == null) return null;
         StringBuilder settings = new StringBuilder("=== Encryption Settings ===\n\n");
@@ -127,6 +132,15 @@ public class LuaCompiler {
             if (warning) logManager.logWarning(status);
             else logManager.logInfo(status);
         }
+        if (downgradeVmp) {
+            applied++;
+            settings.append("✓ vmp 专用接口降级\n  ")
+                    .append("仅本次编译改由普通 gg.searchNumber / gg.getResults / gg.setValues 执行；")
+                    .append("原脚本未修改，不再具有抗日志还原效果。\n\n");
+            if (notice.length() > 0) notice.append('\n');
+            notice.append("vmp 普通接口降级（仅本次编译，原脚本未修改，不具抗日志还原效果）");
+            logManager.logWarning("vmp 专用接口已降级为普通 GG 调用（仅本次编译，原脚本未修改）");
+        }
         compiledPrototype = output;
         logManager.logSuccess("处理后编译通过，共应用 " + applied + " 项");
         logManager.logDebug("源码 " + source.length + " 字节，处理后 " + bytes.length + " 字节");
@@ -151,8 +165,19 @@ public class LuaCompiler {
 
     public File export(File directory, String filename, String sourceName, String code,
                        boolean bundle, boolean encrypted, Set<EncryptionOption> selected) {
+        return export(directory, filename, sourceName, code, bundle, encrypted, selected, false);
+    }
+
+    /**
+     * @param allowVmpDowngrade the user explicitly accepted replacing vmp.* with
+     *        ordinary GG calls in the compilation input. The source is never written.
+     */
+    public File export(File directory, String filename, String sourceName, String code,
+                       boolean bundle, boolean encrypted, Set<EncryptionOption> selected,
+                       boolean allowVmpDowngrade) {
         long started = System.nanoTime();
         report = null;
+        downgradeNotice = "";
         try {
             if (selected != null && selected.contains(EncryptionOption.LOCAL_VM)) {
                 compiledPrototype = null;
@@ -170,10 +195,23 @@ public class LuaCompiler {
             EnumSet<EncryptionOption> options = EnumSet.noneOf(EncryptionOption.class);
             if (encrypted && selected != null) options.addAll(selected);
             code = LuaModules.bundle(directory, code);
+            boolean usesVmp = VmpFallback.uses(code);
+            if (usesVmp && !allowVmpDowngrade) {
+                logManager.clear();
+                logManager.logWarning("检测到 vmp 专用接口；普通导出需要用户同意编译期降级，"
+                        + "或改用本地 VM 保护。未生成文件。");
+                return null;
+            }
+            boolean downgradeVmp = usesVmp && allowVmpDowngrade;
             if (encrypted) {
-                report = compileWithEncryption(code, options);
+                report = compileWithEncryption(code, options, downgradeVmp);
                 if (report == null) return null;
-            } else if (!compile(code)) return null;
+            } else if (!compile(downgradeVmp ? VmpFallback.apply(code) : code)) {
+                return null;
+            } else if (downgradeVmp) {
+                downgradeNotice = "vmp 普通接口降级（仅本次编译，原脚本未修改，不具抗日志还原效果）";
+                logManager.logWarning("vmp 专用接口已降级为普通 GG 调用（仅本次编译，原脚本未修改）");
+            }
             String bundledSource = code;
             String base = sourceName.substring(0, sourceName.length() - 4);
             String info = createInfoContent(sourceName, new java.util.Date().toString());

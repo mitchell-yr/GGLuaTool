@@ -1,0 +1,5 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-22 19:36:42.524 I/GGToolOverlay(30795): PROVIDER_ON_CREATE pid=30795
+12-22 19:36:42.525 I/GGToolOverlay(30795): INSTALL pid=30795 canDraw=true periodMs=1200
+12-22 19:36:42.659 I/GGToolOverlay(30795): OVERLAY_ATTACHED pid=30795 package=com.ggtool.vmpfixture active=false

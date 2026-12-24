@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_ed170001",
+      "name": "编辑器验收模块",
+      "source": "editor_lab.cpp",
+      "origin": "built",
+      "sha256": "cd2cbe536d08a27a64f9f9a874b4876e99c174740a932d0e11b4be91d6db9b6a",
+      "sourceSha256": "63c25f8ef27d1cd36989da0fbfb43d1c781adac3ed46994ec64c87956d738e21",
+      "builtAt": 1797946693308,
+      "buildError": "",
+      "intervalMs": 0
+    }
+  ]
+}

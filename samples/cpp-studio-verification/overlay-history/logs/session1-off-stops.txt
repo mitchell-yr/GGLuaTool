@@ -1,0 +1,9 @@
+﻿--------- beginning of main
+12-23 23:49:38.070 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:38.070 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=10 result=idle rc=0
+12-23 23:49:39.128 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:39.129 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=11 result=idle rc=0
+12-23 23:49:40.188 19859 20755 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"true","write_memory":"false","note":"","speed":"75","mode":"fast"}}
+12-23 23:49:40.189 19859 20755 I GGToolOverlay: EXEC module=m_0a11ab01 n=12 result=idle rc=0
+12-23 23:49:40.822 19859 19859 I GGToolOverlay: STATE enabled=false pid=19859
+12-23 23:49:44.572 19859 19859 I VmpFixture: DUMP target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

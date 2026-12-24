@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_AGREEMENT_ACCEPTED = "agreementAccepted";
 
     // 权限相关常量
-    private static final int PERMISSION_REQUEST_CODE = 100;
+    static final int PERMISSION_REQUEST_CODE = 100;
     private static final String[] REQUIRED_PERMISSIONS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ?
             new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO} :
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ?
@@ -330,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
         builder.setNegativeButton("取消", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
-                Toast.makeText(MainActivity.this, "缺少存储权限，部分功能可能无法使用", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "未授权时无法读取或创建项目，可稍后在「项目」页点「前往授权」", Toast.LENGTH_LONG).show();
                 dialog.dismiss();
             }
         });
@@ -372,7 +372,7 @@ public class MainActivity extends AppCompatActivity {
                     createRequiredDirectories();
                     copyTemplates();
                 } else {
-                    Toast.makeText(this, "缺少存储权限，部分功能可能无法使用", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "未授权时无法读取或创建项目，可稍后在「项目」页点「前往授权」", Toast.LENGTH_LONG).show();
                 }
             }
         }

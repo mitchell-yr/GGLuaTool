@@ -1,0 +1,8 @@
+﻿Android 10 / MI8 window dump (collapsed custom icon)
+    mOwnerUid=10258 mShowToOwnerOnly=true package=com.ggtool.vmpfixture appop=SYSTEM_ALERT_WINDOW
+    mAttrs={(898,1920)(154x154) gr=TOP START CENTER sim={adjust=pan} blurRatio=1.0 blurMode=0 ty=APPLICATION_OVERLAY fmt=TRANSLUCENT
+      fl=NOT_FOCUSABLE NOT_TOUCH_MODAL LAYOUT_IN_SCREEN HARDWARE_ACCELERATED}
+    Requested w=154 h=154 mLayoutSeq=12912
+    mBaseLayer=121000 mSubLayer=0    mToken=WindowToken{b84044e android.os.BinderProxy@7def349}
+
+Density 440dpi => 154px = 56dp touch window; visible badge child = 48dp.

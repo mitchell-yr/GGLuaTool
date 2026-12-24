@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="com.ggtool.clang.plugin.permission.COMPILE" />
+    <queries><package android:name="com.ggtool.clang.plugin" /></queries>
+    <application android:label="C++ 上手体验" android:allowBackup="false"
+        android:name=".cppstudio.PracticeApp" android:theme="@style/Theme.悠然GG助手"
+        android:icon="@drawable/practice_icon">
+        <activity android:name=".cppstudio.PracticeActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".cppstudio.CppProjectActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".cppstudio.CppRecipeActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".cppstudio.CppSourceEditorActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

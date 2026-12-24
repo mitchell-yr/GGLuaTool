@@ -1,0 +1,25 @@
+﻿{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_ed170001",
+      "name": "编辑器验收模块",
+      "library": "libggm_m_ed170001.so",
+      "enabled": true,
+      "intervalMs": 0
+    }
+  ],
+  "overlay": {
+    "version": 1,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "EditorLab",
+    "detail": "standard",
+    "summary": true
+  }
+}

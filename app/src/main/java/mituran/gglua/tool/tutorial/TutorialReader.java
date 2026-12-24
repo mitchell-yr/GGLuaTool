@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 import mituran.gglua.tool.DraggableScrollBar;
 import mituran.gglua.tool.R;
 
-/** Shared directory, reader and search UI for the four offline manuals. */
+/** Shared directory, reader and search UI for the offline manuals. */
 final class TutorialReader {
     private final AppCompatActivity host;
     private final List<TutorialChapter> chapters;
@@ -40,6 +40,11 @@ final class TutorialReader {
 
     TutorialReader(AppCompatActivity host, String title, List<TutorialChapter> chapters,
                    Markwon markdown) {
+        this(host, title, chapters, markdown, true);
+    }
+
+    TutorialReader(AppCompatActivity host, String title, List<TutorialChapter> chapters,
+                   Markwon markdown, boolean allowPractice) {
         this.host = host;
         this.chapters = chapters;
         this.markdown = markdown;
@@ -56,6 +61,7 @@ final class TutorialReader {
         findBar = host.findViewById(R.id.search_bar);
         find = host.findViewById(R.id.search_input);
         toolbar.inflateMenu(R.menu.menu_tutorial);
+        if (!allowPractice) toolbar.getMenu().removeItem(R.id.action_practice);
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_practice) {
                 hideFind();

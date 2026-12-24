@@ -1,0 +1,11 @@
+﻿{
+    "package":  "com.ggtool.vmpfixture",
+    "activity":  "com.ggtool.vmpfixture.MainActivity",
+    "targetSha256":  "7bb8dbb0917bd3c9c25e34035db690f280db7f70261a8a76df3ceae86c3c6cd1",
+    "nativeSha256":  "1b43ea297a3ffd69a9ef68c3b4d1300f296bf6bc73e60c49a74948bd4bb364b7",
+    "nativeBytes":  307704,
+    "output":  "C:\\ggtool\\samples\\cpp-plugin-overlay-inject\\out\\vmp-fixture-overlay-multi-plugin.apk",
+    "outputSha256":  "00643bd25e20293fa74899195008a868fc095af0e0a3c1c1c691ffe5b6a7a537",
+    "outputBytes":  123491,
+    "bridgeDexSha256":  "7adc26f122a50e93759eae7f972cc395c21339fd38cfbe6decc0529874d574f7"
+}

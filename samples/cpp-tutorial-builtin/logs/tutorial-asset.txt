@@ -1,0 +1,20 @@
+source: docs/cpp-scripting-tutorial.md
+  bytes=46136
+  sha256=532c040bde8a31a4e120d65fa2791603753ad2c2a717ae73e952bac60d4ac48a
+
+app asset: app/src/main/assets/GGtutorial/cpp/manual.md
+  bytes=45382
+  sha256=06048b1db1e420fe558d11dc21c42df60e847b8217f8667c08795eaa968119d5
+
+generator: python tools/sync_cpp_tutorial.py
+  exit=0
+  asset sha256 before == after: true
+  repository-relative markdown links remaining in asset: 0
+
+chapter split:
+  H2 headings in asset: 7
+  CppTutorialManual.split("...") chapters: 8
+  = preamble "开始之前" + 7 H2 sections
+
+unit test evidence: logs/unit-tests.txt
+device evidence: logs/device-ui.txt

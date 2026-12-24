@@ -131,8 +131,8 @@ public final class SheetBuilder extends AlertDialog.Builder {
         }
     }
 
-    static void chooseTemplate(Context context, String language, String[] labels,
-                               java.util.function.BiConsumer<Integer, Boolean> insert) {
+    public static void chooseTemplate(Context context, String language, String[] labels,
+                                      java.util.function.BiConsumer<Integer, Boolean> insert) {
         if (labels.length == 0) return;
         View form = android.view.LayoutInflater.from(context).inflate(R.layout.bp_template_import, null);
         ((TextView) form.findViewById(R.id.template_language_hint)).setText("仅显示 " + language + " 模板");

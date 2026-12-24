@@ -1,0 +1,3 @@
+﻿mituran.gglua.tool.cppstudio.CppOverlayDesignTest : tests=6 failures=0 errors=0 skipped=0
+mituran.gglua.tool.cppstudio.CppOverlaySettingsTest : tests=5 failures=0 errors=0 skipped=0
+TOTAL : suites=31 tests=209 failures=0 errors=0 skipped=0

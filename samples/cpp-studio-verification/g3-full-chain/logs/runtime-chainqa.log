@@ -1,0 +1,16 @@
+--------- beginning of main
+--------- beginning of system
+12-23 22:30:29.536 28046 28046 I GGToolOverlay: PROVIDER_ON_CREATE
+12-23 22:30:29.549 28046 28046 I GGToolOverlay: CONFIG modules=1 overlay=palette=amber opacity=100 icon=G imageIcon=false stateDot=true width=standard fontSize=standard anchor=topLeft detail=standard summary=true title=chainqa pages=1 controls=0
+12-23 22:30:29.549 28046 28046 I GGToolOverlay: INSTALL pid=28046 canDraw=true modules=1 overlay=palette=amber opacity=100 icon=G imageIcon=false stateDot=true width=standard fontSize=standard anchor=topLeft detail=standard summary=true title=chainqa pages=1 controls=0
+12-23 22:30:29.691 28046 28046 I GGToolOverlay: OVERLAY_ATTACHED pid=28046 package=com.ggtool.vmpfixture expanded=false x=142 y=712 overlay=palette=amber opacity=100 icon=G imageIcon=false stateDot=true width=standard fontSize=standard anchor=topLeft detail=standard summary=true title=chainqa pages=1 controls=0
+12-23 22:30:29.696 28046 28046 I VmpFixture: ACTIVITY target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-23 22:30:39.874 28046 28046 I GGToolOverlay: OVERLAY_EXPANDED x=142 y=712 width=858 height=526 page=page_main
+12-23 22:31:03.975 28046 28046 I GGToolOverlay: STATE enabled=true pid=28046
+12-23 22:31:04.038 28046 29127 I GGToolOverlay: EXEC module=m_12a32103 n=1 result=updated 888 -> 195948557 rc=0
+12-23 22:31:14.730 28046 28046 I VmpFixture: DUMP target=1121,555,79,195948557,2468,1357 shadow=1100,600,100,900,2500,1400
+12-23 22:31:21.078 28046 28046 I GGToolOverlay: OVERLAY_COLLAPSED x=142 y=712
+12-23 22:31:31.806 28046 28046 I GGToolOverlay: STATE enabled=false pid=28046
+12-23 22:31:31.816 28046 28046 I GGToolOverlay: OVERLAY_DETACHED pid=28046
+12-23 22:33:01.216 28046 28046 I VmpFixture: RESET target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-23 22:33:02.078 28046 28046 I VmpFixture: DUMP target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

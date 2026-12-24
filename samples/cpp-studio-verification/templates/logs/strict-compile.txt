@@ -1,0 +1,2 @@
+﻿search_refine_write.cpp: aarch64 clang++ -std=c++17 -O2 -Wall -Wextra -Werror exit=0
+base_offset_write.cpp: aarch64 clang++ -std=c++17 -O2 -Wall -Wextra -Werror exit=0

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="com.ggtool.clang.plugin.permission.COMPILE" />
+    <queries><package android:name="com.ggtool.clang.plugin" /></queries>
+    <application android:label="GGtool SDK Check" android:testOnly="true"
+        android:allowBackup="false" android:theme="@style/Theme.悠然GG助手">
+        <activity android:name=".cppstudio.CheckLauncher" android:exported="true" />
+        <activity android:name=".cppstudio.CppProjectActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".cppstudio.CppRecipeActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".cppstudio.CppSourceEditorActivity" android:windowSoftInputMode="adjustResize" />
+    </application>
+    <instrumentation android:name="mituran.gglua.tool.cppstudio.RecipeUiCheck"
+        android:targetPackage="com.ggtool.authoring.check" />
+</manifest>

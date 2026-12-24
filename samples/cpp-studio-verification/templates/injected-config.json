@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "m_eb589c60",
+      "name": "模板1 · 搜索改善修改",
+      "library": "libggm_m_eb589c60.so",
+      "enabled": true,
+      "intervalMs": 0
+    },
+    {
+      "id": "m_379afd0c",
+      "name": "模板2 · 基址偏移修改",
+      "library": "libggm_m_379afd0c.so",
+      "enabled": true,
+      "intervalMs": 0
+    }
+  ],
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "TemplateLab",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+0C98F6B13A51606ED51716770BAE6A013B52B4D7F08E7446557F70E615866950  app/build/outputs/apk/debug/app-debug.apk  # installed debug app
+7BB8DBB0917BD3C9C25E34035DB690F280DB7F70261A8A76DF3CEAE86C3C6CD1  samples/vmp-real-check/out/vmp-fixture.apk  # original target APK
+0D7712BB290D8BD7F03FEFA174A73730C90CF997E648FF178168D5041C0A9D74  samples/cpp-studio-verification/g3-full-chain/project/src/m_12a32103.cpp  # generated source
+D44472D9329538D8E3B1E1BAF76D560E16B41EF2033E370710D9C730A4003247  samples/cpp-studio-verification/g3-full-chain/project/include/ggtool.h  # installed ggtool.h
+787BC5D772667C53CAB83FF89262C64DAD27C17D60E963F44475FA8790ED9224  samples/cpp-studio-verification/g3-full-chain/project/artifacts/libggm_m_12a32103.so  # compiled module
+66F1F624439173A6ED966AE14004D18C2BD34C71113204CDBA1BA8B8A67E3A0B  samples/cpp-studio-verification/g3-full-chain/artifacts/chainqa-injected.apk  # injected APK
+6FBE8EB7ACF8E77234AA74CCC640C85F1705692E840A7FF52DDA65C03450DFA8  samples/cpp-studio-verification/g3-full-chain/artifacts/chainqa-cpp.zip  # source export ZIP
+69352F11243B37D228D2593023004F63484DAC853BBB0917F2D85937462648E5  samples/cpp-studio-verification/g3-full-chain/artifacts/chainqa-so.zip  # SO export ZIP

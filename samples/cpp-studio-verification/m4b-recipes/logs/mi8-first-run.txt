@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: stream=
+M4B FIRST pid=17533
+schema2 opt-in, parameters, generatedSha256, backup PASS
+build PASS 58a1d846f1d248fbea0fd74d685f8ea0a8c1ea211b297626cd51c3298237a71d
+recipe compiled PASS 58a1d846f1d248fbea0fd74d685f8ea0a8c1ea211b297626cd51c3298237a71d
+cold form values reload, parameter change and confirm overwrite PASS
+M4B FIRST PASS path=/data/user/0/com.ggtool.authoring.check/cache/m4b-recipe
+
+INSTRUMENTATION_CODE: -1

@@ -1,0 +1,13 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-24 10:39:14.281 25987 25987 I GGToolOverlay: STATE enabled=true pid=25987
+12-24 10:39:14.281 25987 26086 I GGToolOverlay: UI_REQUEST module=m_search_zero input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:39:14.292 25987 26086 I GGToolOverlay: EXEC module=m_search_zero n=1 result=locate: initial candidates 0, improved 0 rc=21
+12-24 10:39:14.329 25987 25987 I GGToolOverlay: OVERLAY_REPOSITIONED y=1239 height=1117
+12-24 10:39:14.373 25987 26086 I GGToolOverlay: UI_REQUEST module=m_search_multi input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:39:14.388 25987 26086 I GGToolOverlay: EXEC module=m_search_multi n=1 result=locate: initial candidates 560, improved 560 rc=22
+12-24 10:39:14.430 25987 25987 I GGToolOverlay: OVERLAY_REPOSITIONED y=1151 height=1205
+12-24 10:39:14.469 25987 26086 I GGToolOverlay: UI_REQUEST module=m_search_trunc input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:39:14.482 25987 26086 I GGToolOverlay: EXEC module=m_search_trunc n=1 result=locate: initial candidates reached limit 2 rc=23
+12-24 10:39:14.529 25987 25987 I GGToolOverlay: OVERLAY_REPOSITIONED y=1063 height=1293
+12-24 10:39:30.649 25987 25987 I VmpFixture: DUMP target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

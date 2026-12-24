@@ -1,0 +1,9 @@
+﻿installed=/data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/base.apk
+00643bd25e20293fa74899195008a868fc095af0e0a3c1c1c691ffe5b6a7a537  /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/base.apk
+1b43ea297a3ffd69a9ef68c3b4d1300f296bf6bc73e60c49a74948bd4bb364b7  /data/app/com.ggtool.vmpfixture-gbha99Pu-6TMLeuRyhxT7w==/lib/arm64/libggplugin.so
+--- appops
+Uid mode: SYSTEM_ALERT_WINDOW: allow
+SYSTEM_ALERT_WINDOW: allow; time=+1m1s607ms ago; duration=+1m1s604ms
+--- expected
+apk_sha256=00643bd25e20293fa74899195008a868fc095af0e0a3c1c1c691ffe5b6a7a537
+native_sha256=1b43ea297a3ffd69a9ef68c3b4d1300f296bf6bc73e60c49a74948bd4bb364b7

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "m_32407a97",
+      "name": "主模块",
+      "source": "main.cpp",
+      "origin": "none",
+      "sha256": "",
+      "sourceSha256": "",
+      "builtAt": 0,
+      "buildError": "",
+      "intervalMs": 0
+    },
+    {
+      "id": "m_12a32103",
+      "name": "基址偏移修改",
+      "source": "m_12a32103.cpp",
+      "origin": "built",
+      "sha256": "787bc5d772667c53cab83ff89262c64dad27c17d60e963f44475fa8790ed9224",
+      "sourceSha256": "inputs-v1:7e9c5f8814353e6598d832cfa428faceb881716158bbf1ab4688747359e8e333",
+      "builtAt": 1798035619379,
+      "buildError": "",
+      "intervalMs": 0
+    }
+  ]
+}

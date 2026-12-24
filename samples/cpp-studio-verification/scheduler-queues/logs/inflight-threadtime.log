@@ -1,0 +1,14 @@
+﻿--------- beginning of main
+--------- beginning of system
+12-24 10:34:53.127 24008 24008 I GGToolOverlay: STATE enabled=true pid=24008
+12-24 10:34:53.127 24008 24158 I GGToolOverlay: UI_REQUEST module=m_inflight input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:34:54.198 24008 24008 I GGToolOverlay: STATE enabled=false pid=24008
+12-24 10:35:00.961 24008 24158 I GGToolOverlay: UI_REQUEST module=m_inflight input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:35:00.961 24008 24008 I GGToolOverlay: STATE enabled=true pid=24008
+12-24 10:35:02.462 24008 24158 I GGToolOverlay: EXEC module=m_inflight n=1 result=inflight-completed n=2 rc=0
+12-24 10:35:02.525 24008 24008 I GGToolOverlay: OVERLAY_REPOSITIONED y=1647 height=709
+12-24 10:35:04.481 24008 24158 I GGToolOverlay: UI_REQUEST module=m_inflight input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:35:05.983 24008 24158 I GGToolOverlay: EXEC module=m_inflight n=2 result=inflight-completed n=3 rc=0
+12-24 10:35:08.009 24008 24158 I GGToolOverlay: UI_REQUEST module=m_inflight input={"ggui":2,"seq":0,"page":"page_main","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"50","mode":"fast"}}
+12-24 10:35:09.458 24008 24008 I GGToolOverlay: STATE enabled=false pid=24008
+12-24 10:35:13.028 24253 24253 I QueueProbe: OBSERVED_AFTER_INFLIGHT_OFF

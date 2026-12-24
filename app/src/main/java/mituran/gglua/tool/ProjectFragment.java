@@ -183,6 +183,10 @@ public class ProjectFragment extends Fragment {
 
     private void initData() {
         int generation = ++scanGeneration;
+        if (!ProjectStorageAccess.isGranted(requireContext())) {
+            showStorageRequired();
+            return;
+        }
         SharedPreferences prefs = preferences();
         task("读取项目", () -> scanProjects(prefs), items -> {
             if (generation != scanGeneration) return;
@@ -309,6 +313,7 @@ public class ProjectFragment extends Fragment {
     }
 
     private void projectAction(int which) {
+        if (!ensureStorageAccess()) return;
         switch (which) {
             case 4: showTrash(); break;
             case 0:
@@ -344,8 +349,33 @@ public class ProjectFragment extends Fragment {
     }
 
     private void importProject() {
+        if (!ensureStorageAccess()) return;
         try { picker.launch(new String[]{"*/*"}); }
         catch (android.content.ActivityNotFoundException e) { toast("没有可用的文件选择器"); }
+    }
+
+    /** Never show a false "no projects" state or open creation dialogs without access. */
+    private boolean ensureStorageAccess() {
+        if (ProjectStorageAccess.isGranted(requireContext())) return true;
+        showStorageRequired();
+        ProjectStorageAccess.request(requireActivity());
+        return false;
+    }
+
+    private void showStorageRequired() {
+        projectList = new ArrayList<>();
+        filteredList = new ArrayList<>();
+        cardsContainer.removeAllViews();
+        filterButton.setText(filter.isEmpty() ? "筛选" : filter + " ×");
+        View empty = getLayoutInflater().inflate(R.layout.bp_project_empty, cardsContainer, false);
+        TextView title = empty.findViewById(R.id.empty_title);
+        TextView action = empty.findViewById(R.id.empty_action);
+        title.setText("需要存储权限才能读取项目");
+        title.setGravity(android.view.Gravity.CENTER);
+        action.setText("前往授权");
+        action.setOnClickListener(v -> ensureStorageAccess());
+        empty.findViewById(R.id.empty_import).setVisibility(View.GONE);
+        cardsContainer.addView(empty);
     }
 
     public void previewImport(android.net.Uri uri) {
@@ -538,7 +568,7 @@ public class ProjectFragment extends Fragment {
 
     static void open(Context context, String path, String type) {
         Class<?> editor = "可视化lua项目".equals(type) ? MainActivity.class :
-                "标准cpp项目".equals(type) ? CodeEditorCpp.class : CodeEditorLua.class;
+                "标准cpp项目".equals(type) ? mituran.gglua.tool.cppstudio.CppProjectActivity.class : CodeEditorLua.class;
         context.startActivity(new Intent(context, editor).putExtra("path", path));
         recordOpened(context,new File(path));
     }
@@ -557,7 +587,13 @@ public class ProjectFragment extends Fragment {
         String type = info.optString("type");
         String code = "可视化lua项目".equals(type) ? "code.json" :
                 "标准cpp项目".equals(type) ? "code.cpp" : "code.lua";
-        return Math.max(info.optLong("lastModified"), new File(path, code).lastModified());
+        long value = Math.max(info.optLong("lastModified"), new File(path, code).lastModified());
+        if ("标准cpp项目".equals(type)) {
+            value = Math.max(value, new File(path, "cpp_project.json").lastModified());
+            File[] src = new File(path, "src").listFiles();
+            if (src != null) for (File f : src) value = Math.max(value, f.lastModified());
+        }
+        return value;
     }
 
     static void recordOpened(Context context, File project) {
@@ -593,6 +629,7 @@ public class ProjectFragment extends Fragment {
     }
 
     private void selectProjects() {
+        if (!ensureStorageAccess()) return;
         if (filteredList.isEmpty()) { toast("当前没有可选项目"); return; }
         List<ProjectItem> shown = new ArrayList<>(filteredList);
         String[] names = new String[shown.size()];

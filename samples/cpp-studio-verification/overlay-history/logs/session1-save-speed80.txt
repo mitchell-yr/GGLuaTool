@@ -1,0 +1,2 @@
+﻿--------- beginning of main
+12-23 23:49:56.447 19859 19859 I GGToolOverlay: UI_EVENT key=speed event=change value=80 target=m_0a11ab01 seq=2 active=false

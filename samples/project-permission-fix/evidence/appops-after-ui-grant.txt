@@ -1,0 +1,34 @@
+﻿Uid mode: WRITE_CLIPBOARD: foreground
+AUDIO_MEDIA_VOLUME: foreground
+READ_EXTERNAL_STORAGE: ignore
+WRITE_EXTERNAL_STORAGE: ignore
+LEGACY_STORAGE: ignore
+MANAGE_EXTERNAL_STORAGE: allow
+POST_NOTIFICATION: allow
+READ_CLIPBOARD: ask
+WRITE_CLIPBOARD: foreground
+AUDIO_MEDIA_VOLUME: foreground
+READ_EXTERNAL_STORAGE: ignore
+WRITE_EXTERNAL_STORAGE: ignore
+WRITE_MEDIA_AUDIO: deny; rejectTime=+1m1s899ms ago
+WRITE_MEDIA_VIDEO: deny; rejectTime=+1m1s899ms ago
+WRITE_MEDIA_IMAGES: deny; rejectTime=+1m1s898ms ago
+MANAGE_EXTERNAL_STORAGE: default; time=+6s845ms ago; rejectTime=+1m1s901ms ago
+NO_ISOLATED_STORAGE: deny; rejectTime=+1m1s901ms ago
+MIUIOP(10004): ignore
+MIUIOP(10008): ignore
+MIUIOP(10017): ignore
+MIUIOP(10020): ignore
+MIUIOP(10021): ignore
+MIUIOP(10022): foreground
+MIUIOP(10023): allow
+MIUIOP(10026): allow
+MIUIOP(10028): allow
+MIUIOP(10029): allow
+MIUIOP(10030): allow
+MIUIOP(10031): allow
+MIUIOP(10032): ignore
+MIUIOP(10033): allow
+MIUIOP(10034): allow
+MIUIOP(10035): allow
+MIUIOP(10036): allow

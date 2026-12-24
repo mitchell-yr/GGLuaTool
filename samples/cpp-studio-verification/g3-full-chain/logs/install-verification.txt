@@ -1,0 +1,19 @@
+G3 full-chain installation verification (MI 8 e848a359, Android 10 / API 29)
+
+$ adb install --no-incremental -r -t -g build/acceptance/chainqa-injected.apk
+Performing Streamed Install
+Success
+
+$ adb shell pm path com.ggtool.vmpfixture
+package:/data/app/com.ggtool.vmpfixture-vkZCGrx4wftQ9qpSx49oWw==/base.apk
+
+$ adb shell sha256sum /data/app/com.ggtool.vmpfixture-vkZCGrx4wftQ9qpSx49oWw==/base.apk
+66f1f624439173a6ed966ae14004d18c2bd34c71113204cdba1ba8b8a67e3a0b
+
+Generated file: artifacts/chainqa-injected.apk
+SHA-256: 66F1F624439173A6ED966AE14004D18C2BD34C71113204CDBA1BA8B8A67E3A0B
+
+The in-app "安装" button launched MIUI's package installer. The visible
+system confirmations advanced to MIUI's Xiaomi-account password prompt; no
+credentials were entered and that path was cancelled. The same generated
+APK was then installed with adb, which returned Success without a prompt.

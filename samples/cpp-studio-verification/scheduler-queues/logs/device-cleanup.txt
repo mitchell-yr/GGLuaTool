@@ -1,0 +1,8 @@
+﻿uninstall com.ggtool.vmpfixture => Success
+uninstall com.ggtool.authoring.check => Success
+uninstall com.ggtool.clang.plugin => Success
+remaining packages:
+package:mituran.gglua.tool
+package:mituran.sokoban.editor
+package:mituran.test.pc
+fixture pid=''

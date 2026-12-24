@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "overlay": {
+    "version": 2,
+    "palette": "amber",
+    "opacity": 100,
+    "icon": "G",
+    "stateDot": true,
+    "width": "standard",
+    "fontSize": "standard",
+    "anchor": "topLeft",
+    "title": "",
+    "detail": "standard",
+    "summary": true,
+    "pages": [
+      {
+        "id": "page_main",
+        "title": "主页",
+        "widgets": [
+          {
+            "id": "modules",
+            "type": "modules"
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "m_ca0cb3b0",
+      "name": "主模块",
+      "source": "main.cpp",
+      "origin": "none",
+      "sha256": "",
+      "sourceSha256": "",
+      "builtAt": 0,
+      "buildError": "",
+      "intervalMs": 0
+    }
+  ]
+}

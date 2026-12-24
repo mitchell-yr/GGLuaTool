@@ -1,0 +1,27 @@
+﻿--------- beginning of main
+12-23 23:50:57.110 21852 21852 I GGToolOverlay: UI_EVENT key=arm event=change value=false target=m_0a11ab01 seq=2 active=false
+--------- beginning of system
+12-23 23:50:59.575 23629 23629 I GGToolOverlay: PROVIDER_ON_CREATE
+12-23 23:50:59.587 23629 23629 I GGToolOverlay: CONFIG modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:59.588 23629 23629 I GGToolOverlay: INSTALL pid=23629 canDraw=true modules=1 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:59.732 23629 23629 I GGToolOverlay: OVERLAY_ATTACHED pid=23629 package=com.ggtool.vmpfixture expanded=false x=898 y=1920 overlay=palette=aurora opacity=94 icon=U imageIcon=true stateDot=true width=standard fontSize=standard anchor=bottomRight detail=standard summary=true title=UI 历史恢复验收 pages=3 controls=6
+12-23 23:50:59.738 23629 23629 I VmpFixture: ACTIVITY target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-23 23:51:01.920 23629 23629 I GGToolOverlay: OVERLAY_EXPANDED x=211 y=1453 width=858 height=665 page=page_main
+12-23 23:51:03.143 23629 23629 I GGToolOverlay: OVERLAY_PAGE id=page_controls index=1
+12-23 23:51:03.169 23629 23629 I GGToolOverlay: OVERLAY_REPOSITIONED y=654 height=1464
+12-23 23:51:07.237 23629 23629 I GGToolOverlay: STATE enabled=true pid=23629
+12-23 23:51:07.237 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":0,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:07.241 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=1 result=idle rc=0
+12-23 23:51:08.301 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":0,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:08.303 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=2 result=idle rc=0
+12-23 23:51:09.363 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":0,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:09.364 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=3 result=idle rc=0
+12-23 23:51:10.001 23629 23629 I VmpFixture: DUMP target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400
+12-23 23:51:10.424 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":0,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:10.424 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=4 result=idle rc=0
+12-23 23:51:10.831 23629 23629 I GGToolOverlay: UI_EVENT key=apply event=click value=1 target=m_0a11ab01 seq=1 active=true
+12-23 23:51:10.913 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"click","id":"apply","value":"1","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:10.913 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=5 result=refused: arm is OFF rc=50
+12-23 23:51:11.974 23629 23908 I GGToolOverlay: UI_REQUEST module=m_0a11ab01 input={"ggui":2,"seq":1,"page":"page_controls","event":"","id":"","value":"","values":{"arm":"false","write_memory":"false","note":"","speed":"80","mode":"fast"}}
+12-23 23:51:11.974 23629 23908 I GGToolOverlay: EXEC module=m_0a11ab01 n=6 result=idle rc=0
+12-23 23:51:12.100 23629 23629 I VmpFixture: DUMP target=1121,555,79,888,2468,1357 shadow=1100,600,100,900,2500,1400

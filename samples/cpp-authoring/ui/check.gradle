@@ -1,0 +1,31 @@
+// Use with -I only. Package the real workbench in a self-instrumenting test application.
+beforeProject { p ->
+    if (p.path != ':app') return
+    // Avoid a backslash followed by lowercase u in Windows-generated AIDL comments.
+    def folder = p.hasProperty('missingCompiler') ? 'missing' : 'screen'
+    p.layout.buildDirectory.set(p.rootProject.file("build/cpp-authoring/$folder"))
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { android ->
+            def ui = p.rootProject.file('samples/cpp-authoring/ui')
+            android.defaultConfig.applicationId = 'com.ggtool.authoring.check'
+            android.sourceSets.main.manifest.srcFile(new File(ui, 'AndroidManifest.xml'))
+            android.sourceSets.debug.java.srcDir(new File(ui, 'src'))
+            android.sourceSets.debug.java.srcDir(new File(ui, 'shared'))
+            if (p.hasProperty('missingCompiler')) {
+                // Use Android's real NameNotFoundException path without touching the installed plugin.
+                def api = 'com/ggtool/clang/plugin/api/CompilerApi.java'
+                def output = p.layout.buildDirectory.dir('generated/missingCompiler')
+                def missing = p.tasks.register('missingCompilerApi', org.gradle.api.tasks.Sync) {
+                    from(p.file('src/main/java')) { include api }
+                    into(output)
+                    eachFile { it.path = 'absent/CompilerApi.java' }
+                    filteringCharset = 'UTF-8'
+                    filter { line -> line.replace('"com.ggtool.clang.plugin"', '"com.ggtool.authoring.check.missing"') }
+                }
+                android.sourceSets.main.java.exclude(api)
+                android.sourceSets.debug.java.srcDir(output.get().asFile)
+                p.tasks.matching { it.name == 'compileDebugJavaWithJavac' }.configureEach { dependsOn(missing) }
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+﻿66f1f624439173a6ed966ae14004d18c2bd34c71113204cdba1ba8b8a67e3a0b  /data/app/com.ggtool.vmpfixture-9QXuknaKrWiQk2aggq349Q==/base.apk
+SYSTEM_ALERT_WINDOW: allow
+fixture_pid=[]
+
+package:mituran.gglua.tool
+package:com.ggtool.authoring.practice
+package:com.ggtool.clang.plugin
+package:com.ggtool.vmpfixture
+
+

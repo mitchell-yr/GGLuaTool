@@ -31,6 +31,7 @@ import java.util.List;
 
 import mituran.gglua.tool.R;
 import mituran.gglua.tool.util.HttpHelper;
+import mituran.gglua.tool.tutorial.CppTutorialActivity;
 import mituran.gglua.tool.tutorial.EncryptTutorialActivity;
 import mituran.gglua.tool.tutorial.GGFunctionAddingTutorialActivity;
 import mituran.gglua.tool.tutorial.GGFunctionDocumentViewActivity;
@@ -326,6 +327,13 @@ public class CommunityFragment extends Fragment {
         ));
 
         tutorials.add(new TutorialItem(
+                R.drawable.bp_filecode,
+                "C++ 模块编写教程",
+                "从入口到内存读写与悬浮窗控件对接",
+                "ACTION_TUTORIAL_CPP"
+        ));
+
+        tutorials.add(new TutorialItem(
                 R.drawable.bp_braces,
                 "函数文档",
                 "GG修改器Lua API完整参考文档",
@@ -351,6 +359,10 @@ public class CommunityFragment extends Fragment {
                 case "ACTION_TUTORIAL_GG":
                     Intent intent = new Intent(getContext(), GGTutorialActivity.class);
                     startActivity(intent);
+                    break;
+
+                case "ACTION_TUTORIAL_CPP":
+                    startActivity(new Intent(getContext(), CppTutorialActivity.class));
                     break;
 
                 case "ACTION_TUTORIAL_LUA_DOC":
