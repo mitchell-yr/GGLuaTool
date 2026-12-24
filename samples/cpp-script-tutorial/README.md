@@ -105,3 +105,5 @@ ui-flow-test: PASS (click, tick, legacy, other button, malformed input)
 公共头由五个收敛为 `ggtool.h`、`ggsearch.h`、`gghost.h`。`ggui.h` 的 `Input` 合入 `ggtool.h` 的 `gg::Input`；`ggmemory.h` 原始读写收进 `ggtool.h` 内部的类型化 `Library` / `Address<T>` 后端；旧 `findUniqueU32*`、`scanValue32` 与 `value_search` 生成器删除。`gg::SearchOptions` 同时供 `gg::memory` 和 `gg::search::Session` 使用，公开别名统一为 `gg::search` / `gg::host`。
 
 主教程 §2 改为受检的 `ggtool.h` 读写与 `gg::memory` 搜索，§3–4 改用 `gg::Input`，内嵌的 [`ui_memory_demo.cpp`](ui_memory_demo.cpp) 已改成 `gg::Library::symbol` + `Address::writeVerified`。教程的完整示例、内置模板和主机协议测试均通过 NDK Android29 严格编译，见 [`logs/round6-sdk-strict-compile.txt`](logs/round6-sdk-strict-compile.txt)；`SHA256SUMS.txt` 同步重算。
+
+提交后复查正文，又删除了残留的旧 `gs` 别名、`lastError/readU32/writeU32` 排错说明，以及“`findUniqueU32*` 仍兼容”“旧 `value_search` 仍可打开保存”的错误口径，统一改到 `gg::Library` / `Address::read/patch/writeVerified`、`gg::Error` 与当前只保留 `value_search_v2` 的说明。已用 `python tools/sync_cpp_tutorial.py` 重新生成内置手册并重跑 382 项 JVM 测试；公共头未改，不需要重新编译 C++ 或追加真机验证。最终包与校验值见[内存搜索验收记录第 7 节](../cpp-studio-verification/memory-search/README.md)。

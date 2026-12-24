@@ -75,7 +75,7 @@ GG_MODULE(run)
 
 用普通 C++ 写法可以在返回错误前检查 `result.error().code` 和 `result.error().stage`。
 
-脚本 SDK API v2 增加 `U32Neighbor` 和 `findUniqueU32AtOffsets`。相对位置按 Dword 项数填写，可正可负，0 无效；工作台限制最多 16 条，偏移绝对值不超过 4096。返回结果包含初筛和过滤后的候选数。旧 `findUniqueU32` 连续邻值接口继续保留。若项目已有 API v1 的 `ggtool.h`，值搜索配方会拒绝保存，且不会覆盖旧头文件。其他 API v1 配方仍可使用旧副本。以上是旧版兼容接口；新的有界、多类型、可继续筛选的搜索从独立的 `ggsearch.h` 开始，搜索 API 版本独立于 `ggtool.h` 的脚本 API。
+脚本 SDK API v2 的入口、控件和受检读写见上表。旧版在 `ggtool.h` 中提供的 `U32Neighbor`、`findUniqueU32AtOffsets`、`findUniqueU32` 已删除；按当前值定位、继续筛选和修改请使用独立的 `ggsearch.h`（`gg::memory` 或 `gg::search`，见第 2.5 节）。搜索 API v1 与脚本 API v2 的版本独立；已有项目中的旧头文件副本不会被静默覆盖，但新生成源码和本教程不再使用这些旧的浅层 U32 接口。
 
 ```cpp
 auto result = ctx.requireInt("speed", 0, 100);
@@ -115,7 +115,6 @@ GG_MODULE(run)
 | `address.writeVerified(next)` | 不预设旧值，但仍先记录旧值，并在写后读回 |
 | `address.offset(bytes)` / `address.as<U>()` | 检查偏移溢出，或保留地址并改变最终字段类型 |
 | `pointer.readPointer(layer)` / `pointer.as<T>()` | 读取 `Address<std::uintptr_t>` 指向的下一层，空指针和读取错误带层号；最后转换为字段类型 |
-| `gg::findUniqueU32(library, value, {next1, next2}, limit)` | 旧兼容接口：初搜并多取一个候选判断截断；零命中、多命中、实际超过上限返回错误。邻值不可读只淘汰该候选，不中止其他候选，不写内存 |
 
 `Address` 依赖对应 `Library` 的生命周期。每次入口调用重新定位模块、符号、指针和搜索结果，不把它们保存为跨调用静态地址。`Change<T>` 包含 `before`、`after` 和实际 `address`。
 
@@ -169,7 +168,7 @@ GG_MODULE(run)
 
 ### 只知道当前数值时选「值搜索」
 
-新版工作台的「值搜索」默认生成 `value_search_v2`，使用独立的 `ggsearch.h` 搜索 API v1；已保存的旧 `value_search` 配方继续按旧 Dword 生成器打开和保存，不会静默改变。完整接口、全部条件/变化/模式语义和宿主异步句柄见 C++ 内存搜索 API。
+工作台的「值搜索」现在只提供 `value_search_v2`，使用独立的 `ggsearch.h` 搜索 API v1。旧 `value_search` 生成器及其打开、保存和生成入口已删除；手上有旧记录时，请改用新版「值搜索」重新填写参数并生成源码。完整接口、全部条件/变化/模式语义和宿主异步句柄见 C++ 内存搜索 API。
 
 工作台默认的整数 Eq 写入配方现在直接生成 `gg::SearchOptions` 和 `replaceUnique`，不再展开完整会话与候选数组；预览源码从 58 行缩到 **32 行**，生成样例 仍要求只搜可写映射、完整且唯一、复核旧值并写后读回。手写模块的完整示例、`findGroup` 偏移读写和 `SearchOptions` 写法见第 2.5 节；`replaceUnique` 只允许整数类型，它不是绕过安全门禁的“裸写”。需要枚举多个候选、自定义比较、读只读映射或做未知值/字节模式搜索时，仍用底层 `gg::search::Session` / `gghost.h`，详见 C++ 内存搜索 API。
 
@@ -331,7 +330,7 @@ int gg_user_entry(const std::string &input, std::string &output) {
 - `output` 是给悬浮窗和日志看的结果，不是屏幕/终端标准输出。`std::cout`、`printf` 不会被工作台采集。
 - 悬浮窗显示和 `GGToolOverlay` 的 `EXEC` 日志会先把换行压成空格，再只保留**前 220 个字符**（超出以 `…` 结束）。所以把最关键的状态放在最前面，不要输出大段日志或原始二进制。
 - 入口应按成功返回 `0`，自定义失败可以返回非 0（例如定位失败 1、参数越界 2、写入失败 4）。包装层会把入口整数作为 ` rc=N` 附在结果文本后面。这是调试用返回码，**不是回滚机制**：已经完成的写入不会因为返回值改变而撤销；也不要只靠 `rc` 判断有没有成功，应检查 `output` 和写入后的读回。
-- 可预期错误用 `if (!api(...)) { output = "...: " + lastError(); return N; }` 处理。未捕获异常会被桥接报告为模块执行失败，正常结果文本可能丢失，不要用异常做日常分支。
+- 可预期错误用 `gg::Result` / `gg::Error` 处理：失败时读取 `result.error()` 的 `code`、`stage`、`message`，可直接返回该错误，或把摘要写入 `output` 后再返回非 0 的入口码。旧的全局 `lastError()` 已删除。未捕获异常会被桥接报告为模块执行失败，正常结果文本可能丢失，不要用异常做日常分支。
 - 入口必须是上面的全局 C++ 签名，不能放进 namespace、加 `static`、改名或省掉 `output` 参数。辅助函数和常量可以放进自己的命名空间；不要给用户代码添加 `extern "C"` 导出或 JNI 符号。
 - 编译器按 C++17 处理一个入口 `.cpp` 和项目 `include/` 下的共享 `.h/.hpp`。不支持的第三方库不要直接依赖；教程只使用标准库和随 SDK 安装的 `ggtool.h`、`ggsearch.h`、`gghost.h`。
 
@@ -495,7 +494,7 @@ GG_MODULE(run)
 需要调候选起点对齐或限额时，给 `findUnique`、`replaceUnique`、`findGroup` 最后传同一个 `gg::SearchOptions`：
 
 ```cpp
-namespace gs = ggtool::search;
+namespace gg = ggtool::script;
 
 gg::SearchOptions options;
 options.alignment = gg::Alignment::Stride;  // Natural / Byte / Stride
@@ -640,7 +639,7 @@ OFF 或运行器正忙时到达的快速操作可能被合并（每个目标模�
 
 这一节把上面的两部分接起来，完整源码是 `ui_memory_demo.cpp`。它只写自有靶场的 `libvmpfixture.so` 导出数组 `ggs_vmp_target[1]`（T1，默认初值 555）：
 
-- 通过 `resolveExport` 找到数组起始地址，加一个 `uint32_t` 偏移到 T1；不依赖固定加载基址；
+- 通过 `gg::Library::find` 定位模块，再用 `library.symbol<gg::u32>("ggs_vmp_target")` 取得数组起始地址并加一个 `uint32_t` 字节偏移到 T1；不依赖固定加载基址；
 - 只有 `arm` 为真且 `apply` 按钮被点击时才写；
 - 滑杆范围 0–100，步长 5，默认 75；输入值先检查范围，再转成 `uint32_t`；
 - 读旧值 → 写 → 读回，确认相等才输出 `applied ... rc=0`；
@@ -789,9 +788,9 @@ int gg_user_entry(const std::string &input, std::string &output) {
 ### 5.1 推荐的排错顺序
 
 1. **先看状态，不要先写内存**：把 `output` 写成短回显（`seq/event/id/arm/speed`），确认控件键和事件名与设计器一致。
-2. **再只读**：先 `findModule`/`resolveExport`/`readU32`，输出 `hexString(address)` 和当前值；确认数值合理后，才考虑加写分支。
+2. **再只读**：先 `gg::Library::find`，再用 `library.symbol<T>` 或 `library.address<T>` 定位，调用 `Address::read()` 并输出地址和当前值；确认数值合理后，才考虑加写分支。
 3. **加默认关闭的闸门**：像示例一样要求 `arm=true`，并让 `apply` 是显式按钮事件；确认写值范围再转换类型。
-4. **一次写入+读回**：先读旧值保存在 `output`，写后读回要求相等；不要只打印 `writeU32` 的返回值就宣称修改成功。
+4. **一次写入+读回**：用 `Address::writeVerified(next)` 或 `Address::patch(expected, next)` 完成写入和读回，保留返回的 `Change<T>` 旧值或失败时的 `gg::Error`；不要只看入口返回码就宣称修改成功。
 5. **周期与输出都要克制**：`output` 一行、短文本；模块应快速返回。运行器没有超时中断，死循环或长时间 `sleep` 会拖住后续模块。周期请用工作台的 500/1000/2000 ms 选项，不要自己起不受控的后台线程。
 
 ### 5.2 常见现象对照
@@ -805,10 +804,8 @@ int gg_user_entry(const std::string &input, std::string &output) {
 | 点了按钮没有写入 | 核对事件名（默认 `click`）、C++ 键（`apply`）和 `triggered("click") && changed("apply")`；检查滑杆/开关的接收模块是否指向它以及总开关是否 ON。OFF 时操作会排队，ON 后才投递最新一条 |
 | 滑杆/开关显示变了，但参数还是旧值 | 每次调用读 `ui.boolean/integer/text` 的完整快照；不要把参数存在 `static` 里期待事件自动更新；OFF 期间可能只保留最新事件 |
 | 只看到 `idle`，没有看到按钮事件 | 查看 `output` 中 `event=... id=...`；给按钮设置默认的 `click` 事件，或按你自定义的事件名匹配；`value` 并不是参数值 |
-| `findModule` 失败 | 库名/完整路径是否和 `/proc/self/maps` 一致；目标进程是否已经加载它；不要用宿主机的库名猜目标库 |
-| `resolveExport` 返回 0 | 符号是否真的动态导出（`readelf -Ws`）；是否被 C++ 名字修饰；库是否在 `dlopen` 时解析成功。隐藏符号改用基址+偏移，但必须确认版本 |
-| `readU32` 失败 | 地址算错、映射已变、偏移落在未映射区、不能读或跨映射。检查 `lastError()` 和 `hexString(address)`；指针链每层都要检查 |
-| `writeU32` 返回 false | 只读/可执行映射的 `mprotect` 被拒、权限或地址问题；恢复权限失败时写入可能已发生，先读回确认，不要盲目重试 |
+| `Address::read()` 失败 | 地址是否算错、映射是否已变，或偏移、字段宽度是否落在未映射区、只具有不可读权限或跨映射。查看 `error().code`、`.stage` 和 `.message`；指针链每层都要检查 |
+| `Address::patch` / `writeVerified` 失败 | 旧值不符会拒绝写入；只读/可执行映射的保护修改被拒、权限或地址问题也可能失败。写后读回失败时值可能已经改变，先读回确认，不要盲目重试 |
 | 写后读回不相等或值很快变回 | 偏移/字段宽度不对、目标应用自己在同一时刻改写，或选到了偶然命中。检查是否写对版本；持续写入只能用周期模块幂等重做，不能阻止目标覆盖 |
 | `gg::Library::find` / `symbol` 失败 | 库是否已加载、名称/路径和导出名是否正确；查 `error().code` 与 `error().message`。隐藏或未导出符号改用当前版本的基址+偏移并用 `address<T>` |
 | `gg::memory` 报没有候选、多个候选或不完整 | 分别对应 `NoCandidate`、`Multiple`、`PartialSession`，三种情况都不会自动写。确认库/初值/对齐没有变化；多个候选要加独立的布局条件，Partial 要减小范围或调高有界预算，不能把部分结果当唯一。 |
@@ -837,7 +834,7 @@ int gg_user_entry(const std::string &input, std::string &output) {
 - [ ] 每个会改变动作的条件使用当前 `values` 快照和明确的事件名/键；权限开关默认 false；数值先范围检查再转换。
 - [ ] 模块名、库版本、符号/偏移、宽度都针对当前目标验证过；不把示例偏移复制到别的版本。
 - [ ] 用 `gg::memory` 时只有返回成功才写入，`PartialSession / NoCandidate / Multiple` 均已拒绝；旧浅层扫描接口已删除，不再生成或手写那条路径。写入前均核对了旧值。
-- [ ] 每次实际写入都读回比较；失败时保留 `lastError()` 摘要；未把 OFF 当作回滚。
+- [ ] 每次实际写入都读回比较；失败时保留 `gg::Error` 的 `code`、`stage`、`message`；未把 OFF 当作回滚。
 - [ ] 改完源码重新编译；改完 UI 方案重新注入安装；需要重启目标让新库生效。
 - [ ] 只对自有/已授权目标测试，先记录原值并准备恢复方法。
 

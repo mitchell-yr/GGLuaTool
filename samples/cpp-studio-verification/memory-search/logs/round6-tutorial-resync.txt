@@ -1,0 +1,36 @@
+GGTool Round 6 tutorial follow-up
+Date: 2026-12-24
+
+Scope
+  docs/cpp-scripting-tutorial.md: removed stale compatibility claims and old API
+  names; canonical alias is namespace gg = ggtool::script.
+  docs/cpp-project-studio.md: corrected both stale value_search descriptions.
+  Regenerated embedded manual with tools/sync_cpp_tutorial.py.
+  No SDK header or executable C++/Java source changed.
+
+Checks
+  python tools/sync_cpp_tutorial.py --check
+    PASS: app/src/main/assets/GGtutorial/cpp/manual.md
+    PASS: app/src/main/assets/cpp_sdk/examples/ui_preview.cpp
+    PASS: app/src/main/assets/cpp_sdk/examples/minimal.cpp
+  git diff --check
+    PASS
+
+Build (ANDROID_HOME=C:/Users/21851/AppData/Local/Android/Sdk)
+  gradlew.bat :app:testDebugUnitTest :app:assembleDebug --rerun-tasks
+    BUILD SUCCESSFUL in 21s
+    44 actionable tasks: 44 executed
+
+JUnit XML summary
+  tests=382 classes=52 failures=0 errors=0 skipped=0
+  CppTutorialManualTest tests=3 failures=0 errors=0
+
+Final debug APK
+  path: app/build/outputs/apk/debug/app-debug.apk
+  bytes: 42909307
+  sha256: 5612E26E52EA4C95D1F85D5EE821F68D23CEEBF9D0E3956C3FFC3485EC542EC2
+  embedded assets/GGtutorial/cpp/manual.md chars: 39825
+  embedded manual equals asset source: true
+  stale "findUniqueU32` 连续邻值接口继续保留" present: false
+
+No new device installation or instrumentation run was performed.
