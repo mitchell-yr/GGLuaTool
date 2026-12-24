@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include "example_cases.h"
 #include "fixture.h"
+#include "ggsearch.h"
 
 // Only build the fixed APK assets. Keep each example's identically named
 // entry and helpers separate, with shared headers already included above.
@@ -65,12 +66,16 @@ int run() {
            && ggs_authoring_target[3] == 900, "base+offset independent read-back");
     unwrap(third.writeVerified(888));
 
-    auto unique = unwrap(gg::findUniqueU32(library, 1121, {555, 79}, 64));
-    expect(unique.raw() == table.raw(), "unique search selected wrong address");
-    auto searchChange = unwrap(unique.patch(1121, 1200));
+    auto unique = unwrap(gg::memory::findGroup<gg::u32>(library, {
+        gg::memory::eq<gg::u32>(0, 1121u),
+        gg::memory::eq<std::uint16_t>(4, static_cast<std::uint16_t>(555u)),
+        gg::memory::eq<gg::u32>(8, 79u)
+    }));
+    expect(unique.address() == table.raw(), "unique search selected wrong address");
+    auto searchChange = unwrap(unique.patch(1121u, 1200u));
     expect(searchChange.after == 1200 && ggs_authoring_target[0] == 1200,
            "search independent read-back");
-    unwrap(unique.writeVerified(1121));
+    unwrap(unique.patch(1200u, 1121u));
 
     gg::Context click(R"({"ggui":2,"event":"click","id":"apply","values":{"arm":"true","speed":"75"}})");
     expect(click.on("apply", "click") && click.boolean("arm", false), "UI event snapshot");

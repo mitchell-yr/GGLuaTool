@@ -21,7 +21,6 @@ final class CppAuthoring {
     static final String KIND_SOURCE = "source";
     static final int RECIPE_VERSION = 1;
     static final String BASE_OFFSET = "base_offset";
-    static final String VALUE_SEARCH = "value_search";
     static final String VALUE_SEARCH_V2 = "value_search_v2";
     static final String UNKNOWN_SEARCH = "unknown_search";
     static final String BYTE_PATTERN = "byte_pattern";
@@ -31,7 +30,7 @@ final class CppAuthoring {
     static final String POINTER_CHAIN = "pointer_chain";
 
     static final Set<String> RECIPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            BASE_OFFSET, VALUE_SEARCH, VALUE_SEARCH_V2, UNKNOWN_SEARCH, BYTE_PATTERN, PATTERN_GROUP,
+            BASE_OFFSET, VALUE_SEARCH_V2, UNKNOWN_SEARCH, BYTE_PATTERN, PATTERN_GROUP,
             CONTROL, SYMBOL, POINTER_CHAIN)));
 
     static final int MAX_PARAMETER_BYTES = 64 * 1024;

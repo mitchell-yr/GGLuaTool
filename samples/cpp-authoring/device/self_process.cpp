@@ -1,4 +1,4 @@
-#include "ggtool.h"
+#include "ggsearch.h"
 namespace gg = ggtool::script;
 
 // Self-targeted module: edits only libauthoring_examples.so in the test process.
@@ -12,8 +12,12 @@ gg::Result run(gg::Context& ctx) {
     GG_TRY(first, table.offset(sizeof(gg::u32)));
     if (ctx.legacy()) {
         GG_TRY(baseChange, third.patch(888, 900));
-        GG_TRY(target, gg::findUniqueU32(library, 1121, {555, 79}, 64));
-        GG_TRY(searchChange, target.patch(1121, 1200));
+        GG_TRY(target, gg::memory::findGroup<gg::u32>(library, {
+            gg::memory::eq<gg::u32>(0, 1121u),
+            gg::memory::eq<std::uint16_t>(4, static_cast<std::uint16_t>(555u)),
+            gg::memory::eq<gg::u32>(8, 79u)
+        }));
+        GG_TRY(searchChange, target.patch(1121u, 1200u));
         GG_TRY(uiChange, first.writeVerified(75));
         return gg::ok("process-module " + std::to_string(baseChange.after)
             + " " + std::to_string(searchChange.after) + " " + std::to_string(uiChange.after));

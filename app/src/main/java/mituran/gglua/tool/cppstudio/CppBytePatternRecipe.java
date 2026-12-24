@@ -9,7 +9,7 @@ import static mituran.gglua.tool.cppstudio.CppBaseOffsetRecipe.*;
  *
  * <p>The authoring side parses hex/AOB or text exactly once with
  * {@link CppBytePatternParser}. The generated C++ contains only the resulting
- * byte and mask arrays and calls {@code gs::Session::beginBytes}; the raw form
+ * byte and mask arrays and calls {@code gg::search::Session::beginBytes}; the raw form
  * text is never embedded or parsed in C++. Every variant is report-only.</p>
  */
 final class CppBytePatternRecipe {
@@ -123,7 +123,6 @@ final class CppBytePatternRecipe {
                 .append("#include <string>\n")
                 .append("#include <utility>\n\n")
                 .append("namespace gg = ggtool::script;\n")
-                .append("namespace gs = ggtool::search;\n\n")
                 .append("namespace recipe {\n")
                 .append("// 可修改参数 · ggsearch.h 字节模式（只读报告，永不写入）\n");
         if (plan != null) source.append(plan.constants);
@@ -138,28 +137,28 @@ final class CppBytePatternRecipe {
         if (plan != null) source.append(plan.guard);
         source.append("    GG_TRY(library, gg::Library::find(recipe::kLibraryName));\n")
                 .append("    ").append(initializer.replace("\n", "\n    ")).append("\n")
-                .append("    gs::Limits limits;\n")
+                .append("    gg::Limits limits;\n")
                 .append("    limits.maxHits = recipe::kMaxHits;\n")
                 .append("    limits.maxBytes = recipe::kMaxBytes;\n")
                 .append("    limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);\n")
                 .append("    // beginBytes 固定按 U8 报告命中；本配方不设置字段值比较。\n")
-                .append("    gs::SearchSpec spec;\n")
-                .append("    spec.type = gs::ValueType::U8;\n")
-                .append("    spec.alignment = gs::Alignment::").append(alignment.cppName).append(";\n");
+                .append("    gg::search::SearchSpec spec;\n")
+                .append("    spec.type = gg::search::ValueType::U8;\n")
+                .append("    spec.alignment = gg::Alignment::").append(alignment.cppName).append(";\n");
         if (alignment == CppMemorySearchRecipe.Alignment.STRIDE)
             source.append("    spec.stride = recipe::kStride;\n");
         source.append("    spec.limits = limits;\n")
-                .append("    auto space = gs::SearchSpace::module(library);\n");
+                .append("    auto space = gg::search::SearchSpace::module(library);\n");
         if (p.includeReadOnly) source.append("    space.includeReadOnly();\n");
         if (alignment == CppMemorySearchRecipe.Alignment.STRIDE) {
-            source.append("    GG_TRY(search, gs::Session::beginBytes(std::move(space), pattern, gs::Alignment::Stride, recipe::kStride, spec.limits));\n");
+            source.append("    GG_TRY(search, gg::search::Session::beginBytes(std::move(space), pattern, gg::Alignment::Stride, recipe::kStride, spec.limits));\n");
         } else {
-            source.append("    GG_TRY(search, gs::Session::beginBytes(std::move(space), pattern, spec.alignment, spec.limits));\n");
+            source.append("    GG_TRY(search, gg::search::Session::beginBytes(std::move(space), pattern, spec.alignment, spec.limits));\n");
         }
         source.append("    const auto summary = search.summary();\n")
-                .append("    const bool complete = summary.completeness == gs::Completeness::Complete\n")
-                .append("            && summary.moreMatches == gs::MoreMatches::No\n")
-                .append("            && summary.stopReason == gs::StopReason::Complete;\n")
+                .append("    const bool complete = summary.completeness == gg::search::Completeness::Complete\n")
+                .append("            && summary.moreMatches == gg::search::MoreMatches::No\n")
+                .append("            && summary.stopReason == gg::search::StopReason::Complete;\n")
                 .append("    if (!complete)\n")
                 .append("        return gg::ok(\"byte pattern partial: candidates \" + std::to_string(summary.currentCount)\n")
                 .append("                + \", stopReason \" + std::to_string(static_cast<unsigned>(summary.stopReason))\n")

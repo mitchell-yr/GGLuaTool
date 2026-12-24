@@ -5,8 +5,6 @@
 #include <string>
 
 namespace gg = ggtool::script;
-namespace gs = ggtool::search;
-
 namespace recipe {
 // 可修改参数 · 便捷 API：只搜可写映射；完整且唯一才修改，写入复核旧值并读回
 constexpr const char* kLibraryName = "libvmpfixture.so";
@@ -19,8 +17,8 @@ constexpr std::uint32_t kNewValue = static_cast<std::uint32_t>(12648430ULL);
 
 gg::Result run(gg::Context&) {
     GG_TRY(library, gg::Library::find(recipe::kLibraryName));
-    gg::memory::Options options;
-    options.alignment = gs::Alignment::Natural;
+    gg::SearchOptions options;
+    options.alignment = gg::Alignment::Natural;
     options.limits.maxHits = recipe::kMaxHits;
     options.limits.maxBytes = recipe::kMaxBytes;
     options.limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);

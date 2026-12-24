@@ -209,7 +209,6 @@ final class CppMemorySearchRecipe {
                     .append("#include <cstdint>\n")
                     .append("#include <string>\n\n")
                     .append("namespace gg = ggtool::script;\n")
-                    .append("namespace gs = ggtool::search;\n\n")
                     .append("namespace recipe {\n")
                     .append("// 可修改参数 · 便捷 API：只搜可写映射；完整且唯一才修改，写入复核旧值并读回\n");
             if (plan != null) quick.append(plan.constants);
@@ -225,8 +224,8 @@ final class CppMemorySearchRecipe {
                     .append("gg::Result run(gg::Context&").append(plan == null ? "" : " ctx").append(") {\n");
             if (plan != null) quick.append(plan.guard);
             quick.append("    GG_TRY(library, gg::Library::find(recipe::kLibraryName));\n")
-                    .append("    gg::memory::Options options;\n")
-                    .append("    options.alignment = gs::Alignment::").append(alignment.cppName).append(";\n");
+                    .append("    gg::SearchOptions options;\n")
+                    .append("    options.alignment = gg::Alignment::").append(alignment.cppName).append(";\n");
             if (alignment == Alignment.STRIDE)
                 quick.append("    options.stride = recipe::kStride;\n");
             quick.append("    options.limits.maxHits = recipe::kMaxHits;\n")
@@ -249,15 +248,14 @@ final class CppMemorySearchRecipe {
                 .append("#include <utility>\n")
                 .append("#include <variant>\n\n")
                 .append("namespace gg = ggtool::script;\n")
-                .append("namespace gs = ggtool::search;\n\n")
                 .append("namespace recipe {\n")
                 .append(write
                         ? "// 可修改参数 · ggsearch.h 内存搜索；仅在完整、唯一、整数 Eq 且未包含只读映射时修改\n"
                         : "// 可修改参数 · ggsearch.h 内存搜索（只读报告）\n");
         if (plan != null) source.append(plan.constants);
         source.append("constexpr const char* kLibraryName = \"").append(quote(library)).append("\";\n")
-                .append("constexpr gs::ValueType kType = gs::ValueType::").append(type.cppName).append(";\n")
-                .append("constexpr gs::Compare kCompare = gs::Compare::").append(compare.cppName).append(";\n");
+                .append("constexpr gg::search::ValueType kType = gg::search::ValueType::").append(type.cppName).append(";\n")
+                .append("constexpr gg::search::Compare kCompare = gg::search::Compare::").append(compare.cppName).append(";\n");
         if (compare.range) {
             source.append("constexpr ").append(type.cppType).append(" kSearchLow = ").append(first.cpp).append(";\n")
                     .append("constexpr ").append(type.cppType).append(" kSearchHigh = ").append(second.cpp).append(";\n");
@@ -275,29 +273,29 @@ final class CppMemorySearchRecipe {
                 .append("gg::Result run(gg::Context&").append(plan == null ? "" : " ctx").append(") {\n");
         if (plan != null) source.append(plan.guard);
         source.append("    GG_TRY(library, gg::Library::find(recipe::kLibraryName));\n")
-                .append("    gs::SearchSpec spec;\n")
+                .append("    gg::search::SearchSpec spec;\n")
                 .append("    spec.type = recipe::kType;\n")
                 .append("    spec.condition.compare = recipe::kCompare;\n");
         if (compare.range) {
-            source.append("    spec.condition.first = gs::Value{recipe::kSearchLow};\n")
-                    .append("    spec.condition.second = gs::Value{recipe::kSearchHigh};\n");
+            source.append("    spec.condition.first = gg::search::Value{recipe::kSearchLow};\n")
+                    .append("    spec.condition.second = gg::search::Value{recipe::kSearchHigh};\n");
         } else {
-            source.append("    spec.condition.first = gs::Value{recipe::kSearchValue};\n");
+            source.append("    spec.condition.first = gg::search::Value{recipe::kSearchValue};\n");
         }
-        source.append("    spec.alignment = gs::Alignment::").append(alignment.cppName).append(";\n");
+        source.append("    spec.alignment = gg::Alignment::").append(alignment.cppName).append(";\n");
         if (alignment == Alignment.STRIDE)
             source.append("    spec.stride = recipe::kStride;\n");
         source.append("    spec.limits.maxHits = recipe::kMaxHits;\n")
                 .append("    spec.limits.maxBytes = recipe::kMaxBytes;\n")
                 .append("    spec.limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);\n")
-                .append("    auto space = gs::SearchSpace::module(library);\n");
+                .append("    auto space = gg::search::SearchSpace::module(library);\n");
         if (p.includeReadOnly)
             source.append("    space.includeReadOnly();\n");
-        source.append("    GG_TRY(search, gs::Session::begin(std::move(space), spec));\n")
+        source.append("    GG_TRY(search, gg::search::Session::begin(std::move(space), spec));\n")
                 .append("    const auto summary = search.summary();\n")
-                .append("    const bool complete = summary.completeness == gs::Completeness::Complete\n")
-                .append("            && summary.moreMatches == gs::MoreMatches::No\n")
-                .append("            && summary.stopReason == gs::StopReason::Complete;\n")
+                .append("    const bool complete = summary.completeness == gg::search::Completeness::Complete\n")
+                .append("            && summary.moreMatches == gg::search::MoreMatches::No\n")
+                .append("            && summary.stopReason == gg::search::StopReason::Complete;\n")
                 .append("    if (!complete)\n")
                 .append("        return gg::ok(\"partial search: candidates \" + std::to_string(summary.currentCount)\n")
                 .append("                + \", stopReason \" + std::to_string(static_cast<unsigned>(summary.stopReason)));\n");

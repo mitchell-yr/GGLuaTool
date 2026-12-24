@@ -1,5 +1,4 @@
 #include "ggtool.h"
-#include "ggui.h"
 #include <cassert>
 #include <iostream>
 #include <memory>

@@ -1,21 +1,34 @@
 #ifndef GGTOOL_SCRIPT_H
 #define GGTOOL_SCRIPT_H
 
-// C++17 authoring helpers. Only the generated global entry crosses into the wrapper.
-#include "ggui.h"
-#ifdef __ANDROID__
-#include "ggmemory.h"
-#endif
+// C++17 authoring SDK: module results, control input and typed memory access.
+// The generated global entry is the only symbol that crosses into the wrapper.
+#include <algorithm>
+#include <cerrno>
 #include <charconv>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <limits>
+#include <map>
+#include <set>
 #include <string>
 #include <system_error>
 #include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
+
+#ifdef __ANDROID__
+#include <dlfcn.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 namespace ggtool::script {
 
@@ -81,8 +94,319 @@ public:
 using Result = ResultValue<std::string>;
 inline Result ok(std::string message = "ok") { return message; }
 
+enum class Alignment : std::uint8_t { Natural, Byte, Stride };
+
+struct Limits {
+    std::size_t maxHits = 4096;
+    std::uint64_t maxBytes = 0;                  // 0: bounded default
+    std::chrono::milliseconds deadline{0};       // 0: bounded default
+};
+
+/** Alignment and bounded-budget settings shared by sync search and its helpers. */
+struct SearchOptions {
+    Alignment alignment = Alignment::Natural;
+    std::uint32_t stride = 1;                    // used only for Alignment::Stride
+    Limits limits{};
+};
+
+class Input {
+public:
+    Input() = default;
+    explicit Input(const std::string &raw) { parse(raw); }
+
+    /** True for legacy "overlay-on" and for a complete ggui=2 document. */
+    bool valid() const { return valid_; }
+    /** True when the project did not declare any interactive controls. */
+    bool legacy() const { return legacy_; }
+    bool hasControls() const { return valid_ && !legacy_; }
+
+    /** Monotonic UI change sequence; unchanged across pure periodic invocations. */
+    long long sequence() const { return sequence_; }
+    const std::string &page() const { return page_; }
+    /** Event configured for this control, e.g. "click", "apply", "change". */
+    const std::string &event() const { return event_; }
+    /** Key of the control that produced the event. Empty on a pure tick. */
+    const std::string &id() const { return id_; }
+    /** Value committed by the control. Empty on a pure tick. */
+    const std::string &value() const { return value_; }
+
+    bool triggered(const std::string &eventName) const {
+        return valid_ && !legacy_ && !event_.empty() && event_ == eventName;
+    }
+    bool changed(const std::string &key) const {
+        return valid_ && !legacy_ && !event_.empty() && id_ == key;
+    }
+    bool has(const std::string &key) const { return values_.find(key) != values_.end(); }
+    const std::map<std::string, std::string> &values() const { return values_; }
+
+    std::string text(const std::string &key, const std::string &fallback = "") const {
+        std::map<std::string, std::string>::const_iterator it = values_.find(key);
+        return it == values_.end() ? fallback : it->second;
+    }
+
+    long long integer(const std::string &key, long long fallback = 0) const {
+        const std::string raw = text(key);
+        if (raw.empty()) return fallback;
+        errno = 0;
+        char *end = nullptr;
+        long long parsed = std::strtoll(raw.c_str(), &end, 10);
+        if (errno != 0 || end == raw.c_str() || *end != '\0') return fallback;
+        return parsed;
+    }
+
+    double number(const std::string &key, double fallback = 0.0) const {
+        const std::string raw = text(key);
+        if (raw.empty()) return fallback;
+        errno = 0;
+        char *end = nullptr;
+        double parsed = std::strtod(raw.c_str(), &end);
+        if (errno != 0 || end == raw.c_str() || *end != '\0' || !std::isfinite(parsed)) return fallback;
+        return parsed;
+    }
+
+    bool boolean(const std::string &key, bool fallback = false) const {
+        std::map<std::string, std::string>::const_iterator it = values_.find(key);
+        if (it == values_.end()) return fallback;
+        std::string raw = lower(it->second);
+        if (raw == "true" || raw == "1" || raw == "on" || raw == "yes") return true;
+        if (raw == "false" || raw == "0" || raw == "off" || raw == "no") return false;
+        return fallback;
+    }
+
+private:
+    bool valid_ = false;
+    bool legacy_ = false;
+    long long sequence_ = 0;
+    std::string page_, event_, id_, value_;
+    std::map<std::string, std::string> values_;
+
+    static std::string lower(std::string value) {
+        for (char &ch : value) if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+        return value;
+    }
+
+    static int hexDigit(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    }
+
+    static void appendUtf8(std::string &out, unsigned int cp) {
+        if (cp <= 0x7f) out.push_back(static_cast<char>(cp));
+        else if (cp <= 0x7ff) {
+            out.push_back(static_cast<char>(0xc0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else if (cp <= 0xffff) {
+            out.push_back(static_cast<char>(0xe0 | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else {
+            out.push_back(static_cast<char>(0xf0 | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        }
+    }
+
+    struct Parser {
+        const std::string &s;
+        std::size_t at = 0;
+        explicit Parser(const std::string &text) : s(text) {}
+
+        void space() {
+            while (at < s.size() && (s[at] == ' ' || s[at] == '\t' || s[at] == '\n' || s[at] == '\r')) ++at;
+        }
+        bool take(char expected) {
+            space();
+            if (at >= s.size() || s[at] != expected) return false;
+            ++at;
+            return true;
+        }
+        bool hex4(unsigned int &value) {
+            if (at + 4 > s.size()) return false;
+            value = 0;
+            for (int i = 0; i < 4; ++i) {
+                int digit = hexDigit(s[at + i]);
+                if (digit < 0) return false;
+                value = (value << 4) | static_cast<unsigned int>(digit);
+            }
+            at += 4;
+            return true;
+        }
+        bool string(std::string &out) {
+            space();
+            if (at >= s.size() || s[at] != '"') return false;
+            ++at;
+            out.clear();
+            while (at < s.size()) {
+                unsigned char c = static_cast<unsigned char>(s[at++]);
+                if (c == '"') return true;
+                if (c < 0x20) return false;
+                if (c != '\\') { out.push_back(static_cast<char>(c)); continue; }
+                if (at >= s.size()) return false;
+                char esc = s[at++];
+                switch (esc) {
+                    case '"': out.push_back('"'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case '/': out.push_back('/'); break;
+                    case 'b': out.push_back('\b'); break;
+                    case 'f': out.push_back('\f'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    case 'u': {
+                        unsigned int cp = 0;
+                        if (!hex4(cp)) return false;
+                        if (cp >= 0xd800 && cp <= 0xdbff && at + 2 <= s.size()
+                                && s[at] == '\\' && s[at + 1] == 'u') {
+                            at += 2;
+                            unsigned int low = 0;
+                            if (!hex4(low) || low < 0xdc00 || low > 0xdfff) return false;
+                            cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
+                        } else if (cp >= 0xd800 && cp <= 0xdfff) {
+                            return false;
+                        }
+                        appendUtf8(out, cp);
+                        break;
+                    }
+                    default: return false;
+                }
+            }
+            return false;
+        }
+        bool numberToken(std::string &out) {
+            space();
+            std::size_t begin = at;
+            if (at < s.size() && s[at] == '-') ++at;
+            std::size_t digits = at;
+            while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
+            if (at == digits || (at - digits > 1 && s[digits] == '0')) return false;
+            if (at < s.size() && s[at] == '.') {
+                ++at;
+                std::size_t fraction = at;
+                while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
+                if (at == fraction) return false;
+            }
+            if (at < s.size() && (s[at] == 'e' || s[at] == 'E')) {
+                ++at;
+                if (at < s.size() && (s[at] == '+' || s[at] == '-')) ++at;
+                std::size_t exponent = at;
+                while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
+                if (at == exponent) return false;
+            }
+            out = s.substr(begin, at - begin);
+            return true;
+        }
+        bool literal(const char *word) {
+            std::size_t n = std::char_traits<char>::length(word);
+            if (s.compare(at, n, word) != 0) return false;
+            at += n;
+            return true;
+        }
+        bool skipValue(int depth = 0) {
+            if (depth > 24) return false;
+            space();
+            if (at >= s.size()) return false;
+            if (s[at] == '"') { std::string ignored; return string(ignored); }
+            if (s[at] == '{') {
+                ++at; space();
+                if (at < s.size() && s[at] == '}') { ++at; return true; }
+                while (true) {
+                    std::string ignored;
+                    if (!string(ignored) || !take(':') || !skipValue(depth + 1)) return false;
+                    space();
+                    if (at < s.size() && s[at] == ',') { ++at; continue; }
+                    return take('}');
+                }
+            }
+            if (s[at] == '[') {
+                ++at; space();
+                if (at < s.size() && s[at] == ']') { ++at; return true; }
+                while (true) {
+                    if (!skipValue(depth + 1)) return false;
+                    space();
+                    if (at < s.size() && s[at] == ',') { ++at; continue; }
+                    return take(']');
+                }
+            }
+            if (s[at] == 't') return literal("true");
+            if (s[at] == 'f') return literal("false");
+            if (s[at] == 'n') return literal("null");
+            std::string ignored;
+            return numberToken(ignored);
+        }
+        bool readValues(std::map<std::string, std::string> &values) {
+            if (!take('{')) return false;
+            space();
+            if (at < s.size() && s[at] == '}') { ++at; return true; }
+            while (true) {
+                std::string key, val;
+                if (!string(key) || !take(':') || !string(val)) return false;
+                if (!values.emplace(key, val).second) return false;
+                space();
+                if (at < s.size() && s[at] == ',') { ++at; continue; }
+                return take('}');
+            }
+        }
+    };
+
+    void parse(const std::string &raw) {
+        if (raw == "overlay-on") {
+            valid_ = true;
+            legacy_ = true;
+            return;
+        }
+        Parser p(raw);
+        if (!p.take('{')) return;
+        p.space();
+        if (p.at < raw.size() && raw[p.at] == '}') return;
+        bool versionSeen = false;
+        std::set<std::string> fields;
+        while (p.at < raw.size()) {
+            std::string key, val;
+            if (!p.string(key) || !p.take(':') || !fields.insert(key).second) return;
+            p.space();
+            if (p.at >= raw.size()) return;
+            char first = raw[p.at];
+            if (key == "values") {
+                if (!p.readValues(values_)) return;
+            } else if (key == "ggui" || key == "seq") {
+                if (!p.numberToken(val)) return;
+                if (key == "ggui") {
+                    if (val != "2") return;
+                    versionSeen = true;
+                } else {
+                    errno = 0;
+                    char *end = nullptr;
+                    sequence_ = std::strtoll(val.c_str(), &end, 10);
+                    if (errno != 0 || *end != '\0' || sequence_ < 0) return;
+                }
+            } else if (key == "page" || key == "event" || key == "id" || key == "value") {
+                if (first != '"' || !p.string(val)) return;
+                if (key == "page") page_ = val;
+                else if (key == "event") event_ = val;
+                else if (key == "id") id_ = val;
+                else value_ = val;
+            } else if (!p.skipValue()) {
+                return;
+            }
+            p.space();
+            if (p.at >= raw.size()) return;
+            if (raw[p.at] == ',') { ++p.at; continue; }
+            if (raw[p.at] == '}') {
+                ++p.at;
+                p.space();
+                valid_ = versionSeen && p.at == raw.size();
+                return;
+            }
+            return;
+        }
+    }
+};
+
 class Context {
-    ui::Input input_;
+    Input input_;
 public:
     explicit Context(const std::string& raw) : input_(raw) {}
     bool valid() const {
@@ -163,9 +487,6 @@ public:
                       std::string& error) = 0;
     virtual bool write(std::uintptr_t address, const void* input, std::size_t size,
                        std::string& error) = 0;
-    virtual bool scanU32(const Module& module, u32 value,
-                         std::vector<std::uintptr_t>& matches, std::size_t limit,
-                         bool writableOnly, std::string& error) = 0;
 };
 
 inline bool addOffset(std::uintptr_t base, std::uintptr_t offset,
@@ -177,42 +498,105 @@ inline bool addOffset(std::uintptr_t base, std::uintptr_t offset,
 
 #ifdef __ANDROID__
 class ProcessBackend final : public Backend {
-    static ggtool::memory::Module unwrap(const Module& input) {
-        ggtool::memory::Module result;
-        result.name = input.name;
-        result.path = input.path;
-        result.base = input.base;
-        result.end = input.end;
-        for (const auto& region : input.regions) {
-            ggtool::memory::Region item;
-            item.start = region.start;
-            item.end = region.end;
-            item.permissions = region.permissions;
-            item.path = region.path;
-            item.fileOffset = region.fileOffset;
-            item.inode = region.inode;
-            result.regions.push_back(std::move(item));
-        }
-        return result;
+    struct Mapping {
+        std::uintptr_t start = 0;
+        std::uintptr_t end = 0;
+        std::uintptr_t offset = 0;
+        std::uint64_t inode = 0;
+        std::string permissions;
+        std::string path;
+    };
+
+    static std::string baseName(const std::string& path) {
+        const std::size_t slash = path.find_last_of('/');
+        return slash == std::string::npos ? path : path.substr(slash + 1);
     }
-public:
-    bool findModule(const std::string& name, Module& result,
-                    std::string& error) override {
-        ggtool::memory::Module found;
-        if (!ggtool::memory::findModule(name, found)) {
-            error = ggtool::memory::lastError();
+
+    static bool readMappings(std::vector<Mapping>& maps, std::string& error) {
+        maps.clear();
+        std::ifstream input("/proc/self/maps");
+        if (!input) {
+            error = std::string("cannot open /proc/self/maps: ") + std::strerror(errno);
             return false;
         }
-        result = Module();
-        result.name = found.name;
-        result.path = found.path;
-        result.base = found.base;
-        result.end = found.end;
-        for (const auto& region : found.regions) {
-            result.regions.push_back({region.start, region.end,
-                                      region.permissions, region.path,
-                                      region.fileOffset, region.inode});
+        std::string line;
+        while (std::getline(input, line)) {
+            unsigned long long start = 0, end = 0, offset = 0, inode = 0;
+            char permissions[8] = {};
+            char device[32] = {};
+            int pathAt = 0;
+            const int fields = std::sscanf(line.c_str(), "%llx-%llx %7s %llx %31s %llu %n",
+                                           &start, &end, permissions, &offset, device, &inode, &pathAt);
+            if (fields < 5 || end <= start) continue;
+            Mapping mapping;
+            mapping.start = static_cast<std::uintptr_t>(start);
+            mapping.end = static_cast<std::uintptr_t>(end);
+            mapping.offset = static_cast<std::uintptr_t>(offset);
+            mapping.inode = static_cast<std::uint64_t>(inode);
+            mapping.permissions = permissions;
+            if (pathAt > 0 && static_cast<std::size_t>(pathAt) < line.size()) {
+                std::size_t first = static_cast<std::size_t>(pathAt);
+                while (first < line.size() && line[first] == ' ') ++first;
+                mapping.path = line.substr(first);
+            }
+            maps.push_back(std::move(mapping));
         }
+        if (maps.empty()) {
+            error = "no readable mappings in /proc/self/maps";
+            return false;
+        }
+        return true;
+    }
+
+    static bool mappingAt(std::uintptr_t address, Mapping& result, std::string& error) {
+        std::vector<Mapping> maps;
+        if (!readMappings(maps, error)) return false;
+        for (const Mapping& mapping : maps) {
+            if (address >= mapping.start && address < mapping.end) {
+                result = mapping;
+                return true;
+            }
+        }
+        error = "address is not mapped in this process";
+        return false;
+    }
+
+    static bool rangeInside(const Mapping& mapping, std::uintptr_t address, std::size_t length) {
+        return address >= mapping.start && address < mapping.end
+                && length <= mapping.end - address;
+    }
+
+    static int protectionOf(const Mapping& mapping) {
+        int prot = 0;
+        if (!mapping.permissions.empty() && mapping.permissions[0] == 'r') prot |= PROT_READ;
+        if (mapping.permissions.size() > 1 && mapping.permissions[1] == 'w') prot |= PROT_WRITE;
+        if (mapping.permissions.size() > 2 && mapping.permissions[2] == 'x') prot |= PROT_EXEC;
+        return prot;
+    }
+public:
+    bool findModule(const std::string& name, Module& result, std::string& error) override {
+        result = Module();
+        std::vector<Mapping> maps;
+        if (!readMappings(maps, error)) return false;
+        std::uintptr_t lowest = ~static_cast<std::uintptr_t>(0);
+        for (const Mapping& mapping : maps) {
+            if (mapping.path.empty()) continue;
+            const bool matches = name.find('/') != std::string::npos
+                    ? mapping.path == name : baseName(mapping.path) == name;
+            if (!matches) continue;
+            if (result.path.empty()) result.path = mapping.path;
+            if (mapping.start >= mapping.offset)
+                lowest = std::min(lowest, mapping.start - mapping.offset);
+            result.end = std::max(result.end, mapping.end);
+            result.regions.push_back({mapping.start, mapping.end, mapping.permissions,
+                                      mapping.path, mapping.offset, mapping.inode});
+        }
+        if (result.regions.empty()) {
+            error = "module is not loaded: " + name;
+            return false;
+        }
+        result.name = name;
+        result.base = lowest == ~static_cast<std::uintptr_t>(0) ? 0 : lowest;
         if (!result.valid()) {
             error = "invalid module mappings";
             return false;
@@ -222,33 +606,83 @@ public:
 
     std::uintptr_t resolveExport(const Module& module, const char* symbol,
                                  std::string& error) override {
-        const auto address = ggtool::memory::resolveExport(module.name, symbol);
-        if (!address) error = ggtool::memory::lastError();
-        return address;
+        if (!symbol || !*symbol) {
+            error = "symbol is empty";
+            return 0;
+        }
+        // Keep the handle for the process lifetime so GGTool never drops the module's refcount.
+        void* handle = ::dlopen(module.path.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!handle) {
+            const char* why = ::dlerror();
+            error = std::string("dlopen failed: ") + (why ? why : "unknown");
+            return 0;
+        }
+        ::dlerror();
+        void* address = ::dlsym(handle, symbol);
+        const char* failure = ::dlerror();
+        if (failure || !address) {
+            error = std::string("symbol not exported: ") + symbol + " ("
+                    + (failure ? failure : "null") + ")";
+            return 0;
+        }
+        return reinterpret_cast<std::uintptr_t>(address);
     }
 
     bool read(std::uintptr_t address, void* output, std::size_t size,
               std::string& error) override {
-        if (ggtool::memory::readMemory(address, output, size)) return true;
-        error = ggtool::memory::lastError();
-        return false;
+        if (size == 0) return true;
+        if (!output) {
+            error = "output is null";
+            return false;
+        }
+        Mapping mapping;
+        if (!mappingAt(address, mapping, error)) return false;
+        if (!rangeInside(mapping, address, size)) {
+            error = "range crosses a mapping boundary";
+            return false;
+        }
+        if (mapping.permissions.empty() || mapping.permissions[0] != 'r') {
+            error = "target mapping is not readable";
+            return false;
+        }
+        std::memcpy(output, reinterpret_cast<const void*>(address), size);
+        return true;
     }
 
     bool write(std::uintptr_t address, const void* input, std::size_t size,
                std::string& error) override {
-        if (ggtool::memory::writeMemory(address, input, size)) return true;
-        error = ggtool::memory::lastError();
-        return false;
-    }
-
-    bool scanU32(const Module& module, u32 value,
-                 std::vector<std::uintptr_t>& matches, std::size_t limit,
-                 bool writableOnly, std::string& error) override {
-        auto native = unwrap(module);
-        if (ggtool::memory::scanValue32(native, value, matches, limit, writableOnly))
+        if (size == 0) return true;
+        if (!input) {
+            error = "input is null";
+            return false;
+        }
+        Mapping mapping;
+        if (!mappingAt(address, mapping, error)) return false;
+        if (!rangeInside(mapping, address, size)) {
+            error = "range crosses a mapping boundary";
+            return false;
+        }
+        if (mapping.permissions.size() > 1 && mapping.permissions[1] == 'w') {
+            std::memcpy(reinterpret_cast<void*>(address), input, size);
             return true;
-        error = ggtool::memory::lastError();
-        return false;
+        }
+        const long pageSizeValue = ::sysconf(_SC_PAGESIZE);
+        const std::size_t pageSize = pageSizeValue > 0 ? static_cast<std::size_t>(pageSizeValue) : 4096;
+        const std::uintptr_t begin = address & ~(static_cast<std::uintptr_t>(pageSize) - 1);
+        const std::uintptr_t finish = (address + size + pageSize - 1)
+                & ~(static_cast<std::uintptr_t>(pageSize) - 1);
+        const int original = protectionOf(mapping);
+        if (::mprotect(reinterpret_cast<void*>(begin), finish - begin,
+                       original | PROT_READ | PROT_WRITE) != 0) {
+            error = std::string("mprotect(+w) failed: ") + std::strerror(errno);
+            return false;
+        }
+        std::memcpy(reinterpret_cast<void*>(address), input, size);
+        if (::mprotect(reinterpret_cast<void*>(begin), finish - begin, original) != 0) {
+            error = std::string("mprotect(restore) failed: ") + std::strerror(errno);
+            return false;
+        }
+        return true;
     }
 };
 
@@ -312,21 +746,6 @@ public:
     ResultValue<Change<T>> patch(T expected, T next) const { return update(&expected, next); }
     ResultValue<Change<T>> writeVerified(T next) const { return update(nullptr, next); }
 };
-
-struct U32Neighbor {
-    std::int32_t dwordOffset;
-    u32 value;
-};
-
-struct U32SearchResult {
-    Address<u32> target;
-    std::size_t initialCandidates;
-    std::size_t improvedCandidates;
-};
-
-inline ResultValue<U32SearchResult> findUniqueU32AtOffsets(
-        Library& library, u32 value, const std::vector<U32Neighbor>& constraints,
-        std::size_t limit, bool writableOnly);
 
 class Library {
     detail::Backend* backend_;
@@ -403,92 +822,6 @@ ResultValue<Change<T>> Address<T>::update(const T* expected, T next) const {
     if (after != next)
         return fail(Code::Mismatch, "read-back mismatch; value may have changed");
     return Change<T>{before, after, address_};
-}
-
-inline ResultValue<Address<u32>> findUniqueU32(
-        Library& library, u32 value, const std::vector<u32>& adjacent,
-        std::size_t limit, bool writableOnly = true) {
-    std::vector<U32Neighbor> constraints;
-    constraints.reserve(adjacent.size());
-    for (std::size_t index = 0; index < adjacent.size(); ++index) {
-        if (index >= static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
-            return fail(Code::InvalidOffset, "neighbor offset too large");
-        constraints.push_back({static_cast<std::int32_t>(index + 1), adjacent[index]});
-    }
-    auto detailed = findUniqueU32AtOffsets(library, value, constraints, limit, writableOnly);
-    if (!detailed) return detailed.error();
-    return std::move(detailed).value().target;
-}
-
-inline ResultValue<U32SearchResult> findUniqueU32AtOffsets(
-        Library& library, u32 value, const std::vector<U32Neighbor>& constraints,
-        std::size_t limit, bool writableOnly) {
-    if (limit == 0) return fail(Code::Range, "candidate limit is zero");
-    for (const auto& constraint : constraints) {
-        if (constraint.dwordOffset == 0) return fail(Code::InvalidOffset, "neighbor offset cannot be zero");
-        const std::uint64_t magnitude = constraint.dwordOffset < 0
-                ? static_cast<std::uint64_t>(-static_cast<std::int64_t>(constraint.dwordOffset))
-                : static_cast<std::uint64_t>(constraint.dwordOffset);
-        if (magnitude > std::numeric_limits<std::uintptr_t>::max() / sizeof(u32))
-            return fail(Code::InvalidOffset, "neighbor offset overflow");
-    }
-    std::vector<std::uintptr_t> matches;
-    std::string error;
-    const std::size_t scanLimit = limit < std::numeric_limits<std::size_t>::max()
-            ? limit + 1 : limit;
-    const bool scanned = library.backend().scanU32(
-        library.module(), value, matches, scanLimit, writableOnly, error);
-    if (matches.empty()) {
-        if (!scanned && !error.empty()
-                && error.find("value not found") == std::string::npos)
-            return fail(Code::ReadFailed, error);
-        return fail(Code::NoCandidate, "initial candidates 0, improved 0");
-    }
-    if (matches.size() > limit) return fail(Code::Truncated,
-        "initial candidates reached limit " + std::to_string(limit));
-
-    std::vector<std::uintptr_t> improved;
-    for (const auto match : matches) {
-        bool same = true;
-        for (std::size_t index = 0; index < constraints.size(); ++index) {
-            const auto dwordOffset = constraints[index].dwordOffset;
-            const std::uint64_t magnitude = dwordOffset < 0
-                    ? static_cast<std::uint64_t>(-static_cast<std::int64_t>(dwordOffset))
-                    : static_cast<std::uint64_t>(dwordOffset);
-            std::uintptr_t address = 0;
-            const auto distance = static_cast<std::uintptr_t>(magnitude * sizeof(u32));
-            if (dwordOffset < 0) {
-                if (match < library.base() || distance > match - library.base()) { same = false; break; }
-                address = match - distance;
-            } else {
-                if (match > library.module().end || distance > library.module().end - match
-                        || sizeof(u32) > library.module().end - match - distance) {
-                    same = false;
-                    break;
-                }
-                if (!detail::addOffset(match, distance, address)) { same = false; break; }
-            }
-            u32 next = 0;
-            error.clear();
-            if (!library.backend().read(address, &next, sizeof(next), error)) {
-                // A candidate whose neighbour is outside a readable mapping is
-                // simply not a match. It must not abort the other candidates.
-                same = false;
-                break;
-            }
-            if (next != constraints[index].value) {
-                same = false;
-                break;
-            }
-        }
-        if (same) improved.push_back(match);
-    }
-    if (improved.empty()) return fail(Code::NoCandidate,
-        "initial candidates " + std::to_string(matches.size()) + ", improved 0");
-    if (improved.size() != 1)
-        return fail(Code::Multiple, "initial candidates " + std::to_string(matches.size())
-            + ", improved " + std::to_string(improved.size()));
-    return U32SearchResult{Address<u32>(library, improved.front()), matches.size(), improved.size()};
 }
 
 namespace detail {

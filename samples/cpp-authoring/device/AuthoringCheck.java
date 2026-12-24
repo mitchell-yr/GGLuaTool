@@ -58,8 +58,6 @@ public final class AuthoringCheck extends Instrumentation {
                 verify(app, sample, log);
             verify(app, "script_minimal", log);
             verify(app, "recipe", log);
-            verify(app, "value_search", log);
-            verify(app, "value_neighbors", log);
             verify(app, "memory_search", log);
             verifyUnknownSearch(app, log);
             verifyBytePattern(app, log);
@@ -73,11 +71,6 @@ public final class AuthoringCheck extends Instrumentation {
             for (String name : new String[]{"sched_a", "sched_b_legacy", "sched_c",
                     "inflight_probe", "version_v1", "version_v2"})
                 compileOnly(app, name, log);
-            for (String[] probe : new String[][]{
-                    {"search_zero", "0xDEADBEEF", "256"},
-                    {"search_multi", "0", "4096"},
-                    {"search_trunc", "0", "2"}})
-                compileGeneratedSearch(app, probe[0], probe[1], probe[2], log);
             log.append("SDK CHECK PASS\n");
             status = Activity.RESULT_OK;
         } catch (Exception | LinkageError e) {
@@ -109,17 +102,6 @@ public final class AuthoringCheck extends Instrumentation {
             module = CppMemorySdk.addPreview(app, project, sample);
         } else if ("script_minimal".equals(sample)) {
             module = CppMemorySdk.addMinimal(app, project, sample);
-        } else if (sample.startsWith("value_")) {
-            CppValueSearchRecipe.Params p = new CppValueSearchRecipe.Params();
-            if ("value_neighbors".equals(sample)) p.neighbors = "1=555,2=79";
-            String generated = CppValueSearchRecipe.generate(p);
-            if ("value_search".equals(sample)) {
-                File golden = new File(root, "golden.cpp");
-                copy(app, "value_search.cpp", golden);
-                if (!generated.equals(CppProject.readText(golden).replace("\r\n", "\n")))
-                    throw new IllegalStateException("search recipe differs from golden");
-            }
-            module = project.addSourceModule(p.name, generated);
         } else if (sample.startsWith("memory_search")) {
             CppMemorySearchRecipe.Params p = new CppMemorySearchRecipe.Params();
             String generated = CppMemorySearchRecipe.generate(p);
@@ -210,33 +192,6 @@ public final class AuthoringCheck extends Instrumentation {
         File preserved = new File(app.getExternalFilesDir(null), "last-" + sample + ".so");
         Files.copy(output.toPath(), preserved.toPath(), StandardCopyOption.REPLACE_EXISTING);
         log.append("scheduler source ").append(sample).append(" COMPILE OK ")
-                .append(result.library.length).append(" bytes ").append(result.totalMs)
-                .append(" ms SHA256 ").append(module.sha256).append('\n');
-    }
-
-    /** Generate with the production value-search recipe and compile without invoking it. */
-    private static void compileGeneratedSearch(Context app, String sample, String value, String limit,
-                                                StringBuilder log) throws Exception {
-        CppValueSearchRecipe.Params p = new CppValueSearchRecipe.Params();
-        p.name = sample; p.value = value; p.limit = limit; p.newValue = "0x00C0FFEE";
-        String generated = CppValueSearchRecipe.generate(p);
-        File root = Files.createTempDirectory(app.getCacheDir().toPath(), "search-compile-").toFile();
-        CppProject project = CppProject.open(root);
-        CppMemorySdk.ensureHeader(app, project);
-        if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
-        CppProject.Module module = project.modules.get(0);
-        Files.write(project.source(module).toPath(), generated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        CppBuildInputs input = CppBuildInputs.pack(project, module);
-        CppBuilder.Output result = CppBuilder.compile(app, input.zip, null);
-        File output = new File(project.dir, "compiled-" + sample + ".so");
-        Files.write(output.toPath(), result.library);
-        String problem = CppElfVerifier.check(output);
-        if (problem != null) throw new IllegalStateException(sample + ": " + problem);
-        project.built(module, output, input.digest);
-        File preserved = new File(app.getExternalFilesDir(null), "last-" + sample + ".so");
-        Files.copy(output.toPath(), preserved.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        log.append("search probe ").append(sample).append(" value=").append(value)
-                .append(" limit=").append(limit).append(" COMPILE OK ")
                 .append(result.library.length).append(" bytes ").append(result.totalMs)
                 .append(" ms SHA256 ").append(module.sha256).append('\n');
     }

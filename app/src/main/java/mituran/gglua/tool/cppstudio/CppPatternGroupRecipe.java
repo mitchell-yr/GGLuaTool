@@ -9,7 +9,7 @@ import java.util.Locale;
 import static mituran.gglua.tool.cppstudio.CppBaseOffsetRecipe.*;
 
 /**
- * Read-only authoring for the typed {@code gs::Pattern}/{@code gs::PatternToken}
+ * Read-only authoring for the typed {@code gg::search::Pattern}/{@code gg::search::PatternToken}
  * group API in {@code ggsearch.h}.
  *
  * <p>The workbench parses a small, deliberately separate authoring syntax into
@@ -206,7 +206,6 @@ final class CppPatternGroupRecipe {
                 .append("#include <string>\n")
                 .append("#include <utility>\n\n")
                 .append("namespace gg = ggtool::script;\n")
-                .append("namespace gs = ggtool::search;\n\n")
                 .append("namespace recipe {\n")
                 .append("// 可修改参数 · ggsearch.h 类型化值组（单次窗口扫描；只读报告，永不写入）\n");
         if (plan != null) source.append(plan.constants);
@@ -222,16 +221,16 @@ final class CppPatternGroupRecipe {
                 .append("gg::Result run(gg::Context&").append(plan == null ? "" : " ctx").append(") {\n");
         if (plan != null) source.append(plan.guard);
         source.append("    GG_TRY(library, gg::Library::find(recipe::kLibraryName));\n")
-                .append("    gs::Pattern pattern;\n")
+                .append("    gg::search::Pattern pattern;\n")
                 .append("    pattern.spanBytes = recipe::kSpanBytes;\n")
                 .append("    pattern.tokens.reserve(recipe::kTokenCount);\n");
         for (int index = 0; index < tokens.size(); ++index) {
             Token token = tokens.get(index);
             source.append("    {\n")
-                    .append("        gs::PatternToken token{};\n")
+                    .append("        gg::search::PatternToken token{};\n")
                     .append("        token.byteOffset = ").append(token.offset).append("u;\n")
-                    .append("        token.type = gs::ValueType::").append(token.kind.name()).append(";\n")
-                    .append("        token.compare = gs::Compare::").append(token.test.cppName).append(";\n")
+                    .append("        token.type = gg::search::ValueType::").append(token.kind.name()).append(";\n")
+                    .append("        token.compare = gg::search::Compare::").append(token.test.cppName).append(";\n")
                     .append("        token.first.emplace<").append(token.kind.cppType).append(">(")
                     .append(token.first.cpp).append(");\n");
             if (token.second != null)
@@ -240,27 +239,27 @@ final class CppPatternGroupRecipe {
             source.append("        pattern.tokens.push_back(token);\n")
                     .append("    }\n");
         }
-        source.append("    gs::Limits limits;\n")
+        source.append("    gg::Limits limits;\n")
                 .append("    limits.maxHits = recipe::kMaxHits;\n")
                 .append("    limits.maxBytes = recipe::kMaxBytes;\n")
                 .append("    limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);\n")
-                .append("    gs::SearchSpec spec;\n")
-                .append("    spec.type = gs::ValueType::").append(first.name()).append(";\n")
-                .append("    spec.alignment = gs::Alignment::").append(alignment.cppName).append(";\n");
+                .append("    gg::search::SearchSpec spec;\n")
+                .append("    spec.type = gg::search::ValueType::").append(first.name()).append(";\n")
+                .append("    spec.alignment = gg::Alignment::").append(alignment.cppName).append(";\n");
         if (alignment == CppMemorySearchRecipe.Alignment.STRIDE)
             source.append("    spec.stride = recipe::kStride;\n");
         source.append("    spec.limits = limits;\n")
-                .append("    auto space = gs::SearchSpace::module(library);\n");
+                .append("    auto space = gg::search::SearchSpace::module(library);\n");
         if (p.includeReadOnly) source.append("    space.includeReadOnly();\n");
         if (alignment == CppMemorySearchRecipe.Alignment.STRIDE) {
-            source.append("    GG_TRY(search, gs::Session::beginPattern(std::move(space), pattern, gs::Alignment::Stride, recipe::kStride, spec.limits));\n");
+            source.append("    GG_TRY(search, gg::search::Session::beginPattern(std::move(space), pattern, gg::Alignment::Stride, recipe::kStride, spec.limits));\n");
         } else {
-            source.append("    GG_TRY(search, gs::Session::beginPattern(std::move(space), pattern, spec.alignment, spec.limits));\n");
+            source.append("    GG_TRY(search, gg::search::Session::beginPattern(std::move(space), pattern, spec.alignment, spec.limits));\n");
         }
         source.append("    const auto summary = search.summary();\n")
-                .append("    const bool complete = summary.completeness == gs::Completeness::Complete\n")
-                .append("            && summary.moreMatches == gs::MoreMatches::No\n")
-                .append("            && summary.stopReason == gs::StopReason::Complete;\n")
+                .append("    const bool complete = summary.completeness == gg::search::Completeness::Complete\n")
+                .append("            && summary.moreMatches == gg::search::MoreMatches::No\n")
+                .append("            && summary.stopReason == gg::search::StopReason::Complete;\n")
                 .append("    if (!complete)\n")
                 .append("        return gg::ok(\"pattern group partial: candidates \" + std::to_string(summary.currentCount)\n")
                 .append("                + \", stopReason \" + std::to_string(static_cast<unsigned>(summary.stopReason))\n")

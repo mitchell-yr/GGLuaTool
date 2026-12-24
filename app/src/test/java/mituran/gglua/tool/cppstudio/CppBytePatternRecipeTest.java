@@ -39,26 +39,26 @@ public class CppBytePatternRecipeTest {
         assertTrue(source.startsWith("#include \"ggsearch.h\"\n"));
         assertFalse(source.contains("gghost"));
         assertFalse(source.contains("ggtool::host"));
-        assertFalse(source.contains("gh::"));
-        assertTrue(source.contains("namespace gs = ggtool::search;"));
+        assertFalse(source.contains("gg::host::"));
+        assertTrue(source.contains("namespace gg = ggtool::script;"));
         assertTrue(source.contains("constexpr std::size_t kMaxHits = 4096;"));
         assertTrue(source.contains("constexpr std::uint64_t kMaxBytes = 268435456ULL;"));
         assertTrue(source.contains("constexpr std::uint64_t kDeadlineMs = 3000ULL;"));
-        assertTrue(source.contains("gs::BytePattern pattern;"));
+        assertTrue(source.contains("gg::search::BytePattern pattern;"));
         assertTrue(source.contains("pattern.bytes = {0xDE, 0xA0, 0x00, 0xEF};"));
         assertTrue(source.contains("pattern.mask = {0xFF, 0xF0, 0x00, 0xFF};"));
         assertFalse(source.contains(p.pattern));
         assertFalse(source.contains("CppBytePatternParser"));
-        assertTrue(source.contains("gs::SearchSpec spec;"));
-        assertTrue(source.contains("spec.type = gs::ValueType::U8;"));
-        assertTrue(source.contains("spec.alignment = gs::Alignment::Byte;"));
+        assertTrue(source.contains("gg::search::SearchSpec spec;"));
+        assertTrue(source.contains("spec.type = gg::search::ValueType::U8;"));
+        assertTrue(source.contains("spec.alignment = gg::Alignment::Byte;"));
         assertTrue(source.contains("spec.limits = limits;"));
         assertFalse(source.contains(".condition"));
         assertFalse(source.contains("spec.stride"));
-        assertTrue(source.contains("auto space = gs::SearchSpace::module(library);"));
+        assertTrue(source.contains("auto space = gg::search::SearchSpace::module(library);"));
         assertFalse(source.contains("space.includeReadOnly();"));
         assertTrue(source.contains(
-                "GG_TRY(search, gs::Session::beginBytes(std::move(space), pattern, spec.alignment, spec.limits));"));
+                "GG_TRY(search, gg::search::Session::beginBytes(std::move(space), pattern, spec.alignment, spec.limits));"));
         assertFalse(source.contains("beginUnknown"));
         assertFalse(source.contains("beginKnown"));
         assertFalse(source.contains("beginPattern"));
@@ -67,9 +67,9 @@ public class CppBytePatternRecipeTest {
         assertFalse(source.contains("writeVerified"));
         assertFalse(source.contains("gg::Address"));
         assertFalse(source.contains("kNewValue"));
-        assertTrue(source.contains("summary.completeness == gs::Completeness::Complete"));
-        assertTrue(source.contains("summary.moreMatches == gs::MoreMatches::No"));
-        assertTrue(source.contains("summary.stopReason == gs::StopReason::Complete"));
+        assertTrue(source.contains("summary.completeness == gg::search::Completeness::Complete"));
+        assertTrue(source.contains("summary.moreMatches == gg::search::MoreMatches::No"));
+        assertTrue(source.contains("summary.stopReason == gg::search::StopReason::Complete"));
         assertTrue(source.contains("byte pattern partial: candidates"));
         assertTrue(source.contains("byte pattern complete: candidates"));
         assertTrue(source.contains("; report only, not written"));
@@ -127,7 +127,7 @@ public class CppBytePatternRecipeTest {
         assertEquals(golden("byte_pattern_utf8.cpp"), utf8);
         assertTrue(utf8.contains("pattern.bytes = {0x41, 0xE4, 0xB8, 0xAD};"));
         assertTrue(utf8.contains("pattern.mask = {0xFF, 0xFF, 0xFF, 0xFF};"));
-        assertTrue(utf8.contains("spec.alignment = gs::Alignment::Natural;"));
+        assertTrue(utf8.contains("spec.alignment = gg::Alignment::Natural;"));
         assertTrue(utf8.contains("space.includeReadOnly();"));
         assertTrue(utf8.contains("kMaxHits = 512;"));
         assertTrue(utf8.contains("kMaxBytes = 1048576ULL;"));
@@ -153,10 +153,10 @@ public class CppBytePatternRecipeTest {
         assertTrue(utf16.contains("pattern.bytes = {0x41, 0x00, 0x2D, 0x4E};"));
         assertTrue(utf16.contains("pattern.mask = {0xFF, 0xFF, 0xFF, 0xFF};"));
         assertTrue(utf16.contains("constexpr std::uint32_t kStride = 2u;"));
-        assertTrue(utf16.contains("spec.alignment = gs::Alignment::Stride;"));
+        assertTrue(utf16.contains("spec.alignment = gg::Alignment::Stride;"));
         assertTrue(utf16.contains("spec.stride = recipe::kStride;"));
-        assertTrue(utf16.contains("GG_TRY(search, gs::Session::beginBytes(std::move(space), pattern, "
-                + "gs::Alignment::Stride, recipe::kStride, spec.limits));"));
+        assertTrue(utf16.contains("GG_TRY(search, gg::search::Session::beginBytes(std::move(space), pattern, "
+                + "gg::Alignment::Stride, recipe::kStride, spec.limits));"));
         assertTrue(utf16.contains("kMaxHits = 64;"));
         assertTrue(utf16.contains("kMaxBytes = 0ULL;"));
         assertTrue(utf16.contains("kDeadlineMs = 0ULL;"));
@@ -227,11 +227,11 @@ public class CppBytePatternRecipeTest {
         p.alignment = "natural";
         p.stride = "not-a-stride";
         String natural = CppBytePatternRecipe.generate(p);
-        assertTrue(natural.contains("gs::Alignment::Natural"));
+        assertTrue(natural.contains("gg::Alignment::Natural"));
         assertFalse(natural.contains("kStride"));
         assertFalse(natural.contains("spec.stride"));
         p.alignment = "byte";
-        assertTrue(CppBytePatternRecipe.generate(p).contains("gs::Alignment::Byte"));
+        assertTrue(CppBytePatternRecipe.generate(p).contains("gg::Alignment::Byte"));
         p.alignment = "stride";
         p.stride = "1";
         assertTrue(CppBytePatternRecipe.generate(p).contains("constexpr std::uint32_t kStride = 1u;"));

@@ -700,6 +700,13 @@ inline ResultValue<Handle> beginUnknown(const SpaceSpec &spaceSpec, search::Valu
 
 } // namespace host
 } // namespace ggtool
+
+namespace ggtool {
+namespace script {
+namespace host = ::ggtool::host;
+} // namespace script
+} // namespace ggtool
+
 #endif // __cplusplus
 
 #endif // GGTOOL_GGHOST_H

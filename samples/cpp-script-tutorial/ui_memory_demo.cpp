@@ -3,50 +3,28 @@
 #include <cstdint>
 #include <string>
 
-#include "ggmemory.h"
-#include "ggui.h"
+#include "ggtool.h"
+
+namespace gg = ggtool::script;
 
 namespace tutorial_demo {
-using namespace ggtool::memory;
-
 constexpr const char *kModuleName = "libvmpfixture.so";
 constexpr const char *kExportName = "ggs_vmp_target";
 constexpr std::uintptr_t kFieldOffset = sizeof(std::uint32_t);  // [1]
 constexpr long long kMinValue = 0;
 constexpr long long kMaxValue = 100;
 
-// 定位、保存旧值、写入并读回。成功才返回 true；失败原因写进 error。
-bool applyValue(std::uint32_t value, std::uintptr_t &target,
-                std::uint32_t &before, std::uint32_t &after,
-                std::string &error) {
-    const std::uintptr_t table = resolveExport(kModuleName, kExportName);
-    if (table == 0) {
-        error = "locate: " + lastError();
-        return false;
-    }
-    target = table + kFieldOffset;
-    if (!readU32(target, before)) {
-        error = "read-before: " + lastError();
-        return false;
-    }
-    if (!writeU32(target, value)) {
-        error = "write: " + lastError();
-        return false;
-    }
-    if (!readU32(target, after)) {
-        error = "read-back: " + lastError();
-        return false;
-    }
-    if (after != value) {
-        error = "read-back mismatch";
-        return false;
-    }
-    return true;
+// 定位、读取旧值、写入并读回。任何失败都保留 gg::Error 的阶段和消息。
+gg::ResultValue<gg::Change<gg::u32>> applyValue(gg::u32 value) {
+    GG_TRY(library, gg::Library::find(kModuleName));
+    GG_TRY(table, library.symbol<gg::u32>(kExportName));
+    GG_TRY(target, table.offset(kFieldOffset));
+    return target.writeVerified(value);
 }
 }  // namespace tutorial_demo
 
 int gg_user_entry(const std::string &input, std::string &output) {
-    ggtool::ui::Input ui(input);
+    gg::Input ui(input);
     if (!ui.valid()) {
         output = "ui-demo: invalid ui input";
         return 1;
@@ -71,17 +49,14 @@ int gg_user_entry(const std::string &input, std::string &output) {
             output = "ui-demo: refused, arm is OFF";
             return 3;
         }
-        std::uintptr_t target = 0;
-        std::uint32_t before = 0;
-        std::uint32_t after = 0;
-        std::string error;
-        if (!tutorial_demo::applyValue(static_cast<std::uint32_t>(speed),
-                                       target, before, after, error)) {
-            output = "ui-demo: FAIL " + error;
+        auto applied = tutorial_demo::applyValue(static_cast<gg::u32>(speed));
+        if (!applied) {
+            output = "ui-demo: FAIL " + applied.error().message;
             return 4;
         }
-        output = "ui-demo: applied T1 " + std::to_string(before) + " => "
-                + std::to_string(after) + " @ " + ggtool::memory::hexString(target)
+        const auto change = applied.value();
+        output = "ui-demo: applied T1 " + std::to_string(change.before) + " => "
+                + std::to_string(change.after) + " @ " + std::to_string(change.address)
                 + " note=" + note;
         return 0;
     }

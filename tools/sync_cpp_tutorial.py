@@ -24,6 +24,7 @@ RECIPE = ROOT / "samples" / "cpp-authoring" / "recipe" / "base_offset.cpp"
 MINIMAL = ROOT / "samples" / "cpp-authoring" / "script_minimal.cpp"
 QUICK = ROOT / "samples" / "cpp-script-tutorial" / "quick_memory.cpp"
 QUICK_GROUP = ROOT / "samples" / "cpp-script-tutorial" / "quick_group_memory.cpp"
+UI_DEMO = ROOT / "samples" / "cpp-script-tutorial" / "ui_memory_demo.cpp"
 LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\n]+)\)")
 
 
@@ -49,7 +50,8 @@ def main() -> None:
     if f"```cpp\n{recipe}```" not in source:
         raise SystemExit("tutorial recipe differs from samples/cpp-authoring/recipe/base_offset.cpp")
     for path, label in [(QUICK, "quick_memory.cpp"),
-                        (QUICK_GROUP, "quick_group_memory.cpp")]:
+                        (QUICK_GROUP, "quick_group_memory.cpp"),
+                        (UI_DEMO, "ui_memory_demo.cpp")]:
         example = path.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip() + "\n"
         if f"```cpp\n{example}```" not in source:
             raise SystemExit(f"tutorial quick search example differs from samples/cpp-script-tutorial/{label}")
@@ -67,22 +69,21 @@ def main() -> None:
 - 脚本 SDK：`app/src/main/assets/cpp_sdk/ggtool.h`
 - 控件回显示例：`samples/cpp-authoring/ui_preview.cpp`
 - 简易模式完整源码：`samples/cpp-authoring/recipe/base_offset.cpp`
-- 值搜索完整源码：`samples/cpp-authoring/recipe/value_search.cpp`
+- 新版值搜索完整源码：`samples/cpp-authoring/recipe/memory_search.cpp`
 - 导出符号只读及修改：`samples/cpp-authoring/recipe/symbol.cpp`、`symbol_write.cpp`
 - 指针链只读及修改：`samples/cpp-authoring/recipe/pointer_chain.cpp`、`pointer_chain_write.cpp`
 - 脚本模式最小示例：`samples/cpp-authoring/script_minimal.cpp`
 - 正式后端示例：`samples/cpp-authoring/native/`
-- 搜索→改善→修改内置模板：`app/src/main/assets/cpp_sdk/examples/search_refine_write.cpp`
+- 唯一整数搜索修改内置模板：`app/src/main/assets/cpp_sdk/examples/search_refine_write.cpp`
 - 基址+偏移内置模板：`app/src/main/assets/cpp_sdk/examples/base_offset_write.cpp`
 - 教程配套源码与运行说明：`samples/cpp-script-tutorial/`
 - 模板真机验收记录：`samples/cpp-studio-verification/templates/README.md`
-- 快捷搜索教程示例：`samples/cpp-script-tutorial/quick_memory.cpp`、`quick_group_memory.cpp`
+- 快捷搜索和控件写入教程示例：`samples/cpp-script-tutorial/quick_memory.cpp`、`quick_group_memory.cpp`、`ui_memory_demo.cpp`
 - 悬浮窗 v2 验收记录：`samples/cpp-studio-verification/overlay-v2/README.md`
 - 可选模拟测试验收记录：`samples/cpp-studio-verification/m4a-simulation/README.md`
-- 内存 SDK：`app/src/main/assets/cpp_sdk/ggmemory.h`
-- 搜索 SDK：`app/src/main/assets/cpp_sdk/ggsearch.h`；宿主异步句柄：`app/src/main/assets/cpp_sdk/gghost.h`
+- 统一脚本 SDK：`app/src/main/assets/cpp_sdk/ggtool.h`
+- 同步搜索 SDK：`app/src/main/assets/cpp_sdk/ggsearch.h`；宿主异步句柄：`app/src/main/assets/cpp_sdk/gghost.h`
 - 内存搜索完整语义：`docs/cpp-memory-search-api.md`
-- 控件 SDK：`app/src/main/assets/cpp_sdk/ggui.h`
 """
     output = body + appendix.lstrip("\n")
     minimal = MINIMAL.read_text(encoding="utf-8").rstrip() + "\n"

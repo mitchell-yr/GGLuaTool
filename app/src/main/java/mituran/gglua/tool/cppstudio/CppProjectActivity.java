@@ -232,7 +232,7 @@ public final class CppProjectActivity extends AppCompatActivity {
         boolean installed = new File(project.includeDir, CppMemorySdk.SCRIPT).isFile();
         String sdk = installed ? "项目已有 ggtool.h。可新建控件回显示例，查看按钮事件、开关和数值校验。"
                 : "添加 ggtool.h 后可使用简易入口、控件事件和参数校验。现有模块可能需要重新编译。";
-        sdk += "\n沿用项目中的 ggui.h，不覆盖已有文件。旧版控件头的输入校验规则可能不同。";
+        sdk += "\n控件快照、类型化读写和搜索入口都在 ggtool.h；需要搜索时再安装 ggsearch.h / gghost.h。";
         AlertDialog.Builder dialog = new SheetBuilder(this).setTitle("编译环境")
                 .setMessage("GGTool Clang  ·  C++17  ·  arm64-v8a\n" + CppBuilder.MODULE_ABI + "\n\n" + detail
                         + "\n\n脚本 SDK\n" + sdk);
@@ -279,7 +279,7 @@ public final class CppProjectActivity extends AppCompatActivity {
                     renderModules();
                     if (isFinishing() || isDestroyed()) return;
                     new SheetBuilder(this).setTitle("更新 SDK 副本？")
-                            .setMessage(plan.summary() + "\n\n仅替换 include/ggtool.h，不改源码、ggui.h 或 ggmemory.h。"
+                            .setMessage(plan.summary() + "\n\n仅替换 include/ggtool.h，不改源码或其他已安装头文件。"
                                     + "更新后已有模块可能需要重新编译；不会自动编译、注入或运行。")
                             .setNegativeButton("取消", null)
                             .setPositiveButton("备份并更新", (d, w) -> applySdkUpdate()).show();
@@ -373,7 +373,7 @@ public final class CppProjectActivity extends AppCompatActivity {
         recipeHint.setPadding(0, CppUi.dp(this, 5), 0, CppUi.dp(this, 8));
         examplesCard.addView(recipeHint);
         examplesCard.addView(examples, new LinearLayout.LayoutParams(CppUi.dp(this, 116), CppUi.dp(this, 42)));
-        TextView headerLine = CppUi.text(this, "内置 gg" + "memory.h 与 ggui.h", 11, CppUi.MUTED, false);
+        TextView headerLine = CppUi.text(this, "内置 ggtool.h、ggsearch.h 与 gghost.h", 11, CppUi.MUTED, false);
         headerLine.setPadding(0, CppUi.dp(this, 10), 0, 0);
         examplesCard.addView(headerLine);
         content.addView(examplesCard, CppUi.marginParams(-1, -2, 0, 0, 0, CppUi.dp(this, 10)));

@@ -1,5 +1,3 @@
-#include "ggui.h"
-#include "ggmemory.h"
 #include "ggtool.h"
 
 struct gg {};

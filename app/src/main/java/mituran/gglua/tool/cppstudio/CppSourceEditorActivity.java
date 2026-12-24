@@ -427,10 +427,10 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
         }
         String candidateOwner = value.substring(0, split).replaceAll("\\s+", "");
         String current = owner == null ? "" : owner.replaceAll("\\s+", "");
-        if (current.equals("gs")) current = "ggtool::search";
-        else if (current.startsWith("gs::")) current = "ggtool::search::" + current.substring(4);
-        else if (current.equals("gh")) current = "ggtool::host";
-        else if (current.startsWith("gh::")) current = "ggtool::host::" + current.substring(4);
+        if (current.equals("gg::search")) current = "ggtool::search";
+        else if (current.startsWith("gg::search::")) current = "ggtool::search::" + current.substring(12);
+        else if (current.equals("gg::host")) current = "ggtool::host";
+        else if (current.startsWith("gg::host::")) current = "ggtool::host::" + current.substring(10);
         return current.equals(candidateOwner) || current.endsWith("::" + candidateOwner)
                 || (candidateOwner.equals("ggtool::script") && current.equals("gg"))
                 || (candidateOwner.equals("gg") && current.endsWith("ggtool::script"));

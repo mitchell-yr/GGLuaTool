@@ -149,8 +149,6 @@ public final class CppCompletionLanguage implements Language {
                 // TextMate and standard C++ completion remain available without the optional SDK.
             }
             addBundledHeaderSymbols(context, result, "cpp_sdk/ggtool.h", "ggtool::script", "GGTool SDK");
-            addBundledHeaderSymbols(context, result, "cpp_sdk/ggui.h", "ggtool::ui", "GGUI SDK");
-            addBundledHeaderSymbols(context, result, "cpp_sdk/ggmemory.h", "ggtool::memory", "GGMemory SDK");
         }
         if (projectDir != null) {
             File include = new File(projectDir, "include");
@@ -314,12 +312,12 @@ public final class CppCompletionLanguage implements Language {
     private static boolean matchesOwner(Candidate candidate, String owner) {
         if (owner.isEmpty()) return true;
         String normalized = owner.replaceAll("\\s+", "");
-        if (normalized.equals("gs")) normalized = "ggtool::search";
-        else if (normalized.startsWith("gs::")) normalized = "ggtool::search::" + normalized.substring(4);
+        if (normalized.equals("gg::search")) normalized = "ggtool::search";
+        else if (normalized.startsWith("gg::search::")) normalized = "ggtool::search::" + normalized.substring(12);
         else if (normalized.equals("gg::memory")) normalized = "ggtool::script::memory";
         else if (normalized.startsWith("gg::memory::")) normalized = "ggtool::script::memory::" + normalized.substring(12);
-        else if (normalized.equals("gh")) normalized = "ggtool::host";
-        else if (normalized.startsWith("gh::")) normalized = "ggtool::host::" + normalized.substring(4);
+        else if (normalized.equals("gg::host")) normalized = "ggtool::host";
+        else if (normalized.startsWith("gg::host::")) normalized = "ggtool::host::" + normalized.substring(10);
         String candidateOwner = candidate.owner.replaceAll("\\s+", "");
         if (candidateOwner.isEmpty()) return normalized.contains(".") || normalized.contains("->");
         if (normalized.equals(candidateOwner) || normalized.endsWith("::" + candidateOwner)

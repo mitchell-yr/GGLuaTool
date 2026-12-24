@@ -89,7 +89,7 @@ final class CppRecipeFiles {
         CppMemorySdk.InstalledHeaders installed = CppMemorySdk.installHeaders(project, sdk,
                 needsSearch ? searchSdk : null, needsHost ? hostSdk : null);
         try {
-            int minimumApi = needsSearch || code.contains("findUniqueU32AtOffsets(") ? 2 : 1;
+            int minimumApi = needsSearch ? 2 : 1;
             CppMemorySdk.requireScriptHeader(project, minimumApi);
             if (needsSearch) CppMemorySdk.requireSearchHeader(project);
             if (needsHost) CppMemorySdk.requireHostHeader(project);

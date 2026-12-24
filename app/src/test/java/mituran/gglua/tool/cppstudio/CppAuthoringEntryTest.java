@@ -21,7 +21,6 @@ public class CppAuthoringEntryTest {
         assertThrows(IOException.class, () -> CppProject.openExisting(dir));
         assertEquals(0, dir.list().length);
         CppProject project = CppProject.open(dir);
-        project.createHeader("ggui.h");
         File sdk = new File(project.includeDir, "ggtool.h");
         String before = CppProject.sha256(new File(dir, CppProject.CONFIG));
         assertThrows(IOException.class, () -> CppRecipeFiles.save(project, "empty", "", null, null, HEADER));
@@ -36,7 +35,6 @@ public class CppAuthoringEntryTest {
 
     @Test public void stalePeriodicAndSharedOverwriteTargetsAreRejected() throws Exception {
         CppProject project = CppProject.open(tmp.newFolder());
-        project.createHeader("ggui.h");
         CppProject.Module target = project.modules.get(0);
         String version = CppRecipeFiles.targetVersion(project, target);
         CppProject.writeText(project.source(target), "// changed elsewhere");
@@ -59,8 +57,8 @@ public class CppAuthoringEntryTest {
 
     @Test public void sourceExportIncludesEachSourceOnceAndAllHeaders() throws Exception {
         CppProject project = CppProject.open(tmp.newFolder());
-        project.createHeader("ggui.h");
-        project.createHeader("ggmemory.h");
+        project.createHeader("ggsearch.h");
+        project.createHeader("gghost.h");
         CppOverlaySettings.Page page = new CppOverlaySettings.Page();
         page.id = "main";
         page.title = "主页";
@@ -78,7 +76,7 @@ public class CppAuthoringEntryTest {
         String generated = CppBaseOffsetRecipe.generate(new CppBaseOffsetRecipe.Params());
         CppProject.Module recipe = CppRecipeFiles.save(project, "recipe", generated, null, null, HEADER);
         CppProject.Module script = project.addSourceModule("script", readMinimal());
-        project.addSourceModule("search", CppValueSearchRecipe.generate(new CppValueSearchRecipe.Params()));
+        project.addSourceModule("search", CppMemorySearchRecipe.generate(new CppMemorySearchRecipe.Params()));
         CppControlRecipe.Draft controlDraft = new CppControlRecipe.Draft(false);
         controlDraft.values.put(CppControlRecipe.TIMING, CppControlRecipe.EVENT);
         controlDraft.values.put(CppControlRecipe.TRIGGER, "apply");
@@ -97,7 +95,7 @@ public class CppAuthoringEntryTest {
         project.addImportModule("shared").source = recipe.source;
         File output = CppExporter.exportSources(project, new File(tmp.getRoot(), "sources.zip"));
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(output)) {
-            for (String name : new String[]{"ggui.h","ggmemory.h","ggtool.h"})
+            for (String name : new String[]{"ggsearch.h","gghost.h","ggtool.h"})
                 assertNotNull(zip.getEntry("sources/include/" + name));
             assertNotNull(zip.getEntry("sources/main.cpp"));
             assertNotNull(zip.getEntry("sources/" + script.source));
@@ -118,7 +116,6 @@ public class CppAuthoringEntryTest {
 
     @Test public void allThreeEntrySourcesCoexistInSchemaOneAndSurviveReload() throws Exception {
         CppProject project = CppProject.open(tmp.newFolder());
-        project.createHeader("ggui.h");
         byte[] sdk = "// user copy\ninline constexpr int kApiVersion = 1;\n".getBytes(StandardCharsets.UTF_8);
         assertTrue(CppMemorySdk.installScriptHeader(project, sdk));
         assertFalse(CppMemorySdk.installScriptHeader(project, "// replacement".getBytes(StandardCharsets.UTF_8)));
@@ -144,7 +141,6 @@ public class CppAuthoringEntryTest {
 
     @Test public void sdkVersionIsCheckedWithoutReplacingUserCopy() throws Exception {
         CppProject project = CppProject.open(tmp.newFolder());
-        project.createHeader("ggui.h");
         byte[] old = "inline constexpr int kApiVersion = 0;\n".getBytes(StandardCharsets.UTF_8);
         CppMemorySdk.installScriptHeader(project, old);
         IOException oldError = assertThrows(IOException.class, () -> CppMemorySdk.requireScriptHeader(project));

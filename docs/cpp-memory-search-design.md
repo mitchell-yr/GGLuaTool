@@ -1,5 +1,7 @@
 # GGTool C++ 模块内存搜索完善方案
 
+> Round 6：公共 SDK 已收敛为 `ggtool.h`、`ggsearch.h`、`gghost.h`；删除 `ggui.h`、`ggmemory.h`、旧 `findUniqueU32*`/`scanValue32` 与 `value_search` 生成器，控件解析和受检内存底座合入 `ggtool.h`，配置统一为 `gg::SearchOptions`，公开别名统一为 `gg::search` / `gg::host`。以下为历史设计/验收记录，涉及旧接口的名称不代表当前公共 API。
+
 > 状态：**已实现，并完成主机测试、Android 10（MI 8）与 Android 11（M2012K10C）双真机验收，以及 Pixel_10 API 37 x86_64 模拟器的补充内核/reader/基准回归**。两台真机的 reader、同源内核、host manager、作者工具 instrumentation、工作台 UI、M5 类型化值组及 64 MiB benchmark 均通过，跨版本性能数据已并列记录；Round 5 另补齐易用性便捷层 `gg::memory`（唯一搜索/修改、偏移读写、值组构造），默认写入配方从 58 行缩到 32 行。模拟器只作补充不替代真机。本文第 1～17 节保留为原设计与验收契约，实际落点与最终证据见第 18 节。
 >
 > 日期：2026-12-24
@@ -25,7 +27,7 @@
 
 ### 2.1 当前实现
 
-现有低层搜索在 [ggmemory.h](../app/src/main/assets/cpp_sdk/ggmemory.h) 的 `scanValue32`：
+现有低层搜索在 `ggmemory.h` 的 `scanValue32`（Round 6 已删除该公共头与接口）：
 
 - 只看 `Module::regions`；`writableOnly=true` 时只取可读写且有读权限的 mapping。
 - 固定从 region 起点开始、步长 4，只比较一个 `std::uint32_t` 是否等于目标值。
@@ -40,7 +42,7 @@
 - 邻值读取失败会让整次搜索失败，而不是仅淘汰该候选。
 - 参数约束校验发生在初始全量扫描之后。
 
-工作台值搜索配方在 [CppValueSearchRecipe.java](../app/src/main/java/mituran/gglua/tool/cppstudio/CppValueSearchRecipe.java)：
+工作台旧值搜索配方在 `CppValueSearchRecipe.java`（Round 6 已删除）：
 
 - 只生成 Dword（无符号 32 位）的固定搜索值，硬编码只搜可读写映射。
 - 只允许单次或控件事件触发，禁止周期执行。

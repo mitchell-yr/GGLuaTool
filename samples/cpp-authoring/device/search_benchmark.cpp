@@ -16,7 +16,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace gs = ggtool::search;
+namespace gg = ggtool::script;
 
 #if defined(__aarch64__)
 #define GG_BENCH_ABI "arm64-v8a"
@@ -45,12 +45,12 @@ std::string statusField(const char* wanted) {
     return value;
 }
 
-void report(const char* name, const gs::SearchSummary& summary, std::uint64_t wallMicros) {
+void report(const char* name, const gg::search::SearchSummary& summary, std::uint64_t wallMicros) {
     const double seconds = std::max(1.0, static_cast<double>(wallMicros)) / 1000000.0;
     const double mib = static_cast<double>(summary.bytesRead) / (1024.0 * 1024.0);
     std::printf("BENCH name=%s complete=%s stop=%u candidates=%zu bytes=%llu "
                 "wall_us=%llu session_us=%llu mib_per_sec=%.2f read_errors=%zu\n",
-                name, summary.completeness == gs::Completeness::Complete ? "yes" : "no",
+                name, summary.completeness == gg::search::Completeness::Complete ? "yes" : "no",
                 static_cast<unsigned>(summary.stopReason), summary.currentCount,
                 static_cast<unsigned long long>(summary.bytesRead),
                 static_cast<unsigned long long>(wallMicros),
@@ -77,24 +77,24 @@ int main() {
     bool ok = true;
     const char* names[] = {"natural_u32", "byte_u32", "masked_bytes"};
     for (const char* name : names) {
-        auto space = gs::SearchSpace::addresses({{start, start + size}});
+        auto space = gg::search::SearchSpace::addresses({{start, start + size}});
         if (!space) { std::printf("BENCH FAIL space: %s\n", space.error().message.c_str()); return 1; }
-        gs::SearchSpec spec;
-        spec.type = gs::ValueType::U32;
-        spec.condition.compare = gs::Compare::Eq;
-        spec.condition.first = gs::Value(kNeedle);
-        spec.alignment = gs::Alignment::Natural;
+        gg::search::SearchSpec spec;
+        spec.type = gg::search::ValueType::U32;
+        spec.condition.compare = gg::search::Compare::Eq;
+        spec.condition.first = gg::search::Value(kNeedle);
+        spec.alignment = gg::Alignment::Natural;
         spec.limits.maxHits = 64;
         // Chunk overlap is real read work and counts in maxBytes.
         spec.limits.maxBytes = size + 4096;
         spec.limits.deadline = std::chrono::milliseconds(60000);
-        if (std::strcmp(name, "byte_u32") == 0) spec.alignment = gs::Alignment::Byte;
+        if (std::strcmp(name, "byte_u32") == 0) spec.alignment = gg::Alignment::Byte;
         const auto wallStart = std::chrono::steady_clock::now();
-        gs::ResultValue<gs::Session> result = std::strcmp(name, "masked_bytes") == 0
-                ? gs::Session::beginBytes(std::move(space).value(),
-                        gs::BytePattern{{0x67, 0xE6, 0x09, 0x6A}, {0xFF, 0xFF, 0x0F, 0xFF}},
-                        gs::Alignment::Byte, spec.limits)
-                : gs::Session::begin(std::move(space).value(), spec);
+        gg::search::ResultValue<gg::search::Session> result = std::strcmp(name, "masked_bytes") == 0
+                ? gg::search::Session::beginBytes(std::move(space).value(),
+                        gg::search::BytePattern{{0x67, 0xE6, 0x09, 0x6A}, {0xFF, 0xFF, 0x0F, 0xFF}},
+                        gg::Alignment::Byte, spec.limits)
+                : gg::search::Session::begin(std::move(space).value(), spec);
         const auto wallMicros = static_cast<std::uint64_t>(
                 std::chrono::duration_cast<std::chrono::microseconds>(
                         std::chrono::steady_clock::now() - wallStart).count());
@@ -104,10 +104,10 @@ int main() {
             ok = false;
             continue;
         }
-        gs::Session session = std::move(result).value();
-        const gs::SearchSummary summary = session.summary();
+        gg::search::Session session = std::move(result).value();
+        const gg::search::SearchSummary summary = session.summary();
         report(name, summary, wallMicros);
-        ok = ok && summary.completeness == gs::Completeness::Complete
+        ok = ok && summary.completeness == gg::search::Completeness::Complete
                 && summary.currentCount == 1 && summary.bytesRead >= size
                 && summary.readErrors == 0;
         const auto page = session.page(0, 4);

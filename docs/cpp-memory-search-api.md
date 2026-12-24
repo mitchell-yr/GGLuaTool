@@ -1,11 +1,11 @@
 # GGTool C++ 内存搜索 API
 
-本文说明 `ggsearch.h` 的同步搜索会话和 `gghost.h` 的宿主异步句柄。两者共用同一套类型、条件、完整性和结果语义。旧的 `ggtool.h::findUniqueU32*` 只作为兼容入口，不再代表完整的搜索能力。
+本文说明 `ggsearch.h` 的同步搜索会话和 `gghost.h` 的宿主异步句柄。两者共用同一套类型、条件、完整性和结果语义。旧的 `ggtool.h::findUniqueU32*` 与 `ggmemory.h::scanValue32` 已在 Round 6 删除，不再提供兼容层。
 
 ## 1. 头文件和命名空间
 
-- `ggsearch.h` 包含 `ggtool.h`，提供 `ggtool::search`，当前 `kSearchApiVersion = 1`。
-- `gghost.h` 提供 `ggtool::host`，供已注入模块在多次 `run` 之间向目标进程内的 runtime 管理会话。
+- `ggsearch.h` 包含 `ggtool.h`，提供 `gg::search`（实际命名空间 `ggtool::search`，`namespace gg = ggtool::script`），当前 `kSearchApiVersion = 1`。
+- `gghost.h` 提供 `gg::host`（实际命名空间 `ggtool::host`），供已注入模块在多次 `run` 之间向目标进程内的 runtime 管理会话。
 - `ggtool.h` 的脚本 API 仍是 v2。搜索 API 版本独立，不把两者混为一个版本。
 
 一个常见别名是：
@@ -13,16 +13,16 @@
 ```cpp
 #include "ggsearch.h"
 namespace gg = ggtool::script;
-namespace gs = ggtool::search;
+namespace gg = ggtool::script;
 ```
 
 ## 2. 类型、值与条件
 
-`gs::ValueType`：`I8 U8 I16 U16 I32 U32 I64 U64 F32 F64`。默认小端，宽度和自然对齐与类型相同。
+`gg::search::ValueType`：`I8 U8 I16 U16 I32 U32 I64 U64 F32 F64`。默认小端，宽度和自然对齐与类型相同。
 
-`gs::Value` 是固定宽度的 `std::variant`，顺序与 `ValueType` 相同。C++ 可直接构造 `gs::Value{std::uint32_t(1121)}`；`Hit.value` 可用 `std::get<std::uint32_t>(hit.value)` 取出。兼容和浮点代码必须保持类型一致，不能把 `int` 字面量随手当一个宽度不确定的变体。
+`gg::search::Value` 是固定宽度的 `std::variant`，顺序与 `ValueType` 相同。C++ 可直接构造 `gg::search::Value{std::uint32_t(1121)}`；`Hit.value` 可用 `std::get<std::uint32_t>(hit.value)` 取出。兼容和浮点代码必须保持类型一致，不能把 `int` 字面量随手当一个宽度不确定的变体。
 
-`gs::Compare`：
+`gg::search::Compare`：
 
 | 条件 | 含义 |
 | --- | --- |
@@ -37,14 +37,14 @@ namespace gs = ggtool::search;
 
 ## 3. 对齐与限额
 
-`gs::SearchSpec`：
+`gg::search::SearchSpec`：
 
 ```cpp
-gs::SearchSpec spec;
-spec.type = gs::ValueType::U32;
-spec.condition.compare = gs::Compare::Eq;
-spec.condition.first = gs::Value{std::uint32_t(1121)};
-spec.alignment = gs::Alignment::Natural;
+gg::search::SearchSpec spec;
+spec.type = gg::search::ValueType::U32;
+spec.condition.compare = gg::search::Compare::Eq;
+spec.condition.first = gg::search::Value{std::uint32_t(1121)};
+spec.alignment = gg::Alignment::Natural;
 spec.limits.maxHits = 4096;
 spec.limits.maxBytes = 256ull * 1024 * 1024;
 spec.limits.deadline = std::chrono::milliseconds(3000);
@@ -59,14 +59,14 @@ spec.limits.deadline = std::chrono::milliseconds(3000);
 
 ## 4. 搜索空间
 
-`gs::SearchSpace` 是排序、去重后的映射快照。
+`gg::search::SearchSpace` 是排序、去重后的映射快照。
 
-- `gs::SearchSpace::module(library)`：默认只取该库可读且可写的映射。
+- `gg::search::SearchSpace::module(library)`：默认只取该库可读且可写的映射。
 - `…includeReadOnly()`：把该库所有可读映射加入（只读映射或可执行映射也可以读，但写入仍要谨慎）。用于配方的只读报告。
 - `…exclude(mask)`：按 `kRegion*` 类别或权限位排除。`excludeRange(begin,end)` 排除 `[begin,end)`，必要时拆分 region。
-- Android 上 `gs::SearchSpace::moduleNamed(name)`：按短名匹配，若不同完整路径同名返回 `AmbiguousModule`；如已知路径建议直接用现有 `Library` 或完整路径。
-- Android 上 `gs::SearchSpace::process(mask)`：在自身进程映射中按 `kRegionAnonymous/kRegionStack/kRegionAshmem/kRegionReadable/kRegionWritable/kRegionExecutable/kRegionModule/kRegionOther` 选择。
-- Android 上 `gs::SearchSpace::addresses({{begin,end}, …})`：显式地址集合；必须全部由可读映射覆盖。
+- Android 上 `gg::search::SearchSpace::moduleNamed(name)`：按短名匹配，若不同完整路径同名返回 `AmbiguousModule`；如已知路径建议直接用现有 `Library` 或完整路径。
+- Android 上 `gg::search::SearchSpace::process(mask)`：在自身进程映射中按 `kRegionAnonymous/kRegionStack/kRegionAshmem/kRegionReadable/kRegionWritable/kRegionExecutable/kRegionModule/kRegionOther` 选择。
+- Android 上 `gg::search::SearchSpace::addresses({{begin,end}, …})`：显式地址集合；必须全部由可读映射覆盖。
 
 分类是对 `/proc/self/maps` 的保守标签，不是权限或对象身份的保证。`RegionKind::Executable` 只表示有执行权限；匿名/可读/可写筛选同时检查原始 permissions。空范围、不可读范围和不存在的范围都是 `InvalidScope`。`refine` 会重新取得 maps，比较路径、inode、权限和 file offset；地址身份失配只淘汰该候选并计数。
 
@@ -74,13 +74,13 @@ spec.limits.deadline = std::chrono::milliseconds(3000);
 
 ```cpp
 GG_TRY(library, gg::Library::find("libvmpfixture.so"));
-auto space = gs::SearchSpace::module(library); // 需要时 space.includeReadOnly()
-gs::SearchSpec spec;
-spec.type = gs::ValueType::U32;
-spec.condition.compare = gs::Compare::Eq;
-spec.condition.first = gs::Value{std::uint32_t(1121)};
-GG_TRY(search, gs::Session::begin(std::move(space), spec));
-const gs::SearchSummary summary = search.summary();
+auto space = gg::search::SearchSpace::module(library); // 需要时 space.includeReadOnly()
+gg::search::SearchSpec spec;
+spec.type = gg::search::ValueType::U32;
+spec.condition.compare = gg::search::Compare::Eq;
+spec.condition.first = gg::search::Value{std::uint32_t(1121)};
+GG_TRY(search, gg::search::Session::begin(std::move(space), spec));
+const gg::search::SearchSummary summary = search.summary();
 ```
 
 `Session` 是只读搜索的 move-only 所有者，没有全局结果集。`clear()` 后 `page/view/refine/snapshot` 返回 `SessionClosed`；析构释放内存。
@@ -109,7 +109,7 @@ const gs::SearchSummary summary = search.summary();
 
 ### 5.4 未知值搜索和变化条件
 
-同步 API：`gs::Session::beginUnknown(space, type, alignment, limits, cancel)`；`refine(ChangeCondition)`：
+同步 API：`gg::search::Session::beginUnknown(space, type, alignment, limits, cancel)`；`refine(ChangeCondition)`：
 
 | ChangeKind | 语义 |
 | --- | --- |
@@ -129,13 +129,13 @@ const gs::SearchSummary summary = search.summary();
 
 工作台另提供 **`pattern_group`“值组模式”**，对应强类型 `PatternToken` 组。每行 `偏移:类型 比较 值 [第二值]`（`#` 或 `//` 后可写注释），例如 `0:U32 = 1121`、`4:U16 = 555`、`8:F32 in 1.0 10.0`。偏移为字节偏移，支持非负十进制或 `0x` 十六进制；类型为 `i8/u8/i16/u16/i32/u32/i64/u64/f32/f64`；比较符为 `= == != <> < <= > >= in out bit_eq bit_ne`（`in/out` 必须有上下两个边界）。整数可写十进制或 `0x`，浮点可写十进制、C 风格十六进制浮点、`inf`/`-inf`/`nan`。最多 64 项，第一项偏移必须为 0，后续偏移严格递增且不重叠；span 自动取最后一项末尾，不能超过 65536 字节。整数按类型范围校验，浮点使用二进制舍入结果；NaN 不能作区间边界，范围下界不能大于上界。
 
-`CppPatternGroupRecipe` 把这些输入直接转成 `gs::ValueType`、`gs::Compare` 和 `std::variant::emplace<T>` 的强类型 initializer，生成 C++ 不含/不解析表单文本，不拼接表达式或宏。默认库 `libvmpfixture.so`，默认 Natural 对齐，可切 Byte/Stride（显式 stride 重载）、包含只读映射、设置 maxHits/maxBytes/deadline；和字节模式一样只允许一次/事件/安全开关，不允许周期和悬浮窗数值源。预览显示 token 数、span 和首 token 类型；生成代码只读调用一次 `Session::beginPattern`，`spec.type` 与命中值类型为首 token 的类型，不提供写入入口。Partial（候选上限/字节预算/截止/取消/读错）只报告候选数，不继续筛选或写入。
+`CppPatternGroupRecipe` 把这些输入直接转成 `gg::search::ValueType`、`gg::search::Compare` 和 `std::variant::emplace<T>` 的强类型 initializer，生成 C++ 不含/不解析表单文本，不拼接表达式或宏。默认库 `libvmpfixture.so`，默认 Natural 对齐，可切 Byte/Stride（显式 stride 重载）、包含只读映射、设置 maxHits/maxBytes/deadline；和字节模式一样只允许一次/事件/安全开关，不允许周期和悬浮窗数值源。预览显示 token 数、span 和首 token 类型；生成代码只读调用一次 `Session::beginPattern`，`spec.type` 与命中值类型为首 token 的类型，不提供写入入口。Partial（候选上限/字节预算/截止/取消/读错）只报告候选数，不继续筛选或写入。
 
 **已知值、未知值、字节模式和类型化值组**现在都能从工作台生成；`BytePattern` 的字节/掩码与 `PatternToken` 的强类型语法彼此独立，不互相猜格式。
 
 ### 5.6 便捷层 `gg::memory`（search API v1 的增量接口）
 
-底层 `gs::Session` 保留全部能力和细节；只做常见“找一个、改一个、按偏移读写”时使用 `gg::memory`。它由 `ggsearch.h` 提供，`gg` 仍是 `ggtool::script` 的常用别名，search API 版本仍为 1；`api_manifest.json` 和补全已加入这些名字，旧接口/旧生成源码不变。
+底层 `gg::search::Session` 保留全部能力和细节；只做常见“找一个、改一个、按偏移读写”时使用 `gg::memory`。它由 `ggsearch.h` 提供，`gg` 仍是 `ggtool::script` 的常用别名，search API 版本仍为 1；`api_manifest.json` 和补全已加入这些名字；公开 API 统一从 `gg` 别名进入。
 
 ```cpp
 GG_TRY(library, gg::Library::find("libvmpfixture.so"));
@@ -148,15 +148,15 @@ return gg::ok("updated " + std::to_string(change.before)
         + " -> " + std::to_string(change.after));
 ```
 
-- `gg::memory::Options`：`alignment`（Natural/Byte/Stride）、`stride`、`limits.maxHits/maxBytes/deadline`。默认 Natural 与底层限额一致；便捷搜索始终只选 `SearchSpace::module(library)` 的**可写映射**，不提供 includeReadOnly。
+- `gg::SearchOptions`：`alignment`（Natural/Byte/Stride）、`stride`、`limits.maxHits/maxBytes/deadline`。默认 Natural 与底层限额一致；便捷搜索始终只选 `SearchSpace::module(library)` 的**可写映射**，不提供 includeReadOnly。
 - `findUnique<T>(library, value [, options])`：只读搜索 `T == value`（T 是十种受支持数值类型之一）。只接受完整、唯一结果：不完整返回 `PartialSession`，零个 `NoCandidate`，多个 `Multiple`；不写内存。`Found<T>` 提供 `address()`（命中绝对地址）和 `value()`（匹配时的类型化值，值快照不随后续写入变化）。
 - `Found<T>::read<U>([byteOffset])`：在命中地址加非负字节偏移后读取 U，默认偏移0。`Found<T>::patch<U>(byteOffset, expected, next)`：在同一地址复核 expected、写入并读回；另有 `patch(expected, next)` 改命中字段自身。偏移和 `sizeof(U)` 必须完整落在命中的同一个可写 region，越界或地址溢出在访问前返回 `InvalidOffset`；不跨映射链式写入。
 - `replaceUnique<T>`：仅 8 种整数类型可实例化，等价于 `findUnique<T>` 后以实际旧值 `patch`；内部仍要求完整、唯一，并保留旧值复核和写后读回。默认写入工作台配方现在直接生成这一便捷调用（32 行，原来是 58 行），读/范围/浮点报告仍用底层完整接口。
 - `findGroup<T>(library, { token... } [, options])`：便捷联合搜索。类型化构造器有 `eq/ne/lt/le/gt/ge/inRange/outOfRange/bitEq/bitNotEq<T>(offset, ...)`，也可用通用 `token<T>(offset, compare, first [, second])`。token 按 byteOffset 自动排序，首 token 必须偏移0且类型为 T；其余顺序/不重叠/64 token/65536 span 仍由核心 `validatePattern` 检查。只接受完整且唯一的组窗口，返回首地址的 `Found<T>`；可继续 `read<U>/patch<U>` 访问同区偏移字段。多个候选或 Partial 不返回可写句柄。
 
 ```cpp
-gg::memory::Options options;
-options.alignment = gs::Alignment::Stride;
+gg::SearchOptions options;
+options.alignment = gg::Alignment::Stride;
 options.stride = 2;
 GG_TRY(hit, gg::memory::findGroup<std::uint32_t>(library, {
         gg::memory::eq<std::uint32_t>(0, 1121u),
@@ -169,20 +169,17 @@ GG_TRY(done, hit.patch<std::uint16_t>(16, old, 888)); // 复核旧值、写入�
 
 ## 6. 取消、超时与错误
 
-- `gs::CancellationToken` 是共享原子标志；`begin/refine` 可传入，取消在分块之间检查。取消/超时/预算在初扫中表现为带部分结果的 Summary（`Completeness::Partial`），不是成功完整结果。
+- `gg::search::CancellationToken` 是共享原子标志；`begin/refine` 可传入，取消在分块之间检查。取消/超时/预算在初扫中表现为带部分结果的 Summary（`Completeness::Partial`），不是成功完整结果。
 - `ReaderUnavailable`：平台安全块读取器不可用。没有经过验证的 reader 不开放对应搜索范围，不回退到大范围裸指针读取。
 - `SearchIoFailed`：无法取得 maps 或系统级 I/O 错误；`AllRegionsFailed`：本轮所有仍映射候选的读取都失败。
 - `InvalidQuery` 包含值/边界/对齐/步长/模式/分页过滤非法；这些错误在访问内存前返回。
-- `gs::SearchCancelled` 在 refine 开始前已取消时使用；`SessionClosed`、`StaleGeneration` 等用于生命周期。
+- `gg::search::SearchCancelled` 在 refine 开始前已取消时使用；`SessionClosed`、`StaleGeneration` 等用于生命周期。
 
-## 7. 旧 API 兼容
+## 7. 已删除的旧搜索入口
 
-`gg::findUniqueU32` / `findUniqueU32AtOffsets` 保留原名和错误码，供旧 v2 配方继续使用：
+Round 6 不再考虑旧项目源码兼容，已从公共 SDK 删除 `ggtool.h` 的 `U32Neighbor`、`U32SearchResult`、`findUniqueU32`、`findUniqueU32AtOffsets`，以及 `ggmemory.h::scanValue32`。旧的 `value_search` 配方生成器与对应 golden/模板也已删除，只保留类型化的 `value_search_v2`。
 
-- 初筛多取一个候选来判断实际截断；恰好达到 limit 且已扫完不再误报 `Truncated`。
-- 相对约束在扫描前校验。
-- 邻值读取不到只淘汰该候选，不再让整批报 `ReadFailed`；全部被淘汰返回 `NoCandidate`。
-- 它仍只做 U32 唯一搜索，无法提供完整统计、候选列表或类型扩展。新代码请使用 `ggsearch.h`。
+唯一整数修改用 `gg::memory::replaceUnique<T>`，需要值组或多字段布局时用 `findGroup<T>`；需要完整候选、只读映射、范围/位比较、未知值或字节模式时用 `gg::search::Session`。不再维护只支持 U32、邻值规则不同的兼容包装，也不再有第二套 `bool` + `lastError()` 错误接口。
 
 ## 8. 宿主异步会话（gghost.h）
 
@@ -191,13 +188,13 @@ GG_TRY(done, hit.patch<std::uint16_t>(16, old, 888)); // 复核旧值、写入�
 ```cpp
 #include "ggsearch.h"
 #include "gghost.h"
-namespace gs = ggtool::search;
-namespace gh = ggtool::host;
+namespace gg = ggtool::script;
 
-auto space = gh::SpaceSpec::moduleNamed("libvmpfixture.so");
-auto opened = gh::beginKnown(space, spec); // 立即返回，带 token 的 Handle
+
+auto space = gg::host::SpaceSpec::moduleNamed("libvmpfixture.so");
+auto opened = gg::host::beginKnown(space, spec); // 立即返回，带 token 的 Handle
 if (!opened) return gg::fail(gg::Code::Internal, opened.error().message);
-gh::Handle handle = opened.value();
+gg::host::Handle handle = opened.value();
 // summary().value().state: Queued -> Running -> Ready/Failed/Cancelled/Expired/Released
 // summary().value().generation 是该已提交候选集的代次
 ```

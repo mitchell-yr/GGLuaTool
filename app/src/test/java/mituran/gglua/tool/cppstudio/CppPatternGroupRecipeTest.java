@@ -29,35 +29,35 @@ public class CppPatternGroupRecipeTest {
         assertEquals(golden("pattern_group.cpp"), source);
         assertTrue(source.startsWith("#include \"ggsearch.h\"\n"));
         assertFalse(source.contains("gghost"));
-        assertFalse(source.contains("gh::"));
-        assertTrue(source.contains("namespace gs = ggtool::search;"));
+        assertFalse(source.contains("gg::host::"));
+        assertTrue(source.contains("namespace gg = ggtool::script;"));
         assertTrue(source.contains("constexpr std::size_t kMaxHits = 4096;"));
         assertTrue(source.contains("constexpr std::uint64_t kMaxBytes = 268435456ULL;"));
         assertTrue(source.contains("constexpr std::uint64_t kDeadlineMs = 3000ULL;"));
         assertTrue(source.contains("constexpr std::size_t kTokenCount = 5;"));
         assertTrue(source.contains("constexpr std::uint32_t kSpanBytes = 16u;"));
-        assertTrue(source.contains("gs::Pattern pattern;"));
+        assertTrue(source.contains("gg::search::Pattern pattern;"));
         assertTrue(source.contains("pattern.spanBytes = recipe::kSpanBytes;"));
         assertTrue(source.contains("token.byteOffset = 0u;"));
-        assertTrue(source.contains("token.type = gs::ValueType::U32;"));
-        assertTrue(source.contains("token.compare = gs::Compare::Eq;"));
+        assertTrue(source.contains("token.type = gg::search::ValueType::U32;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Eq;"));
         assertTrue(source.contains("token.first.emplace<std::uint32_t>(static_cast<std::uint32_t>(1121ULL));"));
         assertTrue(source.contains("token.first.emplace<std::uint16_t>(static_cast<std::uint16_t>(555ULL));"));
         assertTrue(source.contains("token.byteOffset = 6u;"));
         assertTrue(source.contains("token.first.emplace<std::uint16_t>(static_cast<std::uint16_t>(0ULL));"));
-        assertTrue(source.contains("token.compare = gs::Compare::Lt;"));
-        assertTrue(source.contains("token.compare = gs::Compare::Ge;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Lt;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Ge;"));
         assertTrue(source.contains("pattern.tokens.push_back(token);"));
-        assertFalse(source.contains("gs::PatternToken token;\n"));
+        assertFalse(source.contains("gg::search::PatternToken token;\n"));
         assertFalse(source.contains("token.second.emplace"));
-        assertTrue(source.contains("spec.type = gs::ValueType::U32;"));
-        assertTrue(source.contains("spec.alignment = gs::Alignment::Natural;"));
+        assertTrue(source.contains("spec.type = gg::search::ValueType::U32;"));
+        assertTrue(source.contains("spec.alignment = gg::Alignment::Natural;"));
         assertTrue(source.contains("spec.limits = limits;"));
         assertFalse(source.contains("spec.stride"));
-        assertTrue(source.contains("auto space = gs::SearchSpace::module(library);"));
+        assertTrue(source.contains("auto space = gg::search::SearchSpace::module(library);"));
         assertFalse(source.contains("space.includeReadOnly();"));
         assertTrue(source.contains(
-                "GG_TRY(search, gs::Session::beginPattern(std::move(space), pattern, spec.alignment, spec.limits));"));
+                "GG_TRY(search, gg::search::Session::beginPattern(std::move(space), pattern, spec.alignment, spec.limits));"));
         assertFalse(source.contains("beginBytes"));
         assertFalse(source.contains("beginUnknown"));
         assertFalse(source.contains("beginKnown"));
@@ -68,9 +68,9 @@ public class CppPatternGroupRecipeTest {
         assertFalse(source.contains("kNewValue"));
         assertFalse(source.contains(p.pattern));
         assertFalse(source.contains("CppPatternGroupRecipe"));
-        assertTrue(source.contains("summary.completeness == gs::Completeness::Complete"));
-        assertTrue(source.contains("summary.moreMatches == gs::MoreMatches::No"));
-        assertTrue(source.contains("summary.stopReason == gs::StopReason::Complete"));
+        assertTrue(source.contains("summary.completeness == gg::search::Completeness::Complete"));
+        assertTrue(source.contains("summary.moreMatches == gg::search::MoreMatches::No"));
+        assertTrue(source.contains("summary.stopReason == gg::search::StopReason::Complete"));
         assertTrue(source.contains("pattern group partial: candidates"));
         assertTrue(source.contains("pattern group complete: candidates"));
         assertTrue(source.contains("; report only, not written"));
@@ -97,7 +97,7 @@ public class CppPatternGroupRecipeTest {
         String source = CppPatternGroupRecipe.generate(p);
         assertTrue(source.contains("constexpr std::size_t kTokenCount = 10;"));
         assertTrue(source.contains("constexpr std::uint32_t kSpanBytes = 42u;"));
-        assertTrue(source.contains("token.type = gs::ValueType::I8;"));
+        assertTrue(source.contains("token.type = gg::search::ValueType::I8;"));
         assertTrue(source.contains("token.first.emplace<std::int8_t>(static_cast<std::int8_t>((-127LL - 1LL)));"));
         assertTrue(source.contains("token.first.emplace<std::uint8_t>(static_cast<std::uint8_t>(255ULL));"));
         assertTrue(source.contains("token.first.emplace<std::int16_t>(static_cast<std::int16_t>((-32767LL - 1LL)));"));
@@ -105,13 +105,13 @@ public class CppPatternGroupRecipeTest {
         assertTrue(source.contains("token.first.emplace<std::uint32_t>(static_cast<std::uint32_t>(4294967295ULL));"));
         assertTrue(source.contains("token.first.emplace<std::int64_t>(static_cast<std::int64_t>((-9223372036854775807LL - 1LL)));"));
         assertTrue(source.contains("token.first.emplace<std::uint64_t>(static_cast<std::uint64_t>(18446744073709551615ULL));"));
-        assertTrue(source.contains("token.type = gs::ValueType::F32;"));
+        assertTrue(source.contains("token.type = gg::search::ValueType::F32;"));
         assertTrue(source.contains("token.first.emplace<float>(-std::numeric_limits<float>::infinity());"));
-        assertTrue(source.contains("token.type = gs::ValueType::F64;"));
-        assertTrue(source.contains("token.compare = gs::Compare::InRange;"));
+        assertTrue(source.contains("token.type = gg::search::ValueType::F64;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::InRange;"));
         assertTrue(source.contains("token.first.emplace<double>(-0x1.0p4);"));
         assertTrue(source.contains("token.second.emplace<double>(0x1.8p4);"));
-        assertTrue(source.contains("spec.type = gs::ValueType::I8;"));
+        assertTrue(source.contains("spec.type = gg::search::ValueType::I8;"));
         assertTrue(source.contains("token.byteOffset = 34u;"));
     }
 
@@ -128,10 +128,10 @@ public class CppPatternGroupRecipeTest {
                 "28:f64 = -0x0.0p0",
                 "36:f64 out -1.5 2.5e-3");
         String source = CppPatternGroupRecipe.generate(p);
-        assertTrue(source.contains("token.compare = gs::Compare::Ge;"));
-        assertTrue(source.contains("token.compare = gs::Compare::OutOfRange;"));
-        assertTrue(source.contains("token.compare = gs::Compare::BitEqual;"));
-        assertTrue(source.contains("token.compare = gs::Compare::BitNotEqual;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Ge;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::OutOfRange;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::BitEqual;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::BitNotEqual;"));
         assertTrue(source.contains("token.first.emplace<std::uint32_t>(static_cast<std::uint32_t>(3735928559ULL));"));
         assertTrue(source.contains("token.first.emplace<float>(std::numeric_limits<float>::quiet_NaN());"));
         assertTrue(source.contains("token.first.emplace<float>(-0x0.0p0f);"));
@@ -152,7 +152,7 @@ public class CppPatternGroupRecipeTest {
         assertTrue(source.contains("bool complete"));
         assertTrue(source.contains("space.includeReadOnly();"));
         assertTrue(source.contains(
-                "GG_TRY(search, gs::Session::beginPattern(std::move(space), pattern, gs::Alignment::Stride, recipe::kStride, spec.limits));"));
+                "GG_TRY(search, gg::search::Session::beginPattern(std::move(space), pattern, gg::Alignment::Stride, recipe::kStride, spec.limits));"));
         assertFalse(source.contains("beginBytes"));
         assertFalse(source.contains("writeVerified"));
         for (String alignment : new String[]{"byte", "byte", "natural", "natural"}) {
@@ -172,8 +172,8 @@ public class CppPatternGroupRecipeTest {
         assertTrue(source.contains("constexpr std::size_t kTokenCount = 2;"));
         assertTrue(source.contains("constexpr std::uint32_t kSpanBytes = 24u;"));
         assertTrue(source.contains("token.byteOffset = 16u;"));
-        assertTrue(source.contains("token.compare = gs::Compare::Eq;"));
-        assertTrue(source.contains("token.compare = gs::Compare::Ge;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Eq;"));
+        assertTrue(source.contains("token.compare = gg::search::Compare::Ge;"));
         assertTrue(source.contains("token.first.emplace<std::int64_t>(static_cast<std::int64_t>(-128LL));"));
         p.pattern = "0:u64 = 18446744073709551615\n8:i64 = 9223372036854775807";
         source = CppPatternGroupRecipe.generate(p);

@@ -2,11 +2,11 @@
 #include <iostream>
 #include <string>
 
-#include "ggui.h"
+#include "ggtool.h"
 
 // 用运行器实际会发送的 JSON 形状检查教程示例依赖的字段与分支条件。
 int main() {
-    using ggtool::ui::Input;
+    using ggtool::script::Input;
 
     const std::string click = R"GG({"ggui":2,"seq":7,"page":"page_tune","event":"click","id":"apply","value":"1","values":{"arm":"true","speed":"75","note":"ok \"A\"\\B"}})GG";
     const Input event(click);

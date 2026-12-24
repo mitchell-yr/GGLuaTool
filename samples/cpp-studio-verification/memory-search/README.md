@@ -139,3 +139,33 @@ Round 3 的 `samples/cpp-authoring/device/build.ps1` 生成自签名 test APK（
 - MI8 / Android10（用户仍保持该机在线，M2012K10C 此时未在线）重装最终 `authoring-check.apk`（932,652 bytes，SHA-256 `8BA593FC07959D0C3A88B5A139FF4B6FC443C797C6FDAF9DEFA4017D7F51CA78`）后运行完整 instrumentation 248s，最终 `SDK CHECK PASS`：compact `memory_search` 仍输出 `memory_search complete unique U32 updates T0, repeat rc=21, reset PASS`；新增 `quick_facade COMPILE OK 758496 bytes 11118 ms` 的真实模块调用公共 `findUnique` 检查快照、`findGroup` 用三个 typed token 联合匹配，然后 `Found::read<uint32_t>(8)` 读79、`Found::patch<uint32_t>(8,79,777)` 写回；输出 `quick group updated 79 -> 777 rc=0`、`quick_facade findGroup + read/patch(8) updated only T2, repeat rc=21, read-back PASS`。日志 `logs/facade-authoring-android10.txt`（亦更新 `logs/authoring-android10.txt`）。
 - 工作台最终 UI 测试 APK 42989269 bytes / SHA-256 `67DB47E733668C2654707C68E74C65714FB67FD9A40619C54548F3DB8BFE2A7A`，MI8 完整自动化 89s 最终 `RECIPE UI PASS`；新 compact 写入配方预览、保存、生成器逐字一致和插件编译均通过，其他值/未知/字节/值组流程通过。日志 `logs/facade-recipe-ui-android10.txt`（亦更新 `logs/recipe-ui-android10.txt`）。
 - Round5 功能验收后正常 APK 为 42,957,905 bytes，SHA-256 `BDACCC676D3800F5775D7B6BACEAA352D267740696AF95A53DD30F4BB19B9E38`。教程同步后又强制重跑 **390 tests / 53 classes**（含 `CppTutorialManualTest` 3 项）并重建最终正常 APK：**42,925,829 bytes，SHA-256 `7CB427561455472B29DFDF16C4B0669F6CF6A27C87114A9971DDB596FDA578E9`**；已验证包内 `assets/GGtutorial/cpp/manual.md` 与更新后的内置手册逐字一致。本轮只在 MI8/Android10 重跑了新增便捷层；Android11 的底层/M5验收证据属于 Round4，未把本轮新便捷层写成已在 Android11 复跑。MI8 测试包与临时审批文件已清理，原应用和预存插件保留；功能实现已提交为 `f4adfb9`，教程同步单独提交。
+
+## 7. Round 6：合并层级、删除旧入口
+
+这一轮主动放弃旧项目源码的兼容性，目标是减少用户需要认识的概念和维护的第二套实现，而不是把全部代码塞进一个头。最终公共 SDK 只有三个 header-only C++17 文件：
+
+| 头文件 | 当前职责 |
+| --- | --- |
+| `ggtool.h` | 唯一脚本入口：`Result/Error/Code`、`Context`、`Input`、`Library`、`Address<T>`、`Change<T>`，并定义共享的 `gg::Alignment`、`gg::Limits`、`gg::SearchOptions` |
+| `ggsearch.h` | 同步搜索 `gg::search::Session`、值组、字节、未知值/变化条件，以及 `gg::memory::findUnique / replaceUnique / findGroup / Found` 便捷层 |
+| `gghost.h` | `gg::host` 异步宿主客户端；保留纯 C ABI 边界和运行期 `libggtool_runtime.so` 依赖 |
+
+具体收敛：
+
+- `ggui.h` 的 `Input` 合入 `ggtool.h`，公开名为 `gg::Input`；`ggtool.h` 不再包含其他 SDK 头。
+- `ggmemory.h` 不再作为公共头存在。模块所需映射解析、导出解析、带边界/权限检查的读写在 `ggtool.h` 内部的 `ProcessBackend` 中；公共访问统一走 `gg::Library` / `gg::Address<T>` 和 `gg::Result/Error`，不再暴露 `bool + lastError()` 的原始入口。
+- 删除 `ggtool.h` 的 `U32Neighbor`、`U32SearchResult`、`findUniqueU32`、`findUniqueU32AtOffsets`、后端 `scanU32`，以及 `ggmemory.h::scanValue32`、旧 `CppValueSearchRecipe` 生成器、旧 `value_search` golden 和手工模板代码。只保留类型化的 `value_search_v2`、`gg::memory` 和底层 `gg::search`。
+- `gg::SearchOptions { alignment, stride, limits }` 是 `gg::memory` 与 `gg::search::SearchSpec` 共用的唯一配置基类型（`SearchSpec : SearchOptions` 再加类型/条件）；`Alignment`/`Limits` 也只在 `ggtool.h` 定义。删除了重复的 `gg::memory::Options`。
+- 公开别名统一为 `namespace gg = ggtool::script;`：引擎是 `gg::search`，异步是 `gg::host`，便捷层是 `gg::memory`。API manifest、补全和生成源码使用同一组名字，不再要求第二个 `gs`/`gh` 别名。
+- `tools/sync_cpp_tutorial.py` 同时核对新增 `ui_memory_demo.cpp`、`quick_memory.cpp`、`quick_group_memory.cpp` 与正文代码块逐字一致；`check.ps1` 的 Android29 strict 清单加入 `quick_*.cpp`，旧 `value_search*.cpp` 不再参与生成或编译。
+
+**验证结果**：
+
+- `samples/cpp-authoring/check.ps1` 全量主机 + Android29 strict **exit 0**（88 条 PASS 输出），日志 [`logs/round6-cpp-host-android29.txt`](logs/round6-cpp-host-android29.txt)。包含 `easy memory facade: PASS` / `SEARCH CORE TESTS PASS`，并使用新 API 严格编译 `ui_memory_demo.cpp`、`quick_memory.cpp`、`quick_group_memory.cpp`、`base_offset_write.cpp`、`search_refine_write.cpp`、`ui_control.cpp`、`native/unique.cpp` 等。
+- `tests/host_search/run.ps1` 用重构后的 `ggsearch.h` 编译真实 `host_search.cpp` 并运行宿主管理器：全部测试 `OK 0 failure(s)`，日志 [`logs/round6-host-manager.txt`](logs/round6-host-manager.txt)。
+- 强制重跑 `:app:testDebugUnitTest :app:assembleDebug --rerun-tasks` **BUILD SUCCESSFUL**：**382 tests / 52 classes，0 failures / 0 errors / 0 skipped**；减少的 8 项是随 `CppValueSearchRecipeTest` 一起删除的旧 `value_search` 生成器测试，其余生成器断言/golden 全部同步到 `gg::search`、`gg::host` 与 `gg::SearchOptions`。最终日志 [`logs/round6-jvm-and-assemble-debug.txt`](logs/round6-jvm-and-assemble-debug.txt)。
+- 三个公共头最终摘要：`ggtool.h` 36,181 bytes / `1C77E0AB969CD6F6F1933077426E83AD2B8157EEAEB69C81445573473FE99EAF`；`ggsearch.h` 94,763 bytes / `0DEDF88698AB436B4FA06656FA85FEA5EB89AC3E61C2C83E647C92A5F720FD2E`；`gghost.h` 26,149 bytes / `2B0E18513846105AA2F9428C73B15B6165AB9C07FE635934B74ED0B3A6707FC1`。`cpp_sdk` 下 `ggui.h`、`ggmemory.h` 已不存在。
+- 最终正常 debug APK **42,909,307 bytes，SHA-256 `5C6F46D30AC2B10E356589D97F54CE42C39FBA646A2AFCEBE43DE4E63D56BD9D`**。APK 内只有 `assets/cpp_sdk/ggtool.h`、`ggsearch.h`、`gghost.h` 三个头与 API manifest；已确认不含旧 `ggui.h`、`ggmemory.h`，内嵌 `assets/GGtutorial/cpp/manual.md` 与更新后的 39,862 字符内置手册逐字一致。
+- `samples/cpp-authoring/device/build.ps1` 用新 SDK 编译更新后的设备测试源码与原生 `ExampleChecks` 成功，生成 948,829 bytes 的 `authoring-check.apk`（SHA-256 `B754722A9725FF5CEAE349F3465C8102FAD26385C752FD091DBE90AD22669A9D`），日志 [`logs/round6-device-build.txt`](logs/round6-device-build.txt)。只验证了构建，没有安装或声称新测试包已在真机运行。
+- `python tools/sync_cpp_tutorial.py --check`、教程示例 SHA-256 清单、全部 Markdown 本地链接及 `git diff --check` 通过。
+- 本轮没有重新编译或安装设备 instrumentation APK，也没有重跑 MI8 真机；上面是主机、JVM、Android29 NDK 严格编译和 APK 静态内容验证。Round 5 的 MI8 真机结果对应改名前 API，不把它写成 Round 6 的新真机日志。

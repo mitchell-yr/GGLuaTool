@@ -1,0 +1,11 @@
+2026-12-24; NDK r27.3.13390308, Android clang 18.0.3, target aarch64-linux-android29
+flags: -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -c
+samples/cpp-authoring/check.ps1: full host + Android29 strict check exit=0
+android29 strict: PASS hello.cpp
+android29 strict: PASS ui_memory_demo.cpp
+android29 strict: PASS quick_memory.cpp
+android29 strict: PASS quick_group_memory.cpp
+android29 strict: PASS base_offset_write.cpp
+android29 strict: PASS search_refine_write.cpp
+android29 strict: PASS ui_control.cpp
+host tests: contract, memory, search, names, ui-flow-test PASS

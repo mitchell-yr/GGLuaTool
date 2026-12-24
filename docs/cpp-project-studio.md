@@ -1,10 +1,12 @@
 # C++ 项目工作台与多模块注入
 
+> Round 6 当前 SDK 只有 `ggtool.h`、`ggsearch.h`、`gghost.h`：控件解析在 `gg::Input`，受检内存访问在 `gg::Library` / `gg::Address<T>`，搜索便捷层是 `ggsearch.h` 的 `gg::memory`，配置统一为 `gg::SearchOptions`。`ggmemory.h`、旧 `findUniqueU32*`/`scanValue32` 与 `value_search` 生成器已删除；下文带日期的历史验收记录保留旧名称供追溯。
+
 GGtool 里的“标准 C++ 项目”现在打开的是模块化工作台。一个项目可以保存多个互相独立的
 内存修改模块；每个模块有自己的 `.cpp`（或导入的 `.so`）和项目内产物，并可单独编译、
 启停、导出和注入。旧项目第一次打开时会自动把 `code.cpp` 迁移成 `src/main.cpp`。
 
-想从零写一个模块，先看 [C++ 模块编写教程：入口、内存与悬浮窗](cpp-scripting-tutorial.md)（也内置在 App 的「社区 → 教程」中，可离线阅读）：它按“最小入口 → `ggmemory.h` 定位/读写 → `ggsearch.h` 的 `gg::memory` 便捷搜索/值组 → `ggui.h` 控件协议 → 完整示例”的顺序讲解，并有配套源码和常见问题对照。本文侧重工作台功能与验收记录。
+想从零写一个模块，先看 [C++ 模块编写教程：入口、内存与悬浮窗](cpp-scripting-tutorial.md)（也内置在 App 的「社区 → 教程」中，可离线阅读）：它按“最小入口 → `ggtool.h` 的控件、错误与类型化读写 → `ggsearch.h` 的 `gg::memory` 搜索/值组 → 完整示例”的顺序讲解，并有配套源码和常见问题对照。本文侧重工作台功能与验收记录。
 
 ## 用户流程
 
@@ -74,7 +76,7 @@ GGtool 里的“标准 C++ 项目”现在打开的是模块化工作台。一�
 2. 在添加成功的提示里选择“创建回显示例”。若项目已有 `ggtool.h`，在编译环境里可以直接创建。确认名称后，编辑器会打开包含 [ui_preview.cpp](../samples/cpp-authoring/ui_preview.cpp) 完整内容的独立模块。取消不会新建模块。
 3. 点击编译。这个示例仅回显控件输入，没有交互控件时返回 `ready`。可按自己的方案修改按钮 ID、事件名、开关键和数值范围。
 
-当前 `ggtool.h` 提供 `GG_MODULE`、`GG_TRY`、`Result` 和 `Context`。示例中的 `arm` 初始值应设为关，重新打开可能恢复上次保存的值。项目沿用自己的 `ggui.h`，旧副本可能缺少新版对协议版本和重复字段的严格校验。[契约测试与使用说明](../samples/cpp-authoring/README.md) 列出了错误码和示例输出。
+当前 `ggtool.h` 提供 `GG_MODULE`、`GG_TRY`、`Result`、`Context`、`Input` 与类型化内存访问。示例中的 `arm` 初始值应设为关，重新打开可能恢复上次保存的值。旧项目的示例头文件不会自动升级；新的统一 `ggtool.h` 已把控件解析与类型化内存访问合在一起。[契约测试与使用说明](../samples/cpp-authoring/README.md) 列出了错误码和示例输出。
 
 ## 项目数据
 
@@ -170,7 +172,7 @@ GGtool 里的“标准 C++ 项目”现在打开的是模块化工作台。一�
 保留，不写回项目默认值。清除目标应用数据/卸载才恢复默认。长按隐藏只隐藏当前前台
 会话；重新进入仍回到图标态并关闭总开关，但已保存的控件值仍保留供下一次 ON 读取。
 
-### C++ 接收：`ggui.h` 与 ggui=2
+### C++ 接收：`gg::Input` 与 ggui=2
 
 没有任何交互控件时，运行器继续传原始 `"overlay-on"`，v1 模块完全兼容。只要有至少
 一个交互控件，`input` 改为紧凑 JSON：
@@ -187,8 +189,8 @@ GGtool 里的“标准 C++ 项目”现在打开的是模块化工作台。一�
 * 总开关 OFF 时不调用 native；交互值仍可修改并保存，每个目标模块只保留最新一条待投递
   事件，ON 时先投递它再进入周期。周期很短或 OFF 时的连续快速交互不会重放每个中间事件，
   但下一次调用总能读到最新完整快照。
-* `ggui.h` 为 header-only C++17，和 `ggmemory.h` 一样自动安装在项目 `include/`，不依赖
-  Android/JSON 第三方库。`ggtool::ui::Input ui(input)` 的 `valid()/legacy()/hasControls()`、
+* 控件解析已并入 header-only C++17 的 `ggtool.h`，不依赖 Android/JSON 第三方库。
+  `gg::Input ui(input)` 的 `valid()/legacy()/hasControls()`、
   `triggered(event)/changed(key)`、`text/boolean/integer/number(key, fallback)`、`values()`
   等 API 可直接读取；字符串完整解码转义、UTF-8 与 `\uXXXX` 代理对。`input` 不合法时
   `valid()` 为 false，模块可返回清晰错误。源码编辑器“插入代码模板”还提供读取控件的
@@ -197,7 +199,9 @@ GGtool 里的“标准 C++ 项目”现在打开的是模块化工作台。一�
 例如：
 
 ```cpp
-#include "ggui.h"
+#include "ggtool.h"
+namespace gg = ggtool::script;
+gg::Input ui(input);
 if (ui.triggered("click")) {
     bool arm = ui.boolean("arm", false);
     long long speed = ui.integer("speed", 50);
@@ -206,7 +210,7 @@ if (ui.triggered("click")) {
 }
 ```
 
-不能将 `ggui.h` 当成安全边界：它只读调用方给的字符串；模块本身仍会被注入目标进程并
+不能将 `gg::Input` 当成安全边界：它只读调用方给的字符串；模块本身仍会被注入目标进程并
 拥有目标 UID 的权限。自定义图片只支持静态 PNG/WebP/JPG，App 缩放居中内嵌；不支持
 SVG/动画或任意 hex 配色。尚未提供页面嵌套、条件联动脚本、手势拖拽排序（用菜单上移/
 下移）、I18n 或逐字符事件。更完整的协议、限制、真机步骤和原始日志见
@@ -224,8 +228,8 @@ SVG/动画或任意 hex 配色。尚未提供页面嵌套、条件联动脚本�
   会重建 C++ TextMate 语言并重新分析，避免从深色主题切回蓝图时残留旧标记。
 * 编辑菜单：全选、跳转到行、函数与类型大纲、`//` 注释切换、复制/删除/上移/下移当前行。
   符号栏有运算符、`//`、Tab、方向键、缩进/反缩进，`(`/`[`/`{` 自动补对并把光标留在中间。
-* “插入代码模板”提供当前 `gg_user_entry` ABI 的最小入口、读取悬浮窗控件（`ggui.h`）、
-  读/写 `uint32`（`ggmemory.h`）和头文件起始模板；同时读取共享目录
+* “插入代码模板”提供当前 `gg_user_entry` ABI 的最小入口、读取悬浮窗控件（`gg::Input`）、
+  类型化读取/写入 uint32（`gg::Library` / `gg::Address`）和头文件起始模板；同时读取共享目录
   `GGtool/templates/cpp/`，旧版模板标注“旧版参考”，不保证能直接按当前进程内 ABI 编译。
 * 点击“保存并编译”把当前模块源码原子保存后返回工作台，由 GGTool Clang 插件编译该模块。
   保存采用 `SafeFileWriter` 的临时文件+原子替换，同时更新 `project_info.json.lastModified`；
@@ -282,61 +286,32 @@ v2 `getCapabilities()` 增加 `moduleAbi=ggmodule-c-v1`。`ElfVerifier` 仅允�
 
 ## 进程内内存 API 与真实修改样例
 
-工作台打开项目时会把内置的 `assets/cpp_sdk/ggmemory.h` 安装到
-`include/ggmemory.h`（已存在则保留用户版本）。这是一个 header-only、C++17 的
-进程内内存访问辅助库，模块直接 `#include "ggmemory.h"`，每次编译随头文件一起进包：
+Round 6 把公共 SDK 收敛为三个 header-only C++17 头，旧 `ggui.h` 与 `ggmemory.h` 不再安装：
+
+| 头文件 | 作用 |
+| --- | --- |
+| `ggtool.h` | 唯一脚本入口：`Result/Error/Code`、`Context`、`Input`、`Library`、`Address<T>`、`Change<T>`，以及共享的 `SearchOptions` / `Alignment` / `Limits` |
+| `ggsearch.h` | `gg::search` 同步搜索：`Session`、`SearchSpec`、值组、字节模式、未知值/变化筛选；并提供 `gg::memory` 的唯一搜索、值组和偏移读写便捷层 |
+| `gghost.h` | `gg::host` 异步宿主客户端：`SpaceSpec`、`beginKnown`、`beginUnknown`、`Handle`；需要运行期的 `libggtool_runtime.so` |
+
+`ggmemory.h` 的原始 `findModule/resolveExport/readU32/writeU32/lastError/scanValue32` 已删除；`ggtool.h::findUniqueU32*`、`U32Neighbor` 和旧 `value_search` 配方生成器也已删除。现在统一使用 `gg::Result/Error`：
 
 | API | 用途 |
 | --- | --- |
-| `findModule("libxxx.so", Module&)` | 解析 `/proc/self/maps`，得到已加载库的 load bias、地址区间和各段权限 |
-| `resolveExport("libxxx.so", "symbol")` | 对该已加载库 `dlopen`/`dlsym`，解析导出的函数/数据符号地址 |
-| `readMemory(addr, out, size)` / `writeMemory(addr, data, size)` | 带映射边界和读权限检查的字节读写；写只读页时临时 `mprotect(+w)` 后恢复原权限 |
-| `readValue<T>` / `writeValue<T>`、`readU32` / `writeU32`、`readU64` / `writeU64` | 类型化读写（如写入 `uint32_t` 生命值、金币或结构体字段） |
-| `scanValue32(module, value, hits, limit, writableOnly)` | 在模块的可读（默认仅可写）映射中扫描 4 字节对齐的 uint32 候选地址；需要调用者校验候选是否唯一/正确 |
-| `lastError()` / `hexString(addr)` | 最近错误文本和十六进制地址格式化 |
+| `gg::Library::find(name)` / `library.symbol<T>(name)` / `library.address<T>(offset)` | 定位库、导出符号或模块相对偏移，返回 `ResultValue`，不暗中读写 |
+| `Address<T>::read()` / `patch(expected, next)` / `writeVerified(next)` | 带参数类型检查的读取、旧值核对、写入与读回 |
+| `Address<T>::offset(bytes)` / `as<U>()` / `readPointer(layer)` | 检查偏移溢出、改字段类型、按层读取指针 |
+| `gg::memory::findUnique<T>` / `replaceUnique<T>` / `findGroup<T>` | 只搜可写映射、完整且唯一时才返回 `Found<T>`；`Found::read/patch(offset)` 按字节偏移访问同一可写区 |
+| `gg::search::Session` / `gg::host::Handle` | 完整候选/只读映射/范围位比较/未知值/字节模式，以及跨调用异步轮询 |
 
-这是**当前目标进程内**的 API：运行在注入的模块里，以目标应用自己的 UID/SELinux 权限
-访问自己的内存，不需要 root，也不提供跨进程附加、ptrace 或 GameGuardian 功能。
-修改只读/可执行段需要 `mprotect`，可能被某些 Android/SELinux 策略拒绝；扫描结果可能
-不唯一，解析导出符号只适用于目标实际导出的符号。指针/偏移需要调用者自己确认。
+这是**当前目标进程内**的 API：以目标应用自己的 UID/SELinux 权限访问自己的内存，不需要 root，也不提供跨进程附加、ptrace 或 GameGuardian 功能。所有地址、偏移和候选仍需调用者核对版本与业务语义；搜索 Partial 不能当成唯一命中用于写入。
 
-工具页“内存修改模板”卡片提供 **载入模板**，一次加入两个可编辑、可编译、会做真实验证
-写入的 C++17 单次模板（源码位于 `assets/cpp_sdk/examples/`）：
+工具页“内存修改模板”会补齐 `include/ggtool.h` 并加入两个可编辑、可编译的 C++17 单次模板：
 
-1. **模板1 · 搜索改善修改**（`search_refine_write.cpp`）
-   * **普通搜索**：`scanValue32(module, kInitialValue, plain, limit)` 按目标当前值找到
-     所有候选地址。
-   * **改善搜索**：模板中的 `improveSearch()` 逐个检查候选地址后连续两个 u32 是否等于
-     `kNeighbor1/kNeighbor2`，滤掉同值重复或偶然命中。只有改善后 **恰好一个**地址才继续，
-     否则返回候选数并拒绝写入。
-   * **修改**：核对旧值后 `writeU32(target, kNewValue)`，再 `readU32` 读回验证。
-   * 默认参数：`libvmpfixture.so`、初始值 1121、相邻值 555/79、新值 `0x00C0FFEE`。
-     靶场中 1121 的精确搜索已经唯一，所以实机返回 `plain=1 improved=1`；改善阶段仍执行
-     相邻值验证。参数区注释写明换成其他目标时改库名/数值/相邻值。
-2. **模板2 · 基址偏移修改**（`base_offset_write.cpp`）
-   * `findModule(kModuleName, module)` 得到 `module.base`（模块加载基址）。
-   * 目标地址 = `module.base + kOffset`，不依赖搜索当前值；先读旧值，再写入并读回。
-   * 默认 `libvmpfixture.so`，`ggs_vmp_target` 的 ELF `st_value = 0x3B00`，
-     目标 `ggs_vmp_target[3]` 偏移 `0x3B0C`，写入 `0x12345678`。模板顶部注释说明换目标
-     时用 readelf/IDA 等确认模块名、字段偏移与写入宽度。
+1. **模板1 · 唯一整数搜索修改**（`search_refine_write.cpp`）：调用 `gg::memory::replaceUnique<std::uint32_t>`，完整唯一检查、旧值复核和写后读回由 SDK 统一完成。
+2. **模板2 · 基址偏移修改**（`base_offset_write.cpp`）：`gg::Library::find` + `library.address<u32>` + 期望旧值校验的 `patch`。
 
-两个模板载入后是普通源码模块，可点开编辑、另存自己的参数、重新编译；不会在“载入模板”
-时自动执行。默认参数只针对自有 VMP 靶场，不保证对任意目标模块/偏移有效。
-
-模板轮真机（MI 8/Android 10，模板轮构建 `2e074825…dd374`，现为历史包）实际载入并分别编译成功，
-注入后两个单次模块由总开关一起执行，原始日志：
-
-```
-template-search: plain=1 improved=1 -> 0x76b3ae6b00 1121 => 12648430 (verified) rc=0
-template-base: base=0x76b3ae3000 + offset=0x3b0c -> 0x76b3ae6b0c 888 => 305419896 (verified) rc=0
-```
-
-同时用靶场自己的 `com.ggtool.vmpfixture.DUMP` 独立通道读回：
-`target=12648430,555,79,305419896,2468,1357`，`shadow` 未变，证明 T0 与 T3 被分别
-修改且 `module.base + 0x3B0C` 恰好指向 T3。载入界面、编译结果、运行输出与目标数值见
-[`samples/cpp-studio-verification/templates/README.md`](../samples/cpp-studio-verification/templates/README.md)。
-较早的符号改写/扫描冻结演示保留在 `samples/cpp-memory-modules/` 作历史资料，不再由
-当前工具页的按钮载入。
+更多字段和操作回归由内置示例与验收日志保存；源码编辑器“插入代码模板”改为 `gg::Input`、`gg::Library` / `Address` 的读写示例。
 
 ## 可选模拟测试（M4A）
 

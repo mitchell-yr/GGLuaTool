@@ -35,4 +35,4 @@
 - 旧底层的 `readMemory`/`writeMemory` 每次自行校验映射是有意保护边界；若未来要减少读取，应在单独立项中设计作用域内的映射快照与失效策略，并确保仍拒绝跨映射访问。
 - 文档不把这些计数宣传为延迟或吞吐指标；它们只说明典型一次执行会打开 maps 多少次、哪些路径存在重复定位。
 
-代码位置：[ggtool.h](../../../app/src/main/assets/cpp_sdk/ggtool.h) 的 `ProcessBackend`、`Library`、`Address`；[ggmemory.h](../../../app/src/main/assets/cpp_sdk/ggmemory.h) 的 `readMappings`、`mappingAt`、`findModule`、`resolveExport`、`readMemory`、`writeMemory`、`scanValue32`；配方基准在 [recipe/](../../cpp-authoring/recipe/)。
+代码位置：[ggtool.h](../../../app/src/main/assets/cpp_sdk/ggtool.h) 的 `ProcessBackend`、`Library`、`Address`；原 `ggmemory.h`（Round 6 已并入 `ggtool.h`）的 `readMappings`、`mappingAt`、`findModule`、`resolveExport`、`readMemory`、`writeMemory`、`scanValue32`；配方基准在 [recipe/](../../cpp-authoring/recipe/)。

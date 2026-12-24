@@ -5,10 +5,12 @@
 // change（值控件）和 click（按钮）。把下面一行 output 换成真实内存操作即可。
 #include <string>
 
-#include "ggui.h"
+#include "ggtool.h"
+
+namespace gg = ggtool::script;
 
 int gg_user_entry(const std::string &input, std::string &output) {
-    ggtool::ui::Input ui(input);
+    gg::Input ui(input);
     if (!ui.valid()) {
         output = "ggui: invalid input";
         return 1;

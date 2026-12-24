@@ -26,7 +26,6 @@ public class CppRecipeFilesTest {
         page.widgets.add(trigger);
         project.overlay.pages.add(page);
         project.save();
-        project.createHeader("ggui.h");
         return CppProject.openExisting(project.dir);
     }
 
@@ -89,7 +88,7 @@ public class CppRecipeFilesTest {
         byte[] oldSdk = "#pragma once\ninline constexpr int kApiVersion = 1;\n"
                 .getBytes(StandardCharsets.UTF_8);
         assertTrue(CppMemorySdk.installScriptHeader(project, oldSdk));
-        String source = CppValueSearchRecipe.generate(new CppValueSearchRecipe.Params());
+        String source = CppMemorySearchRecipe.generate(new CppMemorySearchRecipe.Params());
         IOException error = assertThrows(IOException.class, () -> CppRecipeFiles.save(project,
                 "search", source, null, null, sdk()));
         assertTrue(error.getMessage().contains("API v2"));
@@ -132,17 +131,6 @@ public class CppRecipeFilesTest {
         assertEquals(source, CppProject.readText(reopened.source(reopened.byId(module.id))));
         CppMemorySdk.requireScriptHeader(reopened, 2);
         CppMemorySdk.requireSearchHeader(reopened);
-    }
-
-    @Test public void legacyValueSearchStillRequiresOnlyGgtoolV2AndDoesNotInstallSearchHeader() throws Exception {
-        CppProject project = project();
-        byte[] script = sdkV2();
-        String legacy = CppValueSearchRecipe.generate(new CppValueSearchRecipe.Params());
-        assertFalse(CppMemorySdk.requiresSearchApi(legacy));
-        CppRecipeFiles.save(project, "旧值搜索", legacy, null, null, script, searchSdk());
-        assertArrayEquals(script, Files.readAllBytes(scriptHeader(project).toPath()));
-        assertFalse("legacy sources do not opt in to ggsearch.h", searchHeader(project).exists());
-        assertEquals(2, project.modules.size());
     }
 
     @Test public void searchRecipeWithExistingGgtoolV1FailsAndRemovesOnlySearchHeaderItInstalled() throws Exception {
@@ -220,15 +208,6 @@ public class CppRecipeFilesTest {
         CppRecipeFiles.save(project, "内存搜索", searchRecipe(), null, null, sdkV2(), searchSdk(), hostSdk());
         assertArrayEquals(searchSdk(), Files.readAllBytes(searchHeader(project).toPath()));
         assertFalse("a search-only recipe does not require gghost.h", hostHeader(project).exists());
-    }
-
-    @Test public void legacyRecipeIgnoresSearchAndHostHeaders() throws Exception {
-        CppProject project = project();
-        String legacy = CppValueSearchRecipe.generate(new CppValueSearchRecipe.Params());
-        CppRecipeFiles.save(project, "旧值搜索", legacy, null, null, sdkV2(), searchSdk(), hostSdk());
-        assertArrayEquals(sdkV2(), Files.readAllBytes(scriptHeader(project).toPath()));
-        assertFalse(searchHeader(project).exists());
-        assertFalse(hostHeader(project).exists());
     }
 
     @Test public void hostRecipeWithoutHostBytesFailsAndRollsBackFreshScriptAndSearchHeaders() throws Exception {

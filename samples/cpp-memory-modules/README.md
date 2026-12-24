@@ -1,5 +1,7 @@
 # C++ 进程内内存修改示例
 
+> **历史存档，不适用于 Round 6 SDK**：本目录保存早期 `ggmemory.h` + `ggui.h` 的源码与头文件副本，只用于追溯。公共 `ggmemory.h` 已删除，当前请使用 `ggtool.h` 的 `gg::Library` / `gg::Address<T>`、`gg::Input` 与 `ggsearch.h` 的 `gg::memory`。
+
 本目录是早期的符号改写/扫描冻结样例存档，可手动复制到设备的 `GGtool/project/` 后打开。
 当前工作台的“载入模板”不再载入这两个旧示例，而是载入新的搜索改善/基址偏移模板；
 新模板及验收见 [`../cpp-studio-verification/templates/README.md`](../cpp-studio-verification/templates/README.md)。

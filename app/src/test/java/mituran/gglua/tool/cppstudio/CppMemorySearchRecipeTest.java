@@ -44,8 +44,8 @@ public class CppMemorySearchRecipeTest {
         assertTrue(source.contains("constexpr std::size_t kMaxHits = 4096;"));
         assertTrue(source.contains("constexpr std::uint64_t kMaxBytes = 268435456ULL;"));
         assertTrue(source.contains("constexpr std::uint64_t kDeadlineMs = 3000ULL;"));
-        assertTrue(source.contains("gg::memory::Options options;"));
-        assertTrue(source.contains("options.alignment = gs::Alignment::Natural;"));
+        assertTrue(source.contains("gg::SearchOptions options;"));
+        assertTrue(source.contains("options.alignment = gg::Alignment::Natural;"));
         assertTrue(source.contains("options.limits.maxHits = recipe::kMaxHits;"));
         assertTrue(source.contains("options.limits.maxBytes = recipe::kMaxBytes;"));
         assertTrue(source.contains("options.limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);"));
@@ -71,12 +71,12 @@ public class CppMemorySearchRecipeTest {
         p.deadlineMs = "1500";
         String range = CppMemorySearchRecipe.generate(p);
         assertEquals(golden("memory_search_range.cpp"), range);
-        assertTrue(range.contains("gs::Compare::InRange"));
+        assertTrue(range.contains("gg::search::Compare::InRange"));
         assertTrue(range.contains("constexpr std::int32_t kSearchLow = static_cast<std::int32_t>(-100LL);"));
         assertTrue(range.contains("constexpr std::int32_t kSearchHigh = static_cast<std::int32_t>(1000LL);"));
-        assertTrue(range.contains("spec.condition.first = gs::Value{recipe::kSearchLow};"));
-        assertTrue(range.contains("spec.condition.second = gs::Value{recipe::kSearchHigh};"));
-        assertTrue(range.contains("gs::Alignment::Byte"));
+        assertTrue(range.contains("spec.condition.first = gg::search::Value{recipe::kSearchLow};"));
+        assertTrue(range.contains("spec.condition.second = gg::search::Value{recipe::kSearchHigh};"));
+        assertTrue(range.contains("gg::Alignment::Byte"));
         assertTrue(range.contains("space.includeReadOnly();"));
         assertTrue(range.contains("kMaxHits = 512;"));
         assertTrue(range.contains("kMaxBytes = 1048576ULL;"));
@@ -97,10 +97,10 @@ public class CppMemorySearchRecipeTest {
         p.deadlineMs = "0";
         String floating = CppMemorySearchRecipe.generate(p);
         assertEquals(golden("memory_search_float.cpp"), floating);
-        assertTrue(floating.contains("gs::ValueType::F64"));
+        assertTrue(floating.contains("gg::search::ValueType::F64"));
         assertTrue(floating.contains("constexpr double kSearchValue = -2.5;"));
-        assertTrue(floating.contains("spec.condition.first = gs::Value{recipe::kSearchValue};"));
-        assertTrue(floating.contains("gs::Alignment::Stride"));
+        assertTrue(floating.contains("spec.condition.first = gg::search::Value{recipe::kSearchValue};"));
+        assertTrue(floating.contains("gg::Alignment::Stride"));
         assertTrue(floating.contains("constexpr std::uint32_t kStride = 8u;"));
         assertTrue(floating.contains("spec.stride = recipe::kStride;"));
         assertTrue(floating.contains("kMaxHits = 1;"));
@@ -129,9 +129,9 @@ public class CppMemorySearchRecipeTest {
             p.value = item[1];
             p.write = false;
             String source = CppMemorySearchRecipe.generate(p);
-            assertTrue(item[0], source.contains("gs::ValueType::" + item[2] + ";"));
+            assertTrue(item[0], source.contains("gg::search::ValueType::" + item[2] + ";"));
             assertTrue(item[0], source.contains(item[3]));
-            assertTrue(item[0], source.contains("spec.condition.first = gs::Value{recipe::kSearchValue};"));
+            assertTrue(item[0], source.contains("spec.condition.first = gg::search::Value{recipe::kSearchValue};"));
             assertFalse(item[0], source.contains("kNewValue"));
         }
     }
@@ -194,8 +194,8 @@ public class CppMemorySearchRecipeTest {
             p.low = "not used";
             p.high = "not used";
             String source = CppMemorySearchRecipe.generate(p);
-            assertTrue(item[0], source.contains("gs::Compare::" + item[1] + ";"));
-            assertTrue(item[0], source.contains("gs::Value{recipe::kSearchValue}"));
+            assertTrue(item[0], source.contains("gg::search::Compare::" + item[1] + ";"));
+            assertTrue(item[0], source.contains("gg::search::Value{recipe::kSearchValue}"));
             assertFalse(item[0], source.contains("kSearchLow"));
             assertFalse(item[0], source.contains("spec.condition.second"));
         }
@@ -207,9 +207,9 @@ public class CppMemorySearchRecipeTest {
             p.high = "9";
             p.write = false;
             String source = CppMemorySearchRecipe.generate(p);
-            assertTrue(source.contains("gs::Compare::" + item[1] + ";"));
-            assertTrue(source.contains("gs::Value{recipe::kSearchLow}"));
-            assertTrue(source.contains("gs::Value{recipe::kSearchHigh}"));
+            assertTrue(source.contains("gg::search::Compare::" + item[1] + ";"));
+            assertTrue(source.contains("gg::search::Value{recipe::kSearchLow}"));
+            assertTrue(source.contains("gg::search::Value{recipe::kSearchHigh}"));
             assertFalse(source.contains("kSearchValue"));
         }
         p = new CppMemorySearchRecipe.Params();
@@ -217,7 +217,7 @@ public class CppMemorySearchRecipeTest {
         p.low = "1";
         p.high = "2";
         p.write = false;
-        assertTrue(CppMemorySearchRecipe.generate(p).contains("gs::Compare::InRange;"));
+        assertTrue(CppMemorySearchRecipe.generate(p).contains("gg::search::Compare::InRange;"));
         p.compare = "not-a-compare";
         fails(p, CppMemorySearchRecipe.FIELD_COMPARE);
     }
@@ -270,22 +270,22 @@ public class CppMemorySearchRecipeTest {
         p.alignment = "natural";
         p.stride = "ignored";
         String natural = CppMemorySearchRecipe.generate(p);
-        assertTrue(natural.contains("spec.alignment = gs::Alignment::Natural;"));
+        assertTrue(natural.contains("spec.alignment = gg::Alignment::Natural;"));
         assertFalse(natural.contains("kStride"));
         assertFalse(natural.contains("spec.stride"));
         p.alignment = "byte";
         String bytes = CppMemorySearchRecipe.generate(p);
-        assertTrue(bytes.contains("spec.alignment = gs::Alignment::Byte;"));
+        assertTrue(bytes.contains("spec.alignment = gg::Alignment::Byte;"));
         assertFalse(bytes.contains("kStride"));
         p.alignment = "Natural";
-        assertTrue(CppMemorySearchRecipe.generate(p).contains("gs::Alignment::Natural;"));
+        assertTrue(CppMemorySearchRecipe.generate(p).contains("gg::Alignment::Natural;"));
         p.alignment = "word";
         fails(p, CppMemorySearchRecipe.FIELD_ALIGNMENT);
 
         p.alignment = "stride";
         p.stride = "8";
         String stride = CppMemorySearchRecipe.generate(p);
-        assertTrue(stride.contains("gs::Alignment::Stride"));
+        assertTrue(stride.contains("gg::Alignment::Stride"));
         assertTrue(stride.contains("constexpr std::uint32_t kStride = 8u;"));
         assertTrue(stride.contains("spec.stride = recipe::kStride;"));
         p.stride = "1";
@@ -458,12 +458,12 @@ public class CppMemorySearchRecipeTest {
     @Test public void summaryGuardsPrecedeTheSinglePatch() throws Exception {
         String source = CppMemorySearchRecipe.generate(new CppMemorySearchRecipe.Params());
         String newValue = "constexpr std::uint32_t kNewValue";
-        String options = "gg::memory::Options options;";
+        String options = "gg::SearchOptions options;";
         String patch = "GG_TRY(change, gg::memory::replaceUnique<std::uint32_t>(library, recipe::kSearchValue, recipe::kNewValue, options));";
         assertTrue(source.indexOf(newValue) >= 0 && source.indexOf(options) > source.indexOf(newValue));
         assertTrue(source.indexOf(patch) > source.indexOf(options));
         assertEquals(source.indexOf(patch), source.lastIndexOf(patch));
-        assertFalse(source.contains("gs::Session::begin"));
+        assertFalse(source.contains("gg::search::Session::begin"));
         assertFalse(source.contains("summary.currentCount"));
         // The complete/unique/old-value/read-back guards live in the facade and
         // are exercised by the C++ host matrix; generated code must delegate
@@ -575,7 +575,7 @@ public class CppMemorySearchRecipeTest {
         assertTrue(source.contains("ctx.on(recipe::kTrigger, recipe::kEvent)"));
         assertTrue(source.contains("ctx.boolean(recipe::kArm, false)"));
         assertTrue(source.contains("GG_TRY(change, gg::memory::replaceUnique<std::uint32_t>(library, recipe::kSearchValue, recipe::kNewValue, options));"));
-        assertFalse(source.contains("gs::Session::begin"));
+        assertFalse(source.contains("gg::search::Session::begin"));
         assertFalse(source.contains("selected"));
 
         draft.values.put(TIMING, ONCE);
@@ -603,10 +603,9 @@ public class CppMemorySearchRecipeTest {
         assertEquals(TIMING, periodError.field);
     }
 
-    @Test public void authoringRegistersV2WithoutReplacingLegacyValueSearch() throws Exception {
-        assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.VALUE_SEARCH));
+    @Test public void authoringRegistersOnlyTheTypedValueSearch() throws Exception {
         assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.VALUE_SEARCH_V2));
-        assertFalse(CppAuthoring.VALUE_SEARCH.equals(CppAuthoring.VALUE_SEARCH_V2));
+        assertFalse(CppAuthoring.RECIPES.contains("value_search"));
         JSONObject params = new JSONObject()
                 .put("name", "v2").put("library", "libvmpfixture.so")
                 .put("type", "u32").put("compare", "eq").put("value", "1121")
@@ -625,9 +624,6 @@ public class CppMemorySearchRecipeTest {
         assertTrue(reopened.supported());
         assertEquals("eq", reopened.parameters.getString("compare"));
         assertEquals("128", reopened.parameters.getString("maxHits"));
-        CppAuthoring legacy = CppAuthoring.recipe(CppAuthoring.VALUE_SEARCH, params,
-                CppValueSearchRecipe.generate(new CppValueSearchRecipe.Params()));
-        assertTrue(legacy.supported());
-        assertEquals(CppAuthoring.VALUE_SEARCH, legacy.recipe);
+        assertThrows(Exception.class, () -> CppAuthoring.recipe("value_search", params, source));
     }
 }

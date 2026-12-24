@@ -430,11 +430,6 @@ final class CppMemorySdk {
 
     static CppProject.Module addPreview(Context context, CppProject project, String name) throws Exception {
         requireScriptHeader(project);
-        for (String header : new String[]{SCRIPT, "ggui.h"}) {
-            Path path = new File(project.includeDir, header).toPath();
-            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) == 0)
-                throw new IOException("请先检查 include/" + header);
-        }
         byte[] source = asset(context, "cpp_sdk/examples/ui_preview.cpp");
         return project.addSourceModule(name, new String(source, StandardCharsets.UTF_8));
     }
@@ -515,9 +510,6 @@ final class CppMemorySdk {
         boolean wantHost = hostSdk != null && isMissing(hostTarget, HOST_SCRIPT);
         if (!wantScript && !wantSearch && !wantHost)
             return new InstalledHeaders(project, scriptSdk, searchSdk, hostSdk, false, false, false);
-        if (wantScript && !Files.isRegularFile(new File(project.includeDir, "ggui.h").toPath(),
-                LinkOption.NOFOLLOW_LINKS))
-            throw new IOException("缺少 ggui.h，请重新打开项目");
         byte[] proposedScript = wantScript ? scriptSdk : null;
         byte[] proposedSearch = wantSearch ? searchSdk : null;
         byte[] proposedHost = wantHost ? hostSdk : null;
@@ -549,15 +541,9 @@ final class CppMemorySdk {
     }
 
     static void ensureHeader(Context context, CppProject project) throws Exception {
-        ensureHeader(context, project, "ggmemory.h");
-        ensureHeader(context, project, "ggui.h");
-    }
-
-    private static void ensureHeader(Context context, CppProject project, String name) throws Exception {
-        File target = new File(project.includeDir, name);
+        File target = new File(project.includeDir, SCRIPT);
         if (target.isFile()) return;
-        byte[] header = asset(context, "cpp_sdk/" + name);
-        CppProject.writeText(target, new String(header, StandardCharsets.UTF_8));
+        CppProject.writeText(target, new String(scriptHeader(context), StandardCharsets.UTF_8));
     }
 
     static void addTemplates(Context context, CppProject project) throws Exception {

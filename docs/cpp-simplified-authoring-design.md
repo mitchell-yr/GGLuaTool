@@ -188,7 +188,7 @@
 以下均为验收目标，不是当前已经达成的数据：
 
 - [x] 基址+偏移、无 UI 的写入示例，业务代码目标为 10～15 行。生产生成 [base_offset.cpp](../samples/cpp-authoring/recipe/base_offset.cpp) 全文件 27 行（含参数常量/头文件），`run` 业务体 9 行；主机评审版 [golden/base_offset.cpp](../samples/cpp-authoring/golden/base_offset.cpp) 全文件 16 行。LOC 仅作编写成本辅助，不计空行注释达成硬指标。
-- [x] 搜索+邻值过滤+唯一写入示例，业务代码目标为 15～25 行。生产生成 [value_search.cpp](../samples/cpp-authoring/recipe/value_search.cpp) 全文件 25 行（含常量/头文件），使用 `findUniqueU32AtOffsets` 邻值过滤、唯一性和写后读回；完整教学版 `search_refine_write.cpp` 因逐步讲解较长，不冒充短配方。
+- [x] 搜索+邻值过滤+唯一写入示例，业务代码目标为 15～25 行。生产生成 `value_search.cpp`（Round 6 已删除）全文件 25 行（含常量/头文件），使用 `findUniqueU32AtOffsets` 邻值过滤、唯一性和写后读回；完整教学版 `search_refine_write.cpp` 因逐步讲解较长，不冒充短配方。
 - [x] UI 按钮触发一次受保护写入，不再出现手写 `gg_user_entry` 参数和逐阶段返回码。生成 [control_event.cpp](../samples/cpp-authoring/recipe/control_event.cpp) 全 27 行、业务体 9 行，入口由 `GG_MODULE(run)` 生成，业务只使用事件/arm/requireInt 与 Result；真机消息矩阵与 screenshot 通过。
 - [x] M2a 首个配方能在新建项目中生成模块并通过严格 C++17 编译。M2b 已将同一标准应用于全部五类配方。
 - [x] 默认配方包含适用的旧值、唯一性和写后读回保护。基址/地址固定写有旧值保护与写后读回，值搜索要求唯一命中后 patch；周期固定写已通过幂等修复保持外部漂移拒绝。[周期写入记录](../samples/cpp-studio-verification/periodic-idempotence/README.md)
@@ -404,7 +404,7 @@ GG_MODULE(run)
 
 验收要求：
 
-- [x] 展开后只生成一个符合当前 ABI 的全局 `gg_user_entry`。严格编译并用 `llvm-nm` 检查每个示例全局入口恰好一个，见 [check.ps1](../../samples/cpp-authoring/check.ps1) 与编译记录。
+- [x] 展开后只生成一个符合当前 ABI 的全局 `gg_user_entry`。严格编译并用 `llvm-nm` 检查每个示例全局入口恰好一个，见 [check.ps1](../samples/cpp-authoring/check.ps1) 与编译记录。
 - [x] 用调用计数验证坏输入不进入业务函数，合法旧输入、tick 和控件事件各进入一次。手写旧入口的行为不变。M1 评审示例与共用入口契约断言调用次数；`ggtool.h` 宏不改变手写入口。
 - [x] 用户函数可以放入命名空间，入口适配器支持该用法。`GG_MODULE(example::run)` 的契约示例经主机与 NDK 严格编译并通过。
 - [x] 同一个编译单元重复定义入口时，编译器能给出明确错误。`reject_entry.cpp` 预期编译失败，`check.ps1` 验证输出含 `redefinition.*gg_user_entry`。

@@ -49,25 +49,25 @@ public class CppUnknownSearchRecipeTest {
         assertFalse(source.contains(".patch("));
         assertFalse(source.contains("writeVerified"));
         assertFalse(source.contains("gg::Address<"));
-        assertTrue(source.contains("namespace gh = ggtool::host;"));
-        assertTrue(source.contains("gh::Handle unknownHandle;"));
+        assertTrue(source.contains("namespace gg = ggtool::script;"));
+        assertTrue(source.contains("gg::host::Handle unknownHandle;"));
         assertTrue(source.contains("std::uint32_t refineQueuedFor = 0;"));
         assertTrue(source.contains("void resetUnknown() {"));
         assertTrue(source.contains("if (unknownHandle) (void) unknownHandle.release();"));
-        assertTrue(source.contains("unknownHandle = gh::Handle();"));
-        assertTrue(source.contains("gh::SpaceSpec space = gh::SpaceSpec::moduleNamed(recipe::kLibraryName);"));
-        assertTrue(source.contains("gh::beginUnknown(space, recipe::kType, gs::Alignment::Natural, limits)"));
+        assertTrue(source.contains("unknownHandle = gg::host::Handle();"));
+        assertTrue(source.contains("gg::host::SpaceSpec space = gg::host::SpaceSpec::moduleNamed(recipe::kLibraryName);"));
+        assertTrue(source.contains("gg::host::beginUnknown(space, recipe::kType, gg::Alignment::Natural, limits)"));
         assertTrue(source.contains("limits.maxHits = recipe::kMaxHits;"));
         assertTrue(source.contains("limits.maxBytes = recipe::kMaxBytes;"));
         assertTrue(source.contains("limits.deadline = std::chrono::milliseconds(recipe::kDeadlineMs);"));
-        assertTrue(source.contains("auto opened = gh::beginUnknown"));
+        assertTrue(source.contains("auto opened = gg::host::beginUnknown"));
         assertTrue(source.contains("return gg::ok(\"unknown baseline queued\");"));
         assertFalse(source.contains("space.includeReadOnlyRegions();"));
-        assertTrue(source.contains("gs::ChangeKind::Changed"));
+        assertTrue(source.contains("gg::search::ChangeKind::Changed"));
         assertTrue(source.contains("auto refined = unknownHandle.refineChange(snapshot.generation, change);"));
-        assertTrue(source.contains("snapshot.search.completeness != gs::Completeness::Complete"));
-        assertTrue(source.contains("snapshot.search.moreMatches != gs::MoreMatches::No"));
-        assertTrue(source.contains("snapshot.search.stopReason != gs::StopReason::Complete"));
+        assertTrue(source.contains("snapshot.search.completeness != gg::search::Completeness::Complete"));
+        assertTrue(source.contains("snapshot.search.moreMatches != gg::search::MoreMatches::No"));
+        assertTrue(source.contains("snapshot.search.stopReason != gg::search::StopReason::Complete"));
         assertTrue(source.contains("unknown baseline Partial"));
         assertTrue(source.contains("not refined, not written"));
         assertFalse(source.contains("unknown search unique"));
@@ -87,14 +87,14 @@ public class CppUnknownSearchRecipeTest {
         p.deadlineMs = "1500";
         String f32 = CppUnknownSearchRecipe.generate(p);
         assertEquals(golden("unknown_search_delta.cpp"), f32);
-        assertTrue(f32.contains("constexpr gs::ValueType kType = gs::ValueType::F32;"));
-        assertTrue(f32.contains("constexpr gs::ChangeKind kChange = gs::ChangeKind::DeltaInRange;"));
+        assertTrue(f32.contains("constexpr gg::search::ValueType kType = gg::search::ValueType::F32;"));
+        assertTrue(f32.contains("constexpr gg::search::ChangeKind kChange = gg::search::ChangeKind::DeltaInRange;"));
         assertTrue(f32.contains("constexpr float kDeltaLow = -0.5f;"));
         assertTrue(f32.contains("constexpr float kDeltaHigh = 1.5f;"));
-        assertTrue(f32.contains("change.first = gs::Value{recipe::kDeltaLow};"));
-        assertTrue(f32.contains("change.second = gs::Value{recipe::kDeltaHigh};"));
+        assertTrue(f32.contains("change.first = gg::search::Value{recipe::kDeltaLow};"));
+        assertTrue(f32.contains("change.second = gg::search::Value{recipe::kDeltaHigh};"));
         assertTrue(f32.contains("space.includeReadOnlyRegions();"));
-        assertTrue(f32.contains("gs::Alignment::Byte"));
+        assertTrue(f32.contains("gg::Alignment::Byte"));
         assertTrue(f32.contains("kMaxHits = 512;"));
         assertTrue(f32.contains("kMaxBytes = 1048576ULL;"));
         assertTrue(f32.contains("kDeadlineMs = 1500ULL;"));
@@ -110,7 +110,7 @@ public class CppUnknownSearchRecipeTest {
         assertEquals(golden("unknown_search_i32_delta.cpp"), i32);
         assertTrue(i32.contains("constexpr std::int32_t kDeltaLow = static_cast<std::int32_t>(-100LL);"));
         assertTrue(i32.contains("constexpr std::int32_t kDeltaHigh = static_cast<std::int32_t>(100LL);"));
-        assertTrue(i32.contains("gs::ChangeKind::DeltaOutsideRange"));
+        assertTrue(i32.contains("gg::search::ChangeKind::DeltaOutsideRange"));
     }
 
     @Test public void allTenTypesAndSixChangeKindsMapToHeaderEnums() throws Exception {
@@ -124,8 +124,8 @@ public class CppUnknownSearchRecipeTest {
             p.type = item[0];
             p.change = "changed";
             String source = CppUnknownSearchRecipe.generate(p);
-            assertTrue(item[0], source.contains("gs::ValueType::" + item[1] + ";"));
-            assertTrue(item[0], source.contains("gs::ChangeKind::Changed;"));
+            assertTrue(item[0], source.contains("gg::search::ValueType::" + item[1] + ";"));
+            assertTrue(item[0], source.contains("gg::search::ChangeKind::Changed;"));
             assertFalse(item[0], source.contains("kDeltaLow"));
         }
         String[][] kinds = {
@@ -143,18 +143,18 @@ public class CppUnknownSearchRecipeTest {
             p.deltaLow = "-5";
             p.deltaHigh = "5";
             String source = CppUnknownSearchRecipe.generate(p);
-            assertTrue(item[0], source.contains("gs::ChangeKind::" + item[1] + ";"));
+            assertTrue(item[0], source.contains("gg::search::ChangeKind::" + item[1] + ";"));
             assertEquals(item[0], Boolean.parseBoolean(item[2]), source.contains("kDeltaLow"));
-            assertEquals(item[0], Boolean.parseBoolean(item[2]), source.contains("change.first = gs::Value{recipe::kDeltaLow};"));
+            assertEquals(item[0], Boolean.parseBoolean(item[2]), source.contains("change.first = gg::search::Value{recipe::kDeltaLow};"));
         }
         p = new CppUnknownSearchRecipe.Params();
         p.type = "i32";
         p.change = "DeltaOutsideRange";
         p.deltaLow = "-1";
         p.deltaHigh = "1";
-        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gs::ChangeKind::DeltaOutsideRange;"));
+        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gg::search::ChangeKind::DeltaOutsideRange;"));
         p.change = "delta-in-range";
-        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gs::ChangeKind::DeltaInRange;"));
+        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gg::search::ChangeKind::DeltaInRange;"));
         p.change = "not-a-change";
         fails(p, CppUnknownSearchRecipe.FIELD_CHANGE);
         p.type = "i128";
@@ -228,14 +228,14 @@ public class CppUnknownSearchRecipeTest {
     @Test public void alignmentAllowsOnlyNaturalAndByte() throws Exception {
         p.alignment = "natural";
         String natural = CppUnknownSearchRecipe.generate(p);
-        assertTrue(natural.contains("gs::Alignment::Natural"));
+        assertTrue(natural.contains("gg::Alignment::Natural"));
         assertFalse(natural.contains("kStride"));
         p.alignment = "byte";
         String bytes = CppUnknownSearchRecipe.generate(p);
-        assertTrue(bytes.contains("gs::Alignment::Byte"));
-        assertFalse(bytes.contains("gs::Alignment::Natural"));
+        assertTrue(bytes.contains("gg::Alignment::Byte"));
+        assertFalse(bytes.contains("gg::Alignment::Natural"));
         p.alignment = "Byte";
-        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gs::Alignment::Byte"));
+        assertTrue(CppUnknownSearchRecipe.generate(p).contains("gg::Alignment::Byte"));
         for (String invalid : new String[]{"stride", "Stride", "word", ""}) {
             p.alignment = invalid;
             fails(p, CppUnknownSearchRecipe.FIELD_ALIGNMENT);
@@ -243,7 +243,7 @@ public class CppUnknownSearchRecipeTest {
         p.alignment = "byte";
         String source = CppUnknownSearchRecipe.generate(p);
         assertFalse(source.contains("spec.stride"));
-        assertFalse(source.contains("gs::Alignment::Stride"));
+        assertFalse(source.contains("gg::Alignment::Stride"));
     }
 
     @Test public void limitsMirrorHeaderConstantsAndRejectOutOfRangeValues() throws Exception {
@@ -312,14 +312,14 @@ public class CppUnknownSearchRecipeTest {
     @Test public void baselinePartialIsCheckedBeforeAnyRefineEnqueue() throws Exception {
         String source = CppUnknownSearchRecipe.generate(p);
         int ready = source.indexOf("if (snapshot.generation == 1)");
-        int partial = source.indexOf("if (snapshot.search.completeness != gs::Completeness::Complete");
+        int partial = source.indexOf("if (snapshot.search.completeness != gg::search::Completeness::Complete");
         int queued = source.indexOf("if (refineQueuedFor == snapshot.generation)");
         int refine = source.indexOf("auto refined = unknownHandle.refineChange(snapshot.generation, change);");
         assertTrue(ready >= 0 && partial > ready && queued > partial && refine > queued);
         assertTrue(source.contains("return gg::ok(\"unknown baseline Partial: candidates \""));
         assertTrue(source.contains("+ \"; not refined, not written\");"));
         assertEquals(source.indexOf("unknownHandle.refineChange("), source.lastIndexOf("unknownHandle.refineChange("));
-        assertEquals(source.indexOf("gh::beginUnknown("), source.lastIndexOf("gh::beginUnknown("));
+        assertEquals(source.indexOf("gg::host::beginUnknown("), source.lastIndexOf("gg::host::beginUnknown("));
         assertFalse(source.contains("refineKnown("));
         assertFalse(source.contains("writeVerified"));
         assertFalse(source.contains(".patch("));
@@ -328,9 +328,9 @@ public class CppUnknownSearchRecipeTest {
 
     @Test public void onlyACompleteReadyBaselineQueuesOneRefineAndReportsCounts() throws Exception {
         String source = CppUnknownSearchRecipe.generate(p);
-        int completeCheck = source.indexOf("snapshot.search.completeness != gs::Completeness::Complete");
-        int moreCheck = source.indexOf("snapshot.search.moreMatches != gs::MoreMatches::No");
-        int stopCheck = source.indexOf("snapshot.search.stopReason != gs::StopReason::Complete");
+        int completeCheck = source.indexOf("snapshot.search.completeness != gg::search::Completeness::Complete");
+        int moreCheck = source.indexOf("snapshot.search.moreMatches != gg::search::MoreMatches::No");
+        int stopCheck = source.indexOf("snapshot.search.stopReason != gg::search::StopReason::Complete");
         int refine = source.indexOf("unknownHandle.refineChange(snapshot.generation, change);");
         int queuedFor = source.indexOf("refineQueuedFor = snapshot.generation;");
         assertTrue(completeCheck > 0 && moreCheck > completeCheck && stopCheck > moreCheck && refine > stopCheck);
@@ -341,27 +341,27 @@ public class CppUnknownSearchRecipeTest {
         assertTrue(source.contains("return gg::ok(\"unknown search complete: generation \""));
         assertTrue(source.contains("+ \"; report only, not written\");"));
         assertTrue(source.contains("return gg::ok(\"unknown refine Partial: generation \""));
-        assertTrue(source.contains("if (code == gh::Code::Busy) return gg::ok(\"unknown refine pending\");"));
-        assertTrue(source.contains("if (code == gh::Code::StaleGeneration) return gg::ok(\"unknown refine skipped: stale generation\");"));
+        assertTrue(source.contains("if (code == gg::host::Code::Busy) return gg::ok(\"unknown refine pending\");"));
+        assertTrue(source.contains("if (code == gg::host::Code::StaleGeneration) return gg::ok(\"unknown refine skipped: stale generation\");"));
         assertTrue(source.indexOf("if (snapshot.generation == 1)") < source.indexOf("unknown search complete: generation"));
     }
 
     @Test public void expiryRevocationAndTerminalStatesResetTheStaticHandle() throws Exception {
         String source = CppUnknownSearchRecipe.generate(p);
         for (String marker : new String[]{
-                "code == gh::Code::Expired", "code == gh::Code::InvalidToken",
-                "code == gh::Code::Forbidden", "code == gh::Code::SessionClosed",
-                "snapshot.state == gh::State::Expired", "snapshot.state == gh::State::Released",
-                "snapshot.state == gh::State::Failed", "snapshot.state == gh::State::Cancelled"})
+                "code == gg::host::Code::Expired", "code == gg::host::Code::InvalidToken",
+                "code == gg::host::Code::Forbidden", "code == gg::host::Code::SessionClosed",
+                "snapshot.state == gg::host::State::Expired", "snapshot.state == gg::host::State::Released",
+                "snapshot.state == gg::host::State::Failed", "snapshot.state == gg::host::State::Cancelled"})
             assertTrue(marker, source.contains(marker));
         assertTrue(source.contains("resetUnknown();"));
         assertTrue(source.contains("unknown handle reset after expiry/revocation; rerun to start a new baseline"));
         assertTrue(source.contains("baseline state reset"));
         assertTrue(source.indexOf("if (!unknownHandle)") < source.indexOf("auto summaryResult = unknownHandle.summary();"));
         assertTrue(count(source, "resetUnknown();") >= 4);
-        assertTrue(source.contains("void resetUnknown() {\n    if (unknownHandle) (void) unknownHandle.release();\n    unknownHandle = gh::Handle();\n    refineQueuedFor = 0;\n}"));
+        assertTrue(source.contains("void resetUnknown() {\n    if (unknownHandle) (void) unknownHandle.release();\n    unknownHandle = gg::host::Handle();\n    refineQueuedFor = 0;\n}"));
         assertTrue(source.contains("return gg::ok(\"unknown baseline queued\");"));
-        assertTrue(source.contains("auto opened = gh::beginUnknown"));
+        assertTrue(source.contains("auto opened = gg::host::beginUnknown"));
         assertFalse(source.contains("beginKnown"));
     }
 
@@ -393,7 +393,7 @@ public class CppUnknownSearchRecipeTest {
         assertTrue(source.contains("gg::Result run(gg::Context& ctx)"));
         assertTrue(source.contains("ctx.on(recipe::kTrigger, recipe::kEvent)"));
         assertTrue(source.contains("ctx.boolean(recipe::kArm, false)"));
-        assertTrue(source.indexOf("ctx.on(recipe::kTrigger, recipe::kEvent)") < source.indexOf("gh::SpaceSpec space"));
+        assertTrue(source.indexOf("ctx.on(recipe::kTrigger, recipe::kEvent)") < source.indexOf("gg::host::SpaceSpec space"));
         assertFalse(source.contains("selected"));
 
         draft.values.put(TIMING, ONCE);
@@ -485,7 +485,7 @@ public class CppUnknownSearchRecipeTest {
 
     @Test public void authoringRegistersUnknownSearchWithoutChangingExistingModes() throws Exception {
         assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.UNKNOWN_SEARCH));
-        assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.VALUE_SEARCH));
+        assertFalse(CppAuthoring.RECIPES.contains("value_search"));
         assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.VALUE_SEARCH_V2));
         assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.BASE_OFFSET));
         assertTrue(CppAuthoring.RECIPES.contains(CppAuthoring.SYMBOL));

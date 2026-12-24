@@ -11,7 +11,7 @@
 namespace gg = ggtool::script;
 
 namespace {
-enum class Fault { None, Read, Write, Restore, Verify, Mismatch, Neighbor, Scan };
+enum class Fault { None, Read, Write, Restore, Verify, Mismatch };
 
 class FakeBackend final : public gg::detail::Backend {
     std::array<gg::u32, 16> words_{1121, 555, 79, 888, 0, 0, 0, 0};
@@ -26,7 +26,6 @@ public:
     Fault fault = Fault::None;
     unsigned reads = 0;
     unsigned writes = 0;
-    bool lastWritableOnly = true;
     bool afterWrite = false;
 
     bool findModule(const std::string& name, gg::detail::Module& result,
@@ -60,10 +59,6 @@ public:
             error = fault == Fault::Verify ? "read-back unavailable" : "read unavailable";
             return false;
         }
-        if (fault == Fault::Neighbor && address != base() && address != base() + 16) {
-            error = "neighbor unavailable";
-            return false;
-        }
         if (!contains(address, size)) {
             error = "outside fake mapping";
             return false;
@@ -94,21 +89,6 @@ public:
             return false;
         }
         return true;
-    }
-
-    bool scanU32(const gg::detail::Module&, gg::u32 value,
-                 std::vector<std::uintptr_t>& matches, std::size_t limit,
-                 bool writableOnly, std::string& error) override {
-        matches.clear();
-        lastWritableOnly = writableOnly;
-        if (fault == Fault::Scan) {
-            error = "scan failed";
-            return false;
-        }
-        for (std::size_t index = 0; index < words_.size() && matches.size() < limit; ++index)
-            if (words_[index] == value) matches.push_back(base() + index * sizeof(gg::u32));
-        if (matches.empty()) error = "scanValue32: value not found in selected mappings";
-        return !matches.empty();
     }
 
     gg::u32 word(std::size_t index) const { return words_[index]; }
@@ -180,53 +160,6 @@ int main() {
     assert(exported.raw() == library.base() + 4 && exported.read().value() == 555);
     assert(!library.symbol<gg::u32>("missing"));
     assert(!library.symbol<gg::u32>(nullptr));
-
-    auto unique = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(unique && unique.value().raw() == library.base());
-    assert(backend.lastWritableOnly);
-    auto uniqueWithAllMappings = gg::findUniqueU32(library, 1121, {555, 79}, 16, false);
-    assert(uniqueWithAllMappings && !backend.lastWritableOnly);
-    auto uniqueChange = unique.value().patch(1121, 1200);
-    assert(uniqueChange && backend.word(0) == 1200);
-
-    backend.setWord(0, 1121);
-    backend.setWord(4, 1121);
-    backend.setWord(3, 444);
-    backend.setWord(6, 79);
-    auto relative = gg::findUniqueU32AtOffsets(library, 1121,
-            {{-1, 444}, {2, 79}}, 16, true);
-    assert(relative && relative.value().target.raw() == library.base() + 16);
-    assert(relative.value().initialCandidates == 2 && relative.value().improvedCandidates == 1);
-    auto invalidOffset = gg::findUniqueU32AtOffsets(library, 1121, {{0, 444}}, 16, true);
-    assert(!invalidOffset && invalidOffset.error().code == gg::Code::InvalidOffset);
-    auto truncated = gg::findUniqueU32(library, 1121, {555, 79}, 1);
-    assert(!truncated && truncated.error().code == gg::Code::Truncated);
-    backend.setWord(5, 555);
-    backend.setWord(6, 79);
-    auto multiple = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!multiple && multiple.error().code == gg::Code::Multiple);
-    assert(multiple.error().message == "initial candidates 2, improved 2");
-
-    backend.setWord(4, 0);
-    backend.setWord(2, 78);
-    auto noNeighbor = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!noNeighbor && noNeighbor.error().code == gg::Code::NoCandidate);
-    backend.setWord(2, 79);
-    backend.fault = Fault::Neighbor;
-    auto neighborFailure = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!neighborFailure && neighborFailure.error().code == gg::Code::NoCandidate);
-
-    backend.fault = Fault::None;
-    backend.setWord(0, 42);
-    auto noCandidate = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!noCandidate && noCandidate.error().code == gg::Code::NoCandidate);
-    assert(noCandidate.error().message == "initial candidates 0, improved 0");
-    backend.fault = Fault::Scan;
-    auto scanFailure = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!scanFailure && scanFailure.error().code == gg::Code::ReadFailed);
-    assert(scanFailure.error().message == "scan failed");
-    auto zeroLimit = gg::findUniqueU32(library, 1121, {555, 79}, 0);
-    assert(!zeroLimit && zeroLimit.error().code == gg::Code::Range);
 
     // Fixed pointer chain: *root -> middle; *middle -> final u32.
     FakeBackend pointers;

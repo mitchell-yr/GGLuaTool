@@ -874,7 +874,7 @@ public final class CppOverlaySettingsActivity extends AppCompatActivity {
         body.addView(buildWidgetsCard(value), CppUi.marginParams(-1, -2, 0, 0, 0, dp(10)));
         TextView note = CppUi.text(this, "· 每个值控件都有独立的 C++ 键，随每次模块调用发送完整快照。\n"
                 + "· 按钮、值改变还会发送事件；事件交给该控件的“接收模块”。\n"
-                + "· 交互控件需要在 C++ 中包含 ggui.h，用 ggtool::ui::Input 读取。",
+                + "· 交互控件在 C++ 中通过 ggtool.h 的 gg::Input 读取。",
                 11.5f, CppUi.MUTED, false);
         note.setLineSpacing(dp(3), 1.08f);
         note.setPadding(dp(5), dp(2), dp(5), dp(4));

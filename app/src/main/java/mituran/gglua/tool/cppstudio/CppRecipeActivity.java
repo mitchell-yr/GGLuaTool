@@ -80,9 +80,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
     private final CppBaseOffsetRecipe.Params base = new CppBaseOffsetRecipe.Params();
     private final CppAddressRecipe symbol = new CppAddressRecipe(false);
     private final CppAddressRecipe chain = new CppAddressRecipe(true);
-    private final CppValueSearchRecipe.Params search = new CppValueSearchRecipe.Params();
     private final CppMemorySearchRecipe.Params memory = new CppMemorySearchRecipe.Params();
-    private boolean legacySearch;
     private RadioGroup searchTypeGroup, searchCompareGroup, searchAlignmentGroup;
     private CheckBox searchIncludeReadOnly, searchWrite;
     private final CppUnknownSearchRecipe.Params unknown = new CppUnknownSearchRecipe.Params();
@@ -105,7 +103,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
 
     private String moduleName() {
         return mode == Mode.CONTROL ? controlName
-                : mode == Mode.SEARCH ? (legacySearch ? search.name : memory.name)
+                : mode == Mode.SEARCH ? memory.name
                 : mode == Mode.BYTE_PATTERN ? bytePattern.name
                 : mode == Mode.PATTERN_GROUP ? patternGroup.name
                 : mode == Mode.UNKNOWN ? unknown.name : active().name;
@@ -140,7 +138,6 @@ public final class CppRecipeActivity extends AppCompatActivity {
                 String current = CppRecipeFiles.targetVersion(project, overwrite);
                 targetVersion = state == null ? current : state.getString("targetVersion", current);
                 base.name = symbol.data.name = chain.data.name = overwrite.name;
-                search.name = overwrite.name;
                 memory.name = overwrite.name;
                 unknown.name = overwrite.name;
                 bytePattern.name = overwrite.name;
@@ -148,7 +145,6 @@ public final class CppRecipeActivity extends AppCompatActivity {
                 controlName = overwrite.name;
                 if (overwrite.authoring != null && overwrite.authoring.supported()) {
                     openedRecipe = overwrite.authoring;
-                    legacySearch = CppAuthoring.VALUE_SEARCH.equals(openedRecipe.recipe);
                     mode = modeForRecipe(openedRecipe.recipe);
                     restoreParameters(openedRecipe.parameters);
                     keepRecipe = true;
@@ -233,7 +229,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
                         return;
                     }
                     new SheetBuilder(this).setTitle("更新 SDK 副本？")
-                            .setMessage(plan.summary() + "\n\n仅更新上述 include/ 头文件，不改源码、ggui.h 或 ggmemory.h。"
+                            .setMessage(plan.summary() + "\n\n仅更新上述 include/ 头文件，不改源码。"
                                     + "更新不会自动保存当前配方；返回后请再次确认保存。")
                             .setNegativeButton("取消", null)
                             .setPositiveButton("备份并更新", (d, w) -> applyRecipeSdkUpdate()).show();
@@ -261,7 +257,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
     }
 
     private byte[] recipeSearchSdk() throws Exception {
-        return (mode == Mode.SEARCH && !legacySearch) || mode == Mode.UNKNOWN
+        return mode == Mode.SEARCH || mode == Mode.UNKNOWN
                 || mode == Mode.BYTE_PATTERN || mode == Mode.PATTERN_GROUP
                 ? CppMemorySdk.searchHeader(getApplicationContext()) : null;
     }
@@ -285,12 +281,6 @@ public final class CppRecipeActivity extends AppCompatActivity {
         bindId = state.getString("bindId", "");
         numberSource = state.getBoolean("numberSource");
         period = state.getInt("period");
-        search.name = state.getString("searchName", search.name);
-        search.library = state.getString("searchLibrary", search.library);
-        search.value = state.getString("searchValue", search.value);
-        search.newValue = state.getString("searchNew", search.newValue);
-        search.neighbors = state.getString("neighbors", search.neighbors);
-        search.limit = state.getString("limit", search.limit);
         memory.name = state.getString("memoryName", memory.name);
         memory.library = state.getString("memoryLibrary", memory.library);
         memory.type = state.getString("memoryType", memory.type);
@@ -369,12 +359,6 @@ public final class CppRecipeActivity extends AppCompatActivity {
         out.putString("bindId", bindId);
         out.putBoolean("numberSource", numberSource);
         out.putInt("period", period);
-        out.putString("searchName", search.name);
-        out.putString("searchLibrary", search.library);
-        out.putString("searchValue", search.value);
-        out.putString("searchNew", search.newValue);
-        out.putString("neighbors", search.neighbors);
-        out.putString("limit", search.limit);
         out.putString("memoryName", memory.name);
         out.putString("memoryLibrary", memory.library);
         out.putString("memoryType", memory.type);
@@ -482,7 +466,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
 
     private String recipeId(Mode value) {
         if (value == Mode.BASE) return CppAuthoring.BASE_OFFSET;
-        if (value == Mode.SEARCH) return legacySearchId();
+        if (value == Mode.SEARCH) return CppAuthoring.VALUE_SEARCH_V2;
         if (value == Mode.UNKNOWN) return CppAuthoring.UNKNOWN_SEARCH;
         if (value == Mode.BYTE_PATTERN) return CppAuthoring.BYTE_PATTERN;
         if (value == Mode.PATTERN_GROUP) return CppAuthoring.PATTERN_GROUP;
@@ -491,13 +475,8 @@ public final class CppRecipeActivity extends AppCompatActivity {
         return CppAuthoring.CONTROL;
     }
 
-    private String legacySearchId() {
-        return legacySearch ? CppAuthoring.VALUE_SEARCH : CppAuthoring.VALUE_SEARCH_V2;
-    }
-
     private static Mode modeForRecipe(String recipe) {
         if (CppAuthoring.BASE_OFFSET.equals(recipe)) return Mode.BASE;
-        if (CppAuthoring.VALUE_SEARCH.equals(recipe)) return Mode.SEARCH;
         if (CppAuthoring.VALUE_SEARCH_V2.equals(recipe)) return Mode.SEARCH;
         if (CppAuthoring.UNKNOWN_SEARCH.equals(recipe)) return Mode.UNKNOWN;
         if (CppAuthoring.BYTE_PATTERN.equals(recipe)) return Mode.BYTE_PATTERN;
@@ -516,7 +495,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
             control.put(item.getKey(), item.getValue());
         value.put("control", control);
         if (mode == Mode.CONTROL) return CppAuthoring.boundedParameters(value);
-        if (mode == Mode.SEARCH && !legacySearch) {
+        if (mode == Mode.SEARCH) {
             value.put("library", memory.library);
             value.put("type", memory.type);
             value.put("compare", memory.compare);
@@ -570,26 +549,19 @@ public final class CppRecipeActivity extends AppCompatActivity {
         CppBaseOffsetRecipe.Params p = active();
         value.put("library", p.library);
         value.put("type", p.type == CppBaseOffsetRecipe.Type.U64 ? "u64" : "u32");
-        if (mode == Mode.SEARCH) {
-            value.put("value", search.value);
-            value.put("newValue", search.newValue);
-            value.put("neighbors", search.neighbors);
-            value.put("limit", search.limit);
-        } else {
-            value.put("moduleOffset", p.moduleOffset);
-            value.put("fieldOffset", p.fieldOffset);
-            value.put("newValue", p.newValue);
-            value.put("expectedEnabled", p.expectedEnabled);
-            value.put("expected", p.expectedValue);
-            CppAddressRecipe a = address();
-            if (a != null) {
-                value.put("symbol", a.symbol);
-                value.put("index", a.index);
-                value.put("offsets", a.offsets);
-                value.put("bySymbol", a.bySymbol);
-                value.put("readFirst", a.readFirst);
-                value.put("write", a.write);
-            }
+        value.put("moduleOffset", p.moduleOffset);
+        value.put("fieldOffset", p.fieldOffset);
+        value.put("newValue", p.newValue);
+        value.put("expectedEnabled", p.expectedEnabled);
+        value.put("expected", p.expectedValue);
+        CppAddressRecipe a = address();
+        if (a != null) {
+            value.put("symbol", a.symbol);
+            value.put("index", a.index);
+            value.put("offsets", a.offsets);
+            value.put("bySymbol", a.bySymbol);
+            value.put("readFirst", a.readFirst);
+            value.put("write", a.write);
         }
         return CppAuthoring.boundedParameters(value);
     }
@@ -645,30 +617,21 @@ public final class CppRecipeActivity extends AppCompatActivity {
             return;
         }
         if (mode == Mode.SEARCH) {
-            if (!legacySearch) {
-                memory.name = value.optString("name", memory.name);
-                memory.library = value.optString("library", memory.library);
-                memory.type = value.optString("type", memory.type);
-                memory.compare = value.optString("compare", memory.compare);
-                memory.value = value.optString("value", memory.value);
-                memory.low = value.optString("low", memory.low);
-                memory.high = value.optString("high", memory.high);
-                memory.includeReadOnly = value.optBoolean("includeReadOnly", memory.includeReadOnly);
-                memory.alignment = value.optString("alignment", memory.alignment);
-                memory.stride = value.optString("stride", memory.stride);
-                memory.maxHits = value.optString("maxHits", memory.maxHits);
-                memory.maxBytes = value.optString("maxBytes", memory.maxBytes);
-                memory.deadlineMs = value.optString("deadlineMs", memory.deadlineMs);
-                memory.write = value.optBoolean("write", memory.write);
-                memory.newValue = value.optString("newValue", memory.newValue);
-                return;
-            }
-            search.name = value.optString("name", search.name);
-            search.library = value.optString("library", search.library);
-            search.value = value.getString("value");
-            search.newValue = value.optString("newValue", search.newValue);
-            search.neighbors = value.optString("neighbors", search.neighbors);
-            search.limit = value.optString("limit", search.limit);
+            memory.name = value.optString("name", memory.name);
+            memory.library = value.optString("library", memory.library);
+            memory.type = value.optString("type", memory.type);
+            memory.compare = value.optString("compare", memory.compare);
+            memory.value = value.optString("value", memory.value);
+            memory.low = value.optString("low", memory.low);
+            memory.high = value.optString("high", memory.high);
+            memory.includeReadOnly = value.optBoolean("includeReadOnly", memory.includeReadOnly);
+            memory.alignment = value.optString("alignment", memory.alignment);
+            memory.stride = value.optString("stride", memory.stride);
+            memory.maxHits = value.optString("maxHits", memory.maxHits);
+            memory.maxBytes = value.optString("maxBytes", memory.maxBytes);
+            memory.deadlineMs = value.optString("deadlineMs", memory.deadlineMs);
+            memory.write = value.optBoolean("write", memory.write);
+            memory.newValue = value.optString("newValue", memory.newValue);
             return;
         }
         CppBaseOffsetRecipe.Params p = active();
@@ -745,9 +708,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         TextView help = CppUi.text(this,
                 mode == Mode.CHAIN ? "已知固定指针路径时使用。示例来自独立测试包的指针结构，默认只读。"
                 : mode == Mode.SYMBOL ? "知道库导出的数据名称时使用。默认只读自有靶场数组的第 4 项。"
-                : searching ? (legacySearch
-                    ? "知道当前数值时，在指定库中搜索。仅匹配一处时才修改。示例参数仅用于自有靶场。"
-                    : "选择类型与条件，在指定库中搜索。只有完整、唯一且可写的结果才会修改；Partial 永不写入。")
+                : searching ? "选择类型与条件，在指定库中搜索。只有完整、唯一且可写的结果才会修改；Partial 永不写入。"
                 : unknownMode ? "第一次匹配时排队未知值基线；之后每次调用只轮询或提交一次变化筛选。只读报告，不写入；Partial 基线不会继续筛选。"
                 : bytePatternMode ? "按十六进制字节/通配符或 UTF8/UTF16LE 文本搜索指定库，只读报告候选数；本配方不修改目标内存。"
                 : patternGroupMode ? "在指定库中同时匹配多个不同类型的值条件，例如结构体字段。类型与条件在作者层解析，生成 C++ 只含强类型常量；一次窗口扫描，只读报告。"
@@ -770,27 +731,14 @@ public final class CppRecipeActivity extends AppCompatActivity {
             return;
         }
         addField(form, CppBaseOffsetRecipe.FIELD_LIBRARY, "库名或已加载路径",
-                searching ? (legacySearch ? search.library : memory.library)
+                searching ? memory.library
                         : unknownMode ? unknown.library
                         : bytePatternMode ? bytePattern.library
                         : patternGroupMode ? patternGroup.library : params.library,
                 "库名须唯一匹配，重名时填写完整路径");
         CheckBox modify = null;
         if (searching) {
-            if (legacySearch) {
-                TextView kind = CppUi.text(this, "数据类型    " + CppBaseOffsetRecipe.Type.U32.label, 14, CppUi.INK, true);
-                kind.setPadding(0, dp(16), 0, dp(4));
-                form.addView(kind);
-                form.addView(CppUi.text(this, "目前只搜索 Dword，范围 0～4294967295。", 12, CppUi.MUTED, false));
-                addField(form, CppValueSearchRecipe.FIELD_SEARCH, "搜索值", search.value,
-                        "输入要查找的当前整数，支持十进制或 0x 十六进制");
-                addField(form, CppBaseOffsetRecipe.FIELD_NEW_VALUE, "固定新值", search.newValue,
-                        "只修改符合条件的唯一结果");
-                addField(form, CppValueSearchRecipe.FIELD_NEIGHBORS, "相对位置筛选（可留空）", search.neighbors,
-                        "留空只按当前值搜索。按 Dword 项数指定相对位置，例如 1=555、-2=79；最多 16 项");
-            } else {
-                addMemorySearchFields(form);
-            }
+            addMemorySearchFields(form);
         } else if (unknownMode) {
             addUnknownSearchFields(form);
         } else if (bytePatternMode) {
@@ -825,7 +773,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         advanced.setOrientation(LinearLayout.VERTICAL);
         advanced.setVisibility(View.GONE);
         TextView fixed = CppUi.text(this,
-                searching && !legacySearch
+                searching
                         ? "搜索按上方触发方式执行一次，不使用悬浮窗数值控件。Partial 结果只显示候选数，绝不写入。"
                         : unknownMode
                         ? "未知值搜索按上方触发方式执行一次，不使用悬浮窗数值控件。只读报告，永不写入。"
@@ -838,13 +786,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         fixed.setPadding(0, 0, 0, CppUi.dp(this, 8));
         advanced.addView(fixed);
         if (searching) {
-            if (legacySearch) {
-                advanced.addView(CppUi.text(this, "仅搜索指定库中可读写的区域。写入前会再次确认旧值等于搜索值。", 12, CppUi.MUTED, false));
-                addField(advanced, CppValueSearchRecipe.FIELD_LIMIT, "候选上限", search.limit,
-                        "2～4096。初搜达到上限即停止，避免遗漏其他匹配");
-            } else {
-                addMemorySearchAdvanced(advanced);
-            }
+            addMemorySearchAdvanced(advanced);
         } else if (unknownMode) {
             addUnknownSearchAdvanced(advanced);
         } else if (bytePatternMode) {
@@ -1490,7 +1432,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
     private boolean writeEnabled() {
         CppAddressRecipe current = address();
         if (current != null) return current.write;
-        if (mode == Mode.SEARCH && !legacySearch) return memory.write;
+        if (mode == Mode.SEARCH) return memory.write;
         if (mode == Mode.UNKNOWN) return false;
         if (mode == Mode.BYTE_PATTERN) return false;
         if (mode == Mode.PATTERN_GROUP) return false;
@@ -1501,7 +1443,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         CppAddressRecipe current = address();
         if (current != null) return current.write;
         return mode != Mode.UNKNOWN && mode != Mode.BYTE_PATTERN && mode != Mode.PATTERN_GROUP
-                && !(mode == Mode.SEARCH && !legacySearch);
+                && mode != Mode.SEARCH;
     }
 
     private void refreshWriteField(boolean writing) {
@@ -1742,30 +1684,21 @@ public final class CppRecipeActivity extends AppCompatActivity {
             return;
         }
         if (mode == Mode.SEARCH) {
-            if (!legacySearch) {
-                memory.name = text(CppBaseOffsetRecipe.FIELD_NAME);
-                memory.library = text(CppBaseOffsetRecipe.FIELD_LIBRARY);
-                memory.type = selectedSearchKey(searchTypeGroup, memory.type);
-                memory.compare = selectedSearchKey(searchCompareGroup, memory.compare);
-                memory.value = text(CppMemorySearchRecipe.FIELD_VALUE);
-                memory.low = text(CppMemorySearchRecipe.FIELD_LOW);
-                memory.high = text(CppMemorySearchRecipe.FIELD_HIGH);
-                memory.includeReadOnly = searchIncludeReadOnly != null && searchIncludeReadOnly.isChecked();
-                memory.alignment = selectedSearchKey(searchAlignmentGroup, memory.alignment);
-                memory.stride = text(CppMemorySearchRecipe.FIELD_STRIDE);
-                memory.maxHits = text(CppMemorySearchRecipe.FIELD_MAX_HITS);
-                memory.maxBytes = text(CppMemorySearchRecipe.FIELD_MAX_BYTES);
-                memory.deadlineMs = text(CppMemorySearchRecipe.FIELD_DEADLINE_MS);
-                memory.write = searchWrite != null && searchWrite.isChecked() && memoryWriteEligible();
-                memory.newValue = text(CppBaseOffsetRecipe.FIELD_NEW_VALUE);
-                return;
-            }
-            search.name = text(CppBaseOffsetRecipe.FIELD_NAME);
-            search.library = text(CppBaseOffsetRecipe.FIELD_LIBRARY);
-            search.value = text(CppValueSearchRecipe.FIELD_SEARCH);
-            search.newValue = text(CppBaseOffsetRecipe.FIELD_NEW_VALUE);
-            search.neighbors = text(CppValueSearchRecipe.FIELD_NEIGHBORS);
-            search.limit = text(CppValueSearchRecipe.FIELD_LIMIT);
+            memory.name = text(CppBaseOffsetRecipe.FIELD_NAME);
+            memory.library = text(CppBaseOffsetRecipe.FIELD_LIBRARY);
+            memory.type = selectedSearchKey(searchTypeGroup, memory.type);
+            memory.compare = selectedSearchKey(searchCompareGroup, memory.compare);
+            memory.value = text(CppMemorySearchRecipe.FIELD_VALUE);
+            memory.low = text(CppMemorySearchRecipe.FIELD_LOW);
+            memory.high = text(CppMemorySearchRecipe.FIELD_HIGH);
+            memory.includeReadOnly = searchIncludeReadOnly != null && searchIncludeReadOnly.isChecked();
+            memory.alignment = selectedSearchKey(searchAlignmentGroup, memory.alignment);
+            memory.stride = text(CppMemorySearchRecipe.FIELD_STRIDE);
+            memory.maxHits = text(CppMemorySearchRecipe.FIELD_MAX_HITS);
+            memory.maxBytes = text(CppMemorySearchRecipe.FIELD_MAX_BYTES);
+            memory.deadlineMs = text(CppMemorySearchRecipe.FIELD_DEADLINE_MS);
+            memory.write = searchWrite != null && searchWrite.isChecked() && memoryWriteEligible();
+            memory.newValue = text(CppBaseOffsetRecipe.FIELD_NEW_VALUE);
             return;
         }
         CppBaseOffsetRecipe.Params value = active();
@@ -1800,8 +1733,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
                     controlDraft(), overlay, overwriteId, mode == Mode.CONTROL,
                     allowNumber);
             previewSource = mode == Mode.SEARCH
-                    ? (legacySearch ? CppValueSearchRecipe.generate(search, plan)
-                        : CppMemorySearchRecipe.generate(memory, plan))
+                    ? CppMemorySearchRecipe.generate(memory, plan)
                     : mode == Mode.UNKNOWN ? CppUnknownSearchRecipe.generate(unknown, plan)
                     : mode == Mode.BYTE_PATTERN ? CppBytePatternRecipe.generate(bytePattern, plan)
                     : mode == Mode.PATTERN_GROUP ? CppPatternGroupRecipe.generate(patternGroup, plan)
@@ -1838,7 +1770,6 @@ public final class CppRecipeActivity extends AppCompatActivity {
 
     private static boolean advancedSearchField(String field) {
         return CppBaseOffsetRecipe.FIELD_EXPECTED.equals(field)
-                || CppValueSearchRecipe.FIELD_LIMIT.equals(field)
                 || CppMemorySearchRecipe.FIELD_MAX_HITS.equals(field)
                 || CppMemorySearchRecipe.FIELD_MAX_BYTES.equals(field)
                 || CppMemorySearchRecipe.FIELD_DEADLINE_MS.equals(field)
@@ -1884,7 +1815,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
                 || mode == Mode.BYTE_PATTERN || mode == Mode.PATTERN_GROUP ? 2 : 1;
         files.append(sdk.isFile() ? "\n保留现有 include/ggtool.h，不覆盖用户修改"
                 : "\n新增共享头 include/ggtool.h（API v" + requiredSdk + "），已有模块可能需要重编");
-        if ((mode == Mode.SEARCH && !legacySearch) || mode == Mode.UNKNOWN
+        if (mode == Mode.SEARCH || mode == Mode.UNKNOWN
                 || mode == Mode.BYTE_PATTERN || mode == Mode.PATTERN_GROUP) {
             File searchSdk = new File(projectDir, "include/" + CppMemorySdk.SEARCH_SCRIPT);
             files.append(searchSdk.isFile()
@@ -1901,15 +1832,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         boolean searching = mode == Mode.SEARCH;
         CppAddressRecipe a = address();
         if (searching) {
-            if (legacySearch) {
-                files.append("\n\n值搜索 · ").append(CppBaseOffsetRecipe.Type.U32.label)
-                        .append("\n搜索 ").append(search.value.trim()).append(" → ")
-                        .append(numberSource ? "新值来源 · 悬浮窗数值控件" : "固定新值 · " + search.newValue.trim())
-                        .append("\n相对位置：").append(search.neighbors.trim().isEmpty() ? "不限" : search.neighbors.trim())
-                        .append("\n初搜达到 ").append(search.limit.trim()).append(" 个或筛选结果不唯一时停止。");
-            } else {
-                files.append(memorySearchPreview());
-            }
+            files.append(memorySearchPreview());
         } else if (mode == Mode.UNKNOWN) {
             files.append(unknownSearchPreview());
         } else if (mode == Mode.BYTE_PATTERN) {
@@ -1931,7 +1854,7 @@ public final class CppRecipeActivity extends AppCompatActivity {
         else files.append("\n\n基址 + 偏移 · ").append(params.type.label);
         if (!previewSummary.isEmpty()) files.append("\n").append(previewSummary);
         if (a != null && !a.write) files.append("\n只读 · 单次执行 · 仅输出当前值");
-        else if (mode == Mode.SEARCH && !legacySearch) {
+        else if (mode == Mode.SEARCH) {
             if (memory.write)
                 files.append("\n写后读回开启\n旧值保护：开启，写入前复核命中时读到的值");
         } else if (mode == Mode.UNKNOWN) {

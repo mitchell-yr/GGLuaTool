@@ -17,7 +17,7 @@ public class CppBytePatternParserTest {
 
     @Test public void hexWildcardAndMaskRoundTripToCppInitializer() {
         CppBytePatternParser.Pattern pattern = CppBytePatternParser.hex("de\t??  A?");
-        assertEquals("gs::BytePattern pattern;\npattern.bytes = {0xDE, 0x00, 0xA0};\n"
+        assertEquals("gg::search::BytePattern pattern;\npattern.bytes = {0xDE, 0x00, 0xA0};\n"
                 + "pattern.mask = {0xFF, 0x00, 0xF0};\n", CppBytePatternParser.cppInitializer(pattern));
         assertEquals("{0x01, 0xFF}", CppBytePatternParser.cppBytes(new byte[]{1, (byte) 0xFF}));
     }

@@ -30,8 +30,8 @@ final class CppSnippets {
     static List<Snippet> load(Context context) {
         List<Snippet> result = new ArrayList<>();
         result.add(new Snippet("模块入口（当前 ABI）", entry(), false));
-        result.add(new Snippet("读取悬浮窗控件（ggui.h）", uiControls(), false));
-        result.add(new Snippet("读取 uint32（ggmemory.h）", readU32(), false));
+        result.add(new Snippet("读取悬浮窗控件（gg::Input）", uiControls(), false));
+        result.add(new Snippet("读取 uint32（gg::Library）", readU32(), false));
         result.add(new Snippet("写入并读回 uint32", writeU32(), false));
         result.add(new Snippet("头文件起始", "#pragma once\n\n// 项目内共享声明写在这里。\n", false));
 
@@ -73,19 +73,18 @@ final class CppSnippets {
                 "#include <cstdint>",
                 "#include <string>",
                 "",
-                "#include \"ggmemory.h\"",
+                "#include \"ggtool.h\"",
                 "",
-                "int gg_user_entry(const std::string &input, std::string &output) {",
-                "    (void)input;",
-                "    using namespace ggtool::memory;",
+                "namespace gg = ggtool::script;",
+                "",
+                "gg::Result run(gg::Context&) {",
                 "    // 改成目标进程已加载的库名和导出数据符号。",
-                "    const std::uintptr_t address = resolveExport(\"libexample.so\", \"g_example_value\");",
-                "    if (address == 0) { output = lastError(); return 1; }",
-                "    std::uint32_t value = 0;",
-                "    if (!readU32(address, value)) { output = lastError(); return 2; }",
-                "    output = \"value=\" + std::to_string(value);",
-                "    return 0;",
+                "    GG_TRY(library, gg::Library::find(\"libexample.so\"));",
+                "    GG_TRY(value, library.symbol<gg::u32>(\"g_example_value\"));",
+                "    GG_TRY(read, value.read());",
+                "    return gg::ok(\"value=\" + std::to_string(read));",
                 "}",
+                "GG_MODULE(run)",
                 "");
     }
 
@@ -93,10 +92,12 @@ final class CppSnippets {
         return String.join("\n",
                 "#include <string>",
                 "",
-                "#include \"ggui.h\"",
+                "#include \"ggtool.h\"",
+                "",
+                "namespace gg = ggtool::script;",
                 "",
                 "int gg_user_entry(const std::string &input, std::string &output) {",
-                "    ggtool::ui::Input ui(input);",
+                "    gg::Input ui(input);",
                 "    if (!ui.valid()) { output = \"invalid ggui input\"; return 1; }",
                 "    // 控件默认事件名：按钮 click，值控件 change；可在样式编辑器里修改。",
                 "    if (ui.triggered(\"click\")) {",
@@ -117,24 +118,18 @@ final class CppSnippets {
                 "#include <cstdint>",
                 "#include <string>",
                 "",
-                "#include \"ggmemory.h\"",
+                "#include \"ggtool.h\"",
                 "",
-                "int gg_user_entry(const std::string &input, std::string &output) {",
-                "    (void)input;",
-                "    using namespace ggtool::memory;",
+                "namespace gg = ggtool::script;",
+                "",
+                "gg::Result run(gg::Context&) {",
                 "    // 仅修改目标进程中有权限写的地址；先确认库及符号属于目标。",
-                "    const std::uintptr_t address = resolveExport(\"libexample.so\", \"g_example_value\");",
-                "    if (address == 0) { output = lastError(); return 1; }",
-                "    constexpr std::uint32_t kValue = 12345u;",
-                "    if (!writeU32(address, kValue)) { output = lastError(); return 2; }",
-                "    std::uint32_t check = 0;",
-                "    if (!readU32(address, check) || check != kValue) {",
-                "        output = \"verify failed\";",
-                "        return 3;",
-                "    }",
-                "    output = \"write ok: \" + std::to_string(check);",
-                "    return 0;",
+                "    GG_TRY(library, gg::Library::find(\"libexample.so\"));",
+                "    GG_TRY(target, library.symbol<gg::u32>(\"g_example_value\"));",
+                "    GG_TRY(change, target.writeVerified(12345u));",
+                "    return gg::ok(\"write ok: \" + std::to_string(change.after));",
                 "}",
+                "GG_MODULE(run)",
                 "");
     }
 }

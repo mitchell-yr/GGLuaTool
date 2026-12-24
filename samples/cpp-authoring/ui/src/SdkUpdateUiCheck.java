@@ -25,8 +25,10 @@ public final class SdkUpdateUiCheck extends WorkbenchCheck {
             check(CppMemorySdk.installScriptHeader(project, old), "could not seed old SDK");
             File target = new File(project.includeDir, "ggtool.h");
             File backup = new File(project.includeDir, "ggtool.h.v0.bak");
-            byte[] uiBefore = Files.readAllBytes(new File(project.includeDir, "ggui.h").toPath());
-            byte[] memBefore = Files.readAllBytes(new File(project.includeDir, "ggmemory.h").toPath());
+            File search = new File(project.includeDir, "ggsearch.h");
+            File host = new File(project.includeDir, "gghost.h");
+            byte[] searchBefore = search.isFile() ? Files.readAllBytes(search.toPath()) : null;
+            byte[] hostBefore = host.isFile() ? Files.readAllBytes(host.toPath()) : null;
             final View env = current.findViewById(R.id.cpp_environment);
             main(() -> env.performClick());
             click("更新 SDK 副本");
@@ -48,12 +50,12 @@ public final class SdkUpdateUiCheck extends WorkbenchCheck {
                     Files.readAllBytes(target.toPath())));
             waitForIdleSync();
             check(java.util.Arrays.equals(old, Files.readAllBytes(backup.toPath())), "backup bytes differ");
-            check(java.util.Arrays.equals(uiBefore,
-                    Files.readAllBytes(new File(project.includeDir, "ggui.h").toPath())), "ggui.h changed");
-            check(java.util.Arrays.equals(memBefore,
-                    Files.readAllBytes(new File(project.includeDir, "ggmemory.h").toPath())), "ggmemory.h changed");
+            check(searchBefore == null || java.util.Arrays.equals(searchBefore, Files.readAllBytes(search.toPath())),
+                    "ggsearch.h changed");
+            check(hostBefore == null || java.util.Arrays.equals(hostBefore, Files.readAllBytes(host.toPath())),
+                    "gghost.h changed");
             log.append("backup=ggtool.h.v0.bak bytes=").append(old.length).append('\n');
-            log.append("updated bytes=").append(expected.length).append(" ggui/ggmemory unchanged\n");
+            log.append("updated bytes=").append(expected.length).append(" ggsearch/gghost unchanged\n");
             log.append("SDK UPDATE UI PASS\n");
             result = Activity.RESULT_OK;
         } catch (Throwable error) {

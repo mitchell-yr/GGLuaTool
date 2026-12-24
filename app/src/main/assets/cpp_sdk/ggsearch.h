@@ -57,7 +57,7 @@ enum class Compare : std::uint8_t {
 enum class ChangeKind : std::uint8_t {
     Unchanged, Changed, Increased, Decreased, DeltaInRange, DeltaOutsideRange
 };
-enum class Alignment : std::uint8_t { Natural, Byte, Stride };
+using Alignment = script::Alignment;
 enum class StopReason : std::uint8_t {
     Complete, HitLimit, ByteLimit, Deadline, Cancelled, ReadError
 };
@@ -114,11 +114,8 @@ struct ChangeCondition {
     std::optional<Value> second;
 };
 
-struct Limits {
-    std::size_t maxHits = 4096;
-    std::uint64_t maxBytes = 0;                  // 0: bounded default
-    std::chrono::milliseconds deadline{0};       // 0: bounded default
-};
+using Limits = script::Limits;
+using SearchOptions = script::SearchOptions;
 
 inline constexpr std::size_t kDefaultMaxHits = 4096;
 inline constexpr std::size_t kHardMaxHits = 65536;
@@ -131,12 +128,9 @@ inline constexpr std::size_t kMaxPageSize = 65536;
 inline constexpr std::size_t kMaxPatternTokens = 64;
 inline constexpr std::size_t kMaxPatternBytes = 65536;
 
-struct SearchSpec {
+struct SearchSpec : SearchOptions {
     ValueType type = ValueType::U32;
     Condition condition;
-    Alignment alignment = Alignment::Natural;
-    std::uint32_t stride = 1;                    // only for Alignment::Stride
-    Limits limits;
 };
 
 struct SearchSummary {
@@ -1667,14 +1661,8 @@ inline ResultValue<Session> beginBytesWithBackend(SearchSpace space, const ByteP
 // back the new one.
 // ---------------------------------------------------------------------------
 namespace script {
+namespace search = ::ggtool::search;
 namespace memory {
-
-/** Limits and candidate-start alignment used by findUnique/replaceUnique/findGroup. */
-struct Options {
-    search::Alignment alignment = search::Alignment::Natural;
-    std::uint32_t stride = 1; // used only when alignment is Stride
-    search::Limits limits{};
-};
 
 namespace detail {
 
@@ -1832,7 +1820,7 @@ inline ResultValue<Found<T>> finishUnique(Library& library, search::Session& ses
 
 template<class T>
 inline ResultValue<Found<T>> findUniqueWithBackend(Library& library, T value,
-                                                   const Options& options,
+                                                   const SearchOptions& options,
                                                    search::detail::Backend& backend) {
     search::SearchSpec spec;
     spec.type = valueType<T>();
@@ -1851,7 +1839,7 @@ inline ResultValue<Found<T>> findUniqueWithBackend(Library& library, T value,
 
 template<class T>
 inline ResultValue<Change<T>> replaceUniqueWithBackend(Library& library, T expectedValue,
-                                                       T nextValue, const Options& options,
+                                                       T nextValue, const SearchOptions& options,
                                                        search::detail::Backend& backend) {
     static_assert(IsIntegerSearchValue<T>::value,
             "replaceUnique automatically writes only integer Eq searches");
@@ -1863,7 +1851,7 @@ inline ResultValue<Change<T>> replaceUniqueWithBackend(Library& library, T expec
 template<class T>
 inline ResultValue<Found<T>> findGroupWithBackend(Library& library,
                                                   std::initializer_list<search::PatternToken> listed,
-                                                  const Options& options,
+                                                  const SearchOptions& options,
                                                   search::detail::Backend& backend) {
     std::vector<search::PatternToken> tokens(listed);
     if (tokens.empty()) return fail(Code::InvalidQuery, "pattern group needs at least one token");
@@ -1907,7 +1895,7 @@ inline ResultValue<Found<T>> findGroupWithBackend(Library& library,
  * Multiple for more than one hit. No write is performed.
  */
 template<class T>
-ResultValue<Found<T>> findUnique(Library& library, T value, const Options& options = Options{}) {
+ResultValue<Found<T>> findUnique(Library& library, T value, const SearchOptions& options = SearchOptions{}) {
 #ifdef __ANDROID__
     return detail::findUniqueWithBackend<T>(library, value, options,
                                             search::detail::defaultBackend());
@@ -1924,7 +1912,7 @@ ResultValue<Found<T>> findUnique(Library& library, T value, const Options& optio
  */
 template<class T>
 ResultValue<Change<T>> replaceUnique(Library& library, T expectedValue, T nextValue,
-                                     const Options& options = Options{}) {
+                                     const SearchOptions& options = SearchOptions{}) {
     static_assert(detail::IsIntegerSearchValue<T>::value,
             "replaceUnique automatically writes only integer Eq searches");
 #ifdef __ANDROID__
@@ -1975,7 +1963,7 @@ template<class T> search::PatternToken bitNotEq(std::uint32_t o, T v) { return t
 template<class T>
 ResultValue<Found<T>> findGroup(Library& library,
                                 std::initializer_list<search::PatternToken> tokens,
-                                const Options& options = Options{}) {
+                                const SearchOptions& options = SearchOptions{}) {
 #ifdef __ANDROID__
     return detail::findGroupWithBackend<T>(library, tokens, options,
                                            search::detail::defaultBackend());

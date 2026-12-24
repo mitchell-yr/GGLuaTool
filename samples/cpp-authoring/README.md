@@ -1,5 +1,7 @@
 # 简易脚本 SDK 契约与验证记录
 
+> **当前 SDK（Round 6）**：公共头只有 `ggtool.h`、`ggsearch.h`、`gghost.h`；`ggui.h` 已并入 `ggtool.h` 的 `gg::Input`，`ggmemory.h`、旧 `findUniqueU32*`、`scanValue32` 与 `value_search` 生成器已删除。下文 M1–M5、Round 1–5 是当时的实现与验收记录，保留原样供追溯，其中旧头文件/API 名称不代表现在可用的公共接口；当前构建与回归以 `check.ps1` 及内存搜索验收记录的 Round 6 为准。
+
 在仓库根目录运行 `./samples/cpp-authoring/check.ps1`。默认使用 MinGW g++ 与 Android NDK r27.3，可传 `-Ndk <目录>`，仅需主机测试时传 `-HostOnly`。输出放在 `build/cpp-authoring/`。
 
 ## M2b UI 模块真机消息级回归
@@ -104,7 +106,7 @@ schema 2。期间发现并修复“配方选项”同时设置说明与列表导
 
 ## 值搜索与类型显示
 
-简易模式顶部可切换「基址 + 偏移」和「值搜索」。前者展示 Dword（4 字节整数）和 Qword（8 字节整数）。新版「值搜索」默认生成 `value_search_v2`，使用 `ggsearch.h` 的搜索 API v1，支持 10 种数值类型、比较/闭区间、自然/逐字节/步长对齐和带完整性的候选结果；默认只写可读写映射中完整且唯一的整数 Eq 命中。旧 `value_search` 配方仍可打开并沿用原 Dword 生成器与相对位置筛选。表单保留各自输入、类型和草稿；保存只生成普通源码。完整语义见 [C++ 内存搜索 API](../../docs/cpp-memory-search-api.md)。[早期值搜索表单截图](ui/search.png) · [旧版单值搜索基准](recipe/value_search.cpp) · [新版已知值搜索基准](recipe/memory_search.cpp)
+简易模式顶部可切换「基址 + 偏移」和「值搜索」。前者展示 Dword（4 字节整数）和 Qword（8 字节整数）。新版「值搜索」默认生成 `value_search_v2`，使用 `ggsearch.h` 的搜索 API v1，支持 10 种数值类型、比较/闭区间、自然/逐字节/步长对齐和带完整性的候选结果；默认只写可读写映射中完整且唯一的整数 Eq 命中。Round 6 起只保留类型化的 `value_search_v2`，旧 `value_search` 生成器、邻值筛选基准和兼容 API 已删除。表单保留各自输入、类型和草稿；保存只生成普通源码。完整语义见 [C++ 内存搜索 API](../../docs/cpp-memory-search-api.md)。[早期值搜索表单截图](ui/search.png) · [新版已知值搜索基准](recipe/memory_search.cpp)
 
 以下为旧版值搜索在 2026-12-23 的回归记录，保留作历史；新版 `value_search_v2` 的验收见后续「内存搜索」记录。
 

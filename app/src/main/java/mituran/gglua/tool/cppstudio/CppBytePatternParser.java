@@ -105,7 +105,7 @@ final class CppBytePatternParser {
 
     static String cppInitializer(Pattern pattern) {
         if (pattern == null) throw new IllegalArgumentException("字节模式不能为空");
-        return "gs::BytePattern pattern;\npattern.bytes = " + cppBytes(pattern.bytes)
+        return "gg::search::BytePattern pattern;\npattern.bytes = " + cppBytes(pattern.bytes)
                 + ";\npattern.mask = " + cppBytes(pattern.mask) + ";\n";
     }
 
