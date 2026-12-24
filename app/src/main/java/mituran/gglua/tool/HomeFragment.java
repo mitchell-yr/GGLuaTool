@@ -74,6 +74,8 @@ import mituran.gglua.tool.util.ClipboardHelper;
 import mituran.gglua.tool.util.UnluacWrapper;
 
 public class HomeFragment extends Fragment implements NavigationView.OnNavigationItemSelectedListener {
+    private static final String OPEN_SOURCE_URL = "https://github.com/mitchell-yr/GGLuaTool";
+
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
     private Toolbar toolbar;
@@ -333,6 +335,16 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
                 .setPositiveButton("知道了", null).show();
     }
 
+    private void openSourceAddress() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(OPEN_SOURCE_URL));
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            new ClipboardHelper(requireContext().getApplicationContext()).copyText(OPEN_SOURCE_URL);
+            Toast.makeText(requireContext(), "无法打开浏览器，开源地址已复制", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
@@ -345,7 +357,7 @@ public class HomeFragment extends Fragment implements NavigationView.OnNavigatio
         } else if (id == R.id.nav_home_update) {
             showUnavailable("检查更新");
         } else if (id == R.id.nav_home_openAddress) {
-            showUnavailable("项目地址");
+            openSourceAddress();
         } else if (id == R.id.nav_home_openLicense) {
             // 启动许可证界面
             Intent intent = new Intent(getContext(), OpenSourceActivity.class);
