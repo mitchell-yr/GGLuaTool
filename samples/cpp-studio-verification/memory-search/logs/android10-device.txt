@@ -1,0 +1,1 @@
+﻿model=MI 8 manufacturer=Xiaomi release=10 sdk=29 incremental=V12.5.2.0.QEACNXM abi=arm64-v8a page_size=4096 kernel=Linux localhost 4.9.186-perf-g10af704 #1 SMP PREEMPT Thu Oct 28 15:12:35 CST 2021 aarch64

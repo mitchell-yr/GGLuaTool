@@ -314,6 +314,12 @@ public final class CppCompletionLanguage implements Language {
     private static boolean matchesOwner(Candidate candidate, String owner) {
         if (owner.isEmpty()) return true;
         String normalized = owner.replaceAll("\\s+", "");
+        if (normalized.equals("gs")) normalized = "ggtool::search";
+        else if (normalized.startsWith("gs::")) normalized = "ggtool::search::" + normalized.substring(4);
+        else if (normalized.equals("gg::memory")) normalized = "ggtool::script::memory";
+        else if (normalized.startsWith("gg::memory::")) normalized = "ggtool::script::memory::" + normalized.substring(12);
+        else if (normalized.equals("gh")) normalized = "ggtool::host";
+        else if (normalized.startsWith("gh::")) normalized = "ggtool::host::" + normalized.substring(4);
         String candidateOwner = candidate.owner.replaceAll("\\s+", "");
         if (candidateOwner.isEmpty()) return normalized.contains(".") || normalized.contains("->");
         if (normalized.equals(candidateOwner) || normalized.endsWith("::" + candidateOwner)

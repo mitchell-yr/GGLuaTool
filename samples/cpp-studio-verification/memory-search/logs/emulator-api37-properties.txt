@@ -1,0 +1,7 @@
+﻿sdk_gphone16k_x86_64
+google/sdk_gphone16k_x86_64/emu64xa16k:17/CP21.260330.012/15545953:user/dev-keys
+17
+37
+x86_64,arm64-v8a
+16384
+Linux localhost 6.12.58-android16-6-gccafb60de224-ab14828483 #1 SMP PREEMPT Tue Feb  3 03:46:47 UTC 2026 x86_64 Toybox

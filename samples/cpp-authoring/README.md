@@ -104,9 +104,9 @@ schema 2。期间发现并修复“配方选项”同时设置说明与列表导
 
 ## 值搜索与类型显示
 
-简易模式顶部可切换「基址 + 偏移」和「值搜索」。前者展示 Dword（4 字节整数）和 Qword（8 字节整数），后者使用脚本 SDK v2 的 Dword 唯一搜索与相对位置筛选。两者均沿用无符号范围。表单分别保留输入和类型选择。保存只生成普通源码。[早期值搜索表单截图](ui/search.png) · [早期连续邻值预览截图](ui/search-preview.png) · [当前单值搜索基准](recipe/value_search.cpp)
+简易模式顶部可切换「基址 + 偏移」和「值搜索」。前者展示 Dword（4 字节整数）和 Qword（8 字节整数）。新版「值搜索」默认生成 `value_search_v2`，使用 `ggsearch.h` 的搜索 API v1，支持 10 种数值类型、比较/闭区间、自然/逐字节/步长对齐和带完整性的候选结果；默认只写可读写映射中完整且唯一的整数 Eq 命中。旧 `value_search` 配方仍可打开并沿用原 Dword 生成器与相对位置筛选。表单保留各自输入、类型和草稿；保存只生成普通源码。完整语义见 [C++ 内存搜索 API](../../docs/cpp-memory-search-api.md)。[早期值搜索表单截图](ui/search.png) · [旧版单值搜索基准](recipe/value_search.cpp) · [新版已知值搜索基准](recipe/memory_search.cpp)
 
-2026-12-23 在 MI 8、Android 10、GGTool Clang 0.5.0 上进行了以下回归。
+以下为旧版值搜索在 2026-12-23 的回归记录，保留作历史；新版 `value_search_v2` 的验收见后续「内存搜索」记录。
 
 - 全量 JVM 246 项通过，23 个 Android NDK 单元严格编译通过。覆盖数值边界、相邻值解析、候选上限、生成结果和标签映射。
 - [页面测试](ui/src/RecipeUiCheck.java)用 Qword 预览超过 Dword 上限的数值。切换到值搜索后，相同输入触发越界提示。改回 1121 并填入相邻值后，两次切换和重建预览页均保留输入，保存的源码由插件编译通过。
@@ -400,3 +400,17 @@ INSTRUMENTATION_CODE: -1
 ```
 
 最终测试 APK SHA-256 为 `B5A71404DA71F6886324AA3777634BB9B39847F8217E90E31F9FFE475EFB7BD9`。验收结束后已卸载 `com.ggtool.authoring.check` 并删除推送的临时文件；`pm path` 确认测试包不存在，原有 GGTool Clang 插件仍保留。本节替代前文“正式后端接入后尚未复测”的阻塞状态。
+
+## 内存搜索 M5：类型化值组可视作者层（Round 3）
+
+2026-12-24，在无手机控制阶段补齐原“手工 typed Pattern 组仅 SDK”的作者层。`CppPatternGroupRecipe` 解析 `偏移:类型 比较 值 [第二值]`（例如 `0:U32 = 1121`、`8:U32 in 79 79`），支持十种 I/U/F 类型、Eq/Ne/顺序/闭区间/位比较、十进制或十六进制整数、十进制或十六进制浮点、inf/nan、注释；校验首项偏移0、严格递增不重叠、最多64 token、span≤65536及所有值类型范围。它生成强类型 `std::variant::emplace<T>` 的 `gs::Pattern`，工作台“值组模式”只读表单提供库/条件文本/只读范围/Natural·Byte·Stride/步长/候选与读取预算，预览显示条件数、span 与首 token 类型。
+
+生成代码只调用一次 `Session::beginPattern`，不解析 UI 文本、不发异步模式请求、不写内存；Partial 只报告候选数。默认参数基准在 [pattern_group.cpp](recipe/pattern_group.cpp)。`CppPatternGroupRecipeTest` 7 项通过，`CppAuthoringShareTest` 把该 golden 纳入分享/复制重开；最终 JVM 共 **390 tests / 53 classes，0 failures/errors/skipped**。全量 [check.ps1](check.ps1) 主机和 Android29 strict C++ 回归 exit0，新增 `pattern_group.cpp` NDK strict PASS。最新正常 debug APK 为 42,909,445 bytes，SHA-256 `4B17D7F8433556E44B26BD84D876E104C433DA9F2033374186D2978CA3ED3A0C`。
+
+[AuthoringCheck.java](device/AuthoringCheck.java) 新增 `verifyPatternGroup`（真实插件编译后在 `libvmpfixture.so` 调用 `beginPattern`，期望 5 token 唯一命中且只读），[RecipeUiCheck.java](ui/src/RecipeUiCheck.java) 新增 `checkPatternGroupRecipe`（草稿→预览/重建→保存→生成器逐字比对→编译）。2026-12-24 16:06 后用户重新连接 M2012K10C / Android 11，启动插件编译服务后两条新流程均通过：作者工具输出 `pattern_group COMPILE OK 732304 bytes 6576 ms`、`pattern group complete: candidates 1; report only, not written rc=0`、`pattern_group real beginPattern matched five typed tokens; read-only PASS`，最终 `SDK CHECK PASS`；工作台输出 `pattern_group typed draft, summary, recreate, save and compile PASS`、`RECIPE UI PASS`，并产生 [pattern-group-android11.png](../cpp-studio-verification/memory-search/screens/pattern-group.png) 与 [pattern-group-preview-android11.png](../cpp-studio-verification/memory-search/screens/pattern-group-preview.png) 真机截图。2026-12-24 16:18 后 MI 8 / Android 10 / API 29 接入，同一作者检查 APK 在 MI8 运行 220 s 最终 `SDK CHECK PASS`，其中 `pattern_group COMPILE OK 732304 bytes 8918 ms`、唯一命中只读及 `verifyPatternGroup` PASS；UI 自动化在 MI8 运行 89 s 输出 `RECIPE UI PASS`，含新类型化值组的草稿/重建/保存/编译，截图 [pattern-group-android10.png](../cpp-studio-verification/memory-search/screens/pattern-group-android10.png) 与 [pattern-group-preview-android10.png](../cpp-studio-verification/memory-search/screens/pattern-group-preview-android10.png)。MI8 首次 UI 运行暴露测试 harness 在较早套件未滚到列表顶部，只在 `RecipeUiCheck` 的 `checkUnknownSearchRecipe`/`checkAddressRecipes` 前补 `scrollToPosition(0)`；最终 UI 测试 APK SHA-256 `298D38666A0EEFFBAAB1C4E7FEA620F2F7D9F640E8490B452C48CCE425FDB919`，没有改生产代码或正常 APK。两台手机的 authoring/UI instrumentation 日志、Android10/11 的 core/reader/host-manager/64 MiB benchmark 与模拟器补充证据见 [内存搜索验收记录](../cpp-studio-verification/memory-search/README.md)。
+
+## Round 5：便捷内存搜索 API `gg::memory`
+
+为降低手写样板，[ggsearch.h](../../app/src/main/assets/cpp_sdk/ggsearch.h) 在 search API v1 内新增增量命名空间 `gg::memory`（`gg` 是 `ggtool::script`）：`Options` 管对齐/步长/限额；`findUnique<T>` 搜索结果完整唯一才返回类型化 `Found<T>`，保证只搜可写映射、否则 `PartialSession/NoCandidate/Multiple`；`Found::read<U>(offset)` / `patch<U>(offset, expected, next)` 按非负字节偏移读写，偏移及宽度须在同一可写 region；`replaceUnique<T>` 只允许8种整数类型，一行内完成旧值复核、写入与读回；`findGroup<T>` 用 `eq/lt/inRange/...<T>(offset,...)` 构造多类型 token，自动按 byteOffset 排序，完整唯一时返回组首 Found。底层 `gs::Session` 仍可用于只读枚举、模糊/未知条件、异步句柄等全部能力，`api_manifest.json`/补全已加入新符号及 `gg::memory::` 别名。
+
+工作台默认整数 Eq 写入配方也已改用该便捷层：[memory_search.cpp](recipe/memory_search.cpp) 从58行缩到 **32行 / 1262 bytes**，SHA-256 `60A726D6E849B188DB7AEEF8F16C662B849B5A42836B480A9DFB6ABE7F31F576`，仍只对可写映射的完整唯一整数 Eq 做旧值复核和写后读回；只读/范围/浮点报告继续使用底层 API。2026-12-24 最终 JVM **390 tests / 53 classes 全通过**，主机 `search.cpp` 新增 `easy memory facade: PASS` 且全量 `check.ps1` host+Android29 strict exit0（见 [check.ps1](check.ps1)）。MI8 / Android10 上重建并运行 [AuthoringCheck.java](device/AuthoringCheck.java)：compact `memory_search` 写入/重复零命中/reset PASS；新增 `verifyQuickFacade` 真实编译758496 bytes，调用公共 `findUnique`、`findGroup`、`Found::read<uint32_t>(8)`/`patch<uint32_t>(8,79,777)`，输出 `quick group updated 79 -> 777 rc=0`，只改 T2、重复rc21、读回/reset PASS，最终 `SDK CHECK PASS`。重建 UI 测试 APK 后 `RecipeUiCheck` 仍 `RECIPE UI PASS`，compact 预览/保存/生成器逐字/插件编译通过。最终正常 debug APK **42,957,905 bytes，SHA-256 `BDACCC676D3800F5775D7B6BACEAA352D267740696AF95A53DD30F4BB19B9E38`**。Round5 只在持续在线的 MI8/Android10 补跑，Android11 前轮证据不冒充本轮便捷层复测；详细日志/哈希见 [内存搜索验收记录](../cpp-studio-verification/memory-search/README.md) 第6节。

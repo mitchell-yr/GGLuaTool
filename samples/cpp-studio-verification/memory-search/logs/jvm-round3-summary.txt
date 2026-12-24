@@ -1,0 +1,3 @@
+﻿Round 5 final Gradle unit test XML summary
+classes=53 tests=390 failures=0 errors=0 skipped=0
+CppMemorySearchRecipeTest compact write generator delegates to gg::memory::replaceUnique; golden retained

@@ -39,14 +39,33 @@ final class CppBuildInputs {
     /** An installation dry run includes the proposed header without touching the project. */
     static CppBuildInputs pack(CppProject project, CppProject.Module module, byte[] proposedSdk)
             throws IOException {
+        return pack(project, module, proposedSdk, null, null);
+    }
+
+    /**
+     * A dry run may propose the script header, the separate search header, or both.
+     * Missing headers are only counted here; nothing is written to the project.
+     */
+    static CppBuildInputs pack(CppProject project, CppProject.Module module, byte[] proposedSdk,
+                               byte[] proposedSearchSdk) throws IOException {
+        return pack(project, module, proposedSdk, proposedSearchSdk, null);
+    }
+
+    /**
+     * A dry run may propose any combination of ggtool.h, ggsearch.h and gghost.h.
+     * Missing headers are only counted here; nothing is written to the project.
+     */
+    static CppBuildInputs pack(CppProject project, CppProject.Module module, byte[] proposedSdk,
+                               byte[] proposedSearchSdk, byte[] proposedHostSdk) throws IOException {
         File[] headers = project.headerFiles();
-        checkCount(headers.length + (proposedSdk == null ? 0 : 1));
+        checkCount(headers.length + (proposedSdk == null ? 0 : 1)
+                + (proposedSearchSdk == null ? 0 : 1) + (proposedHostSdk == null ? 0 : 1));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         String digest;
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             CppBuildInputs.Writer writer = new Writer(zip);
             byte[] source = writer.source(project, module);
-            byte[] shared = writer.headers(project, headers, proposedSdk);
+            byte[] shared = writer.headers(project, headers, proposedSdk, proposedSearchSdk, proposedHostSdk);
             digest = combine(shared, source);
         }
         if (bytes.size() > CompilerApi.MAX_ZIP_BYTES) throw new IOException("源码压缩包超过编译限制");
@@ -73,7 +92,7 @@ final class CppBuildInputs {
             try {
                 File[] list = files == null ? project.headerFiles() : files;
                 checkCount(list.length);
-                shared = headers.headers(project, list, null);
+                shared = headers.headers(project, list, null, null, null);
                 size = headers.total;
             } catch (IOException | SecurityException e) {
                 failed = true;
@@ -126,9 +145,11 @@ final class CppBuildInputs {
             return digest.digest();
         }
 
-        byte[] headers(CppProject project, File[] files, byte[] proposedSdk) throws IOException {
+        byte[] headers(CppProject project, File[] files, byte[] proposedSdk, byte[] proposedSearchSdk,
+                       byte[] proposedHostSdk) throws IOException {
             MessageDigest digest = sha();
             Map<String, File> ordered = new TreeMap<>();
+            Map<String, byte[]> proposed = new TreeMap<>();
             for (File file : files) {
                 String name = checkInputPath(project.includeDir, file).toString().replace(File.separatorChar, '/');
                 if (name.contains("\\") || ordered.put("include/" + name, file) != null)
@@ -138,10 +159,24 @@ final class CppBuildInputs {
                 String name = "include/" + CppMemorySdk.SCRIPT;
                 if (ordered.containsKey(name)) throw new IOException("ggtool.h 已存在");
                 ordered.put(name, null);
+                proposed.put(name, proposedSdk);
+            }
+            if (proposedSearchSdk != null) {
+                String name = "include/" + CppMemorySdk.SEARCH_SCRIPT;
+                if (ordered.containsKey(name)) throw new IOException("ggsearch.h 已存在");
+                ordered.put(name, null);
+                proposed.put(name, proposedSearchSdk);
+            }
+            if (proposedHostSdk != null) {
+                String name = "include/" + CppMemorySdk.HOST_SCRIPT;
+                if (ordered.containsKey(name)) throw new IOException("gghost.h 已存在");
+                ordered.put(name, null);
+                proposed.put(name, proposedHostSdk);
             }
             for (Map.Entry<String, File> entry : ordered.entrySet()) {
                 if (entry.getValue() == null) {
-                    add(digest, entry.getKey(), new ByteArrayInputStream(proposedSdk), proposedSdk.length);
+                    byte[] bytes = proposed.get(entry.getKey());
+                    add(digest, entry.getKey(), new ByteArrayInputStream(bytes), bytes.length);
                 } else file(digest, entry.getKey(), entry.getValue());
             }
             return digest.digest();

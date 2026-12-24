@@ -28,7 +28,10 @@ enum class Code : int {
     InvalidInput = 10, Missing = 11, Empty = 12, InvalidInteger = 13, Trailing = 14, Range = 15,
     NotFound = 20, NoCandidate = 21, Multiple = 22, Truncated = 23, InvalidOffset = 24,
     ReadFailed = 30, UnexpectedValue = 31, WriteFailed = 32, VerifyFailed = 33, Mismatch = 34,
-    Internal = 40, Refused = 50
+    Internal = 40, Refused = 50,
+    InvalidQuery = 60, InvalidScope = 61, AmbiguousModule = 62, ReaderUnavailable = 63,
+    SearchIoFailed = 64, AllRegionsFailed = 65, PartialSession = 66, NoBaseline = 67,
+    StaleGeneration = 68, SessionClosed = 69, OutOfMemory = 70, SearchCancelled = 71
 };
 
 struct Error {
@@ -49,6 +52,13 @@ inline Error fail(Code code, std::string message) {
         case Code::WriteFailed: stage = Stage::Write; break;
         case Code::VerifyFailed: case Code::Mismatch: stage = Stage::Verify; break;
         case Code::Refused: stage = Stage::Refused; break;
+        case Code::InvalidQuery: stage = Stage::Parameter; break;
+        case Code::InvalidScope: case Code::AmbiguousModule: stage = Stage::Locate; break;
+        case Code::ReaderUnavailable: case Code::SearchIoFailed:
+        case Code::AllRegionsFailed: stage = Stage::Read; break;
+        case Code::PartialSession: case Code::NoBaseline: stage = Stage::Refused; break;
+        case Code::StaleGeneration: case Code::SessionClosed:
+        case Code::OutOfMemory: case Code::SearchCancelled: stage = Stage::Refused; break;
         default: stage = Stage::Internal; break;
     }
     return {code, stage, std::move(message)};
@@ -128,6 +138,8 @@ struct Region {
     std::uintptr_t end = 0;
     std::string permissions;
     std::string path;
+    std::uintptr_t fileOffset = 0;
+    std::uint64_t inode = 0;
 };
 
 struct Module {
@@ -177,6 +189,8 @@ class ProcessBackend final : public Backend {
             item.end = region.end;
             item.permissions = region.permissions;
             item.path = region.path;
+            item.fileOffset = region.fileOffset;
+            item.inode = region.inode;
             result.regions.push_back(std::move(item));
         }
         return result;
@@ -196,7 +210,8 @@ public:
         result.end = found.end;
         for (const auto& region : found.regions) {
             result.regions.push_back({region.start, region.end,
-                                      region.permissions, region.path});
+                                      region.permissions, region.path,
+                                      region.fileOffset, region.inode});
         }
         if (!result.valid()) {
             error = "invalid module mappings";
@@ -409,18 +424,6 @@ inline ResultValue<U32SearchResult> findUniqueU32AtOffsets(
         Library& library, u32 value, const std::vector<U32Neighbor>& constraints,
         std::size_t limit, bool writableOnly) {
     if (limit == 0) return fail(Code::Range, "candidate limit is zero");
-    std::vector<std::uintptr_t> matches;
-    std::string error;
-    const bool scanned = library.backend().scanU32(
-        library.module(), value, matches, limit, writableOnly, error);
-    if (matches.empty()) {
-        if (!scanned && !error.empty()
-                && error.find("value not found") == std::string::npos)
-            return fail(Code::ReadFailed, error);
-        return fail(Code::NoCandidate, "initial candidates 0, improved 0");
-    }
-    if (matches.size() >= limit) return fail(Code::Truncated,
-        "initial candidates reached limit " + std::to_string(limit));
     for (const auto& constraint : constraints) {
         if (constraint.dwordOffset == 0) return fail(Code::InvalidOffset, "neighbor offset cannot be zero");
         const std::uint64_t magnitude = constraint.dwordOffset < 0
@@ -429,6 +432,20 @@ inline ResultValue<U32SearchResult> findUniqueU32AtOffsets(
         if (magnitude > std::numeric_limits<std::uintptr_t>::max() / sizeof(u32))
             return fail(Code::InvalidOffset, "neighbor offset overflow");
     }
+    std::vector<std::uintptr_t> matches;
+    std::string error;
+    const std::size_t scanLimit = limit < std::numeric_limits<std::size_t>::max()
+            ? limit + 1 : limit;
+    const bool scanned = library.backend().scanU32(
+        library.module(), value, matches, scanLimit, writableOnly, error);
+    if (matches.empty()) {
+        if (!scanned && !error.empty()
+                && error.find("value not found") == std::string::npos)
+            return fail(Code::ReadFailed, error);
+        return fail(Code::NoCandidate, "initial candidates 0, improved 0");
+    }
+    if (matches.size() > limit) return fail(Code::Truncated,
+        "initial candidates reached limit " + std::to_string(limit));
 
     std::vector<std::uintptr_t> improved;
     for (const auto match : matches) {
@@ -453,10 +470,12 @@ inline ResultValue<U32SearchResult> findUniqueU32AtOffsets(
             }
             u32 next = 0;
             error.clear();
-            if (!library.backend().read(address, &next, sizeof(next), error))
-                return fail(Code::ReadFailed,
-                    "neighbor offset " + std::to_string(dwordOffset) + ": "
-                    + (error.empty() ? "read failed" : error));
+            if (!library.backend().read(address, &next, sizeof(next), error)) {
+                // A candidate whose neighbour is outside a readable mapping is
+                // simply not a match. It must not abort the other candidates.
+                same = false;
+                break;
+            }
             if (next != constraints[index].value) {
                 same = false;
                 break;

@@ -28,7 +28,7 @@ $examples = @('base_offset','ui','unique') | ForEach-Object {
 }
 $examples += Get-Item -LiteralPath "$PSScriptRoot\ui_preview.cpp"
 $tutorial = Join-Path $root 'samples\cpp-script-tutorial'
-$hostCases = @("$tests\contract.cpp", "$tests\fixture.cpp", "$tests\memory.cpp", "$tests\names.cpp", "$tutorial\tests\ui_flow_test.cpp")
+$hostCases = @("$tests\contract.cpp", "$tests\fixture.cpp", "$tests\memory.cpp", "$tests\search.cpp", "$tests\names.cpp", "$tutorial\tests\ui_flow_test.cpp")
 foreach ($source in $hostCases) {
     $exe = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($source) + '.exe')
     Invoke-CheckedTool 'g++' ($flags + @($source, '-o', $exe))

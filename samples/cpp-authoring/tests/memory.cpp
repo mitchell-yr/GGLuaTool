@@ -199,7 +199,7 @@ int main() {
     assert(relative.value().initialCandidates == 2 && relative.value().improvedCandidates == 1);
     auto invalidOffset = gg::findUniqueU32AtOffsets(library, 1121, {{0, 444}}, 16, true);
     assert(!invalidOffset && invalidOffset.error().code == gg::Code::InvalidOffset);
-    auto truncated = gg::findUniqueU32(library, 1121, {555, 79}, 2);
+    auto truncated = gg::findUniqueU32(library, 1121, {555, 79}, 1);
     assert(!truncated && truncated.error().code == gg::Code::Truncated);
     backend.setWord(5, 555);
     backend.setWord(6, 79);
@@ -214,8 +214,7 @@ int main() {
     backend.setWord(2, 79);
     backend.fault = Fault::Neighbor;
     auto neighborFailure = gg::findUniqueU32(library, 1121, {555, 79}, 16);
-    assert(!neighborFailure && neighborFailure.error().code == gg::Code::ReadFailed);
-    assert(neighborFailure.error().message.find("neighbor offset 1") == 0);
+    assert(!neighborFailure && neighborFailure.error().code == gg::Code::NoCandidate);
 
     backend.fault = Fault::None;
     backend.setWord(0, 42);

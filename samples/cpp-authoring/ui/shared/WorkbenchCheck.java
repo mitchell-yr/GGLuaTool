@@ -55,6 +55,12 @@ abstract class WorkbenchCheck extends Instrumentation {
                 boolean before = box.isChecked();
                 box.performClick();
                 check(box.isChecked() != before, "checkbox did not toggle " + label);
+            } else if (view instanceof android.widget.RadioButton) {
+                android.widget.RadioButton radio = (android.widget.RadioButton) view;
+                // RadioButton.performClick reports whether a user listener ran;
+                // RadioGroup's checked-state listener still selects the button.
+                radio.performClick();
+                check(radio.isChecked(), "radio did not select " + label);
             } else check(view.performClick(), "not clickable " + label);
             return true;
         });

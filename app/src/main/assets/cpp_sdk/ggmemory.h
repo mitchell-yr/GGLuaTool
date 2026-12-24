@@ -37,6 +37,8 @@ struct Region {
     std::uintptr_t end = 0;
     std::string permissions;
     std::string path;
+    std::uintptr_t fileOffset = 0;
+    std::uint64_t inode = 0;
 };
 
 struct Module {
@@ -55,6 +57,7 @@ struct Mapping {
     std::uintptr_t start = 0;
     std::uintptr_t end = 0;
     std::uintptr_t offset = 0;
+    std::uint64_t inode = 0;
     std::string permissions;
     std::string path;
 };
@@ -93,6 +96,7 @@ inline bool readMappings(std::vector<Mapping>& maps) {
         mapping.start = static_cast<std::uintptr_t>(start);
         mapping.end = static_cast<std::uintptr_t>(end);
         mapping.offset = static_cast<std::uintptr_t>(offset);
+        mapping.inode = static_cast<std::uint64_t>(inode);
         mapping.permissions = permissions;
         if (pathAt > 0 && static_cast<std::size_t>(pathAt) < line.size()) {
             std::size_t first = static_cast<std::size_t>(pathAt);
@@ -162,9 +166,11 @@ inline bool findModule(const std::string& moduleName, Module& result) {
         Region region;
         region.start = mapping.start;
         region.end = mapping.end;
-        region.permissions = mapping.permissions;
-        region.path = mapping.path;
-        result.regions.push_back(std::move(region));
+            region.permissions = mapping.permissions;
+            region.path = mapping.path;
+            region.fileOffset = mapping.offset;
+            region.inode = mapping.inode;
+            result.regions.push_back(std::move(region));
     }
     if (result.regions.empty()) {
         detail::setError("module is not loaded: " + moduleName);

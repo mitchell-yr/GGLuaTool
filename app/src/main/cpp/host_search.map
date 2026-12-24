@@ -1,0 +1,14 @@
+{
+    global:
+        ggtool_host_call_v1;
+        ggtool_host_scope_enter;
+        ggtool_host_scope_leave;
+        ggtool_host_revoke_owner;
+        ggtool_host_clear_all;
+        ggtool_host_shutdown;
+        Java_com_ggtool_inject_ModuleRuntime_invoke;
+        Java_com_ggtool_inject_ModuleRuntime_revokeHostSearch;
+        Java_com_ggtool_inject_ModuleRuntime_shutdownHostSearch;
+    local:
+        *;
+};

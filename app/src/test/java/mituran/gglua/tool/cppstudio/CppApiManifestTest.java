@@ -41,7 +41,17 @@ public class CppApiManifestTest {
                 new File("src/main/assets/cpp_sdk/api_manifest.json").toPath()), StandardCharsets.UTF_8));
         String header = new String(Files.readAllBytes(
                 new File("src/main/assets/cpp_sdk/ggtool.h").toPath()), StandardCharsets.UTF_8);
+        String search = new String(Files.readAllBytes(
+                new File("src/main/assets/cpp_sdk/ggsearch.h").toPath()), StandardCharsets.UTF_8);
+        String host = new String(Files.readAllBytes(
+                new File("src/main/assets/cpp_sdk/gghost.h").toPath()), StandardCharsets.UTF_8);
         assertEquals(root.getInt("sdkApiVersion"), CppApiManifest.headerApiVersion(header));
+        assertEquals(root.getInt("searchApiVersion"), CppApiManifest.searchHeaderApiVersion(search));
+        assertEquals(root.getInt("hostApiVersion"), CppApiManifest.hostHeaderApiVersion(host));
+        assertTrue(CppApiManifest.isHostCompatible(root.getInt("hostApiVersion"),
+                CppApiManifest.hostHeaderApiVersion(host)));
+        assertTrue(root.getJSONArray("items").toString().contains("ggsearch.h"));
+        assertTrue(root.getJSONArray("items").toString().contains("gghost.h"));
         assertTrue(root.getJSONArray("items").length() > 0);
     }
 
@@ -49,6 +59,12 @@ public class CppApiManifestTest {
         assertTrue(CppApiManifest.isCompatible(2, 2));
         assertFalse(CppApiManifest.isCompatible(2, 1));
         assertFalse(CppApiManifest.isCompatible(2, -1));
+        assertTrue(CppApiManifest.isSearchCompatible(1, 1));
+        assertFalse(CppApiManifest.isSearchCompatible(1, 0));
+        assertEquals(1, CppApiManifest.searchHeaderApiVersion("inline constexpr int kSearchApiVersion = 1;"));
+        assertEquals(-1, CppApiManifest.searchHeaderApiVersion("inline constexpr int kApiVersion = 2;"));
+        assertEquals(1, CppApiManifest.hostHeaderApiVersion("inline constexpr int kHostApiVersion = 1;"));
+        assertFalse(CppApiManifest.isHostCompatible(1, 0));
         try { CppApiManifest.parse("{\"schema\":9,\"sdkApiVersion\":2,\"items\":[]}"); fail(); }
         catch (Exception expected) { assertTrue(expected.getMessage().contains("结构")); }
         try {

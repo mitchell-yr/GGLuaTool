@@ -349,6 +349,16 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
                         + "），已停用补全，编辑器仍可正常使用");
                 return;
             }
+            File search = new File(projectDir, "include/ggsearch.h");
+            int searchVersion = search.isFile()
+                    ? CppApiManifest.searchHeaderApiVersion(CppProject.readText(search)) : -1;
+            boolean searchReady = manifest.searchApiVersion > 0
+                    && CppApiManifest.isSearchCompatible(manifest.searchApiVersion, searchVersion);
+            File host = new File(projectDir, "include/gghost.h");
+            int hostVersion = host.isFile()
+                    ? CppApiManifest.hostHeaderApiVersion(CppProject.readText(host)) : -1;
+            boolean hostReady = searchReady && manifest.hostApiVersion > 0
+                    && CppApiManifest.isHostCompatible(manifest.hostApiVersion, hostVersion);
             int line = editor.getCursor().getLeftLine();
             int column = editor.getCursor().getLeftColumn();
             String lineText = editor.getText().getLine(line).toString();
@@ -358,10 +368,13 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
             CppCompletionEdit.Token token = CppCompletionEdit.at(lineText, column);
             final String prefix = token.prefix;
             List<CppApiManifest.Item> candidates = new ArrayList<>();
-            for (CppApiManifest.Item item : manifest.items)
+            for (CppApiManifest.Item item : manifest.items) {
+                if ("ggsearch.h".equals(item.header) && !searchReady) continue;
+                if ("gghost.h".equals(item.header) && !hostReady) continue;
                 if ((token.owner.isEmpty() || ownerMatches(token.owner, item))
                         && (prefix.isEmpty() || completionLeaf(item.insert).regionMatches(true, 0,
                         prefix, 0, prefix.length()))) candidates.add(item);
+            }
             File bindings = new File(projectDir, "include/ggui_bindings.h");
             List<CppApiManifest.Item> bindingItems = new ArrayList<>();
             if (bindings.isFile()) {
@@ -414,6 +427,10 @@ public final class CppSourceEditorActivity extends AppCompatActivity {
         }
         String candidateOwner = value.substring(0, split).replaceAll("\\s+", "");
         String current = owner == null ? "" : owner.replaceAll("\\s+", "");
+        if (current.equals("gs")) current = "ggtool::search";
+        else if (current.startsWith("gs::")) current = "ggtool::search::" + current.substring(4);
+        else if (current.equals("gh")) current = "ggtool::host";
+        else if (current.startsWith("gh::")) current = "ggtool::host::" + current.substring(4);
         return current.equals(candidateOwner) || current.endsWith("::" + candidateOwner)
                 || (candidateOwner.equals("ggtool::script") && current.equals("gg"))
                 || (candidateOwner.equals("gg") && current.endsWith("ggtool::script"));

@@ -1,0 +1,7 @@
+﻿device=M2012K10C android=11 api=30 abi=arm64-v8a
+runtime=app/src/main/assets/inject/libggtool_runtime.so
+runtime_sha256=5FAD27B163FC3774B0C4993F37B5E7B4C966F93AFB36C5B96A2876E52B1ABE5C
+bridge_sha256=E323698B26F4FB2FD73337083CA78A0CADD1DE04E541B8357173F502273D31F3
+driver=tests/host_search/android_driver.cpp probe=tests/host_search/android_probe.cpp
+Manual adb push and chmod; run host_probe_driver with begin/refine/release/unknown.
+See host-manager-android11.txt for raw PowerShell log (includes adb push progress).

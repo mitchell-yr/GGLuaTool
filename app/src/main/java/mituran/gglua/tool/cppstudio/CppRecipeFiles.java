@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.Arrays;
 
 /** Atomic source replacement used only after the recipe's explicit overwrite confirmation. */
 final class CppRecipeFiles {
@@ -34,18 +33,48 @@ final class CppRecipeFiles {
     /** Roll back only a header created by this save, never an existing or edited copy. */
     static synchronized CppProject.Module save(CppProject project, String name, String code,
                                               String overwriteId, String version, byte[] sdk) throws Exception {
-        return save(project, name, code, overwriteId, version, sdk, 0, "", null);
+        return save(project, name, code, overwriteId, version, sdk, null, null, 0, "", null, null);
+    }
+
+    /** Also allows a search recipe to ship the separate ggsearch.h asset. */
+    static synchronized CppProject.Module save(CppProject project, String name, String code,
+                                              String overwriteId, String version, byte[] sdk,
+                                              byte[] searchSdk) throws Exception {
+        return save(project, name, code, overwriteId, version, sdk, searchSdk, null, 0, "", null, null);
+    }
+
+    /** Also allows a host-session recipe to ship the separate gghost.h asset. */
+    static synchronized CppProject.Module save(CppProject project, String name, String code,
+                                              String overwriteId, String version, byte[] sdk,
+                                              byte[] searchSdk, byte[] hostSdk) throws Exception {
+        return save(project, name, code, overwriteId, version, sdk, searchSdk, hostSdk, 0, "", null, null);
     }
 
     static synchronized CppProject.Module save(CppProject project, String name, String code,
                                               String overwriteId, String version, byte[] sdk,
                                               int period, String bindId, String configVersion) throws Exception {
-        return save(project, name, code, overwriteId, version, sdk, period, bindId, configVersion, null);
+        return save(project, name, code, overwriteId, version, sdk, null, null, period, bindId, configVersion, null);
     }
 
     static synchronized CppProject.Module save(CppProject project, String name, String code,
                                               String overwriteId, String version, byte[] sdk,
                                               int period, String bindId, String configVersion,
+                                              CppAuthoring authoring) throws Exception {
+        return save(project, name, code, overwriteId, version, sdk, null, null, period, bindId, configVersion, authoring);
+    }
+
+    static synchronized CppProject.Module save(CppProject project, String name, String code,
+                                              String overwriteId, String version, byte[] sdk,
+                                              byte[] searchSdk, int period, String bindId,
+                                              String configVersion, CppAuthoring authoring) throws Exception {
+        return save(project, name, code, overwriteId, version, sdk, searchSdk, null,
+                period, bindId, configVersion, authoring);
+    }
+
+    static synchronized CppProject.Module save(CppProject project, String name, String code,
+                                              String overwriteId, String version, byte[] sdk,
+                                              byte[] searchSdk, byte[] hostSdk, int period,
+                                              String bindId, String configVersion,
                                               CppAuthoring authoring) throws Exception {
         if (period != 0 && (!CppControlRecipe.isPeriod(Integer.toString(period)) || !bindId.isEmpty()))
             throw new IOException("无效的周期或控件绑定");
@@ -55,10 +84,15 @@ final class CppRecipeFiles {
             throw new IOException("悬浮窗或项目配置已变化，请返回修改并重新预览。");
         if (authoring != null && (authoring.detached || !authoring.matches(CppAuthoring.sha256(code))))
             throw new IOException("配方关联与生成源码不一致");
-        boolean installed = CppMemorySdk.installScriptHeader(project, sdk);
+        boolean needsHost = CppMemorySdk.requiresHostApi(code);
+        boolean needsSearch = needsHost || CppMemorySdk.requiresSearchApi(code);
+        CppMemorySdk.InstalledHeaders installed = CppMemorySdk.installHeaders(project, sdk,
+                needsSearch ? searchSdk : null, needsHost ? hostSdk : null);
         try {
-            int minimumApi = code.contains("findUniqueU32AtOffsets(") ? 2 : 1;
+            int minimumApi = needsSearch || code.contains("findUniqueU32AtOffsets(") ? 2 : 1;
             CppMemorySdk.requireScriptHeader(project, minimumApi);
+            if (needsSearch) CppMemorySdk.requireSearchHeader(project);
+            if (needsHost) CppMemorySdk.requireHostHeader(project);
             if (overwriteId == null)
                 return project.addSourceModule(name, code, period, bindId, authoring);
             CppProject.Module target = project.byId(overwriteId);
@@ -81,16 +115,7 @@ final class CppRecipeFiles {
             }
             return target;
         } catch (Exception failure) {
-            if (installed) {
-                Path file = new File(project.includeDir, CppMemorySdk.SCRIPT).toPath();
-                try {
-                    if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-                            && Files.size(file) == sdk.length && Arrays.equals(sdk, Files.readAllBytes(file)))
-                        Files.delete(file);
-                } catch (IOException cleanup) {
-                    failure.addSuppressed(cleanup);
-                }
-            }
+            installed.rollback(failure);
             throw failure;
         }
     }

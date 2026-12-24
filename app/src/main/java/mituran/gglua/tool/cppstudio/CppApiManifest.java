@@ -21,8 +21,15 @@ final class CppApiManifest {
         }
     }
     final int apiVersion;
+    final int searchApiVersion;
+    final int hostApiVersion;
     final List<Item> items;
-    private CppApiManifest(int apiVersion, List<Item> items) { this.apiVersion = apiVersion; this.items = items; }
+    private CppApiManifest(int apiVersion, int searchApiVersion, int hostApiVersion, List<Item> items) {
+        this.apiVersion = apiVersion;
+        this.searchApiVersion = searchApiVersion;
+        this.hostApiVersion = hostApiVersion;
+        this.items = items;
+    }
 
     static CppApiManifest load(Context context) throws Exception {
         try (InputStream input = context.getAssets().open("cpp_sdk/api_manifest.json")) {
@@ -41,6 +48,10 @@ final class CppApiManifest {
             if (root.getInt("schema") != 1) throw new Exception("不支持的 API 清单结构");
             int version = root.getInt("sdkApiVersion");
             if (version < 1 || version > 100) throw new Exception("SDK API 版本无效");
+            int searchVersion = root.optInt("searchApiVersion", 0);
+            if (searchVersion < 0 || searchVersion > 100) throw new Exception("搜索 SDK API 版本无效");
+            int hostVersion = root.optInt("hostApiVersion", 0);
+            if (hostVersion < 0 || hostVersion > 100) throw new Exception("宿主搜索 SDK API 版本无效");
             JSONArray array = root.getJSONArray("items");
             if (array.length() < 1 || array.length() > 256) throw new Exception("API 清单条目数无效");
             List<Item> items = new ArrayList<>();
@@ -54,15 +65,33 @@ final class CppApiManifest {
                 if (!labels.add(label)) throw new Exception("API 清单存在重复项目 " + label);
                 items.add(new Item(label, insert, header, detail));
             }
-            return new CppApiManifest(version, items);
+            return new CppApiManifest(version, searchVersion, hostVersion, items);
     }
 
     static boolean isCompatible(int manifestVersion, int headerVersion) {
         return manifestVersion >= 1 && headerVersion == manifestVersion;
     }
 
+    static boolean isSearchCompatible(int manifestVersion, int headerVersion) {
+        return manifestVersion >= 1 && headerVersion == manifestVersion;
+    }
+
+    static boolean isHostCompatible(int manifestVersion, int headerVersion) {
+        return manifestVersion >= 1 && headerVersion == manifestVersion;
+    }
+
     static int headerApiVersion(String header) {
         Matcher matcher = Pattern.compile("\\bkApiVersion\\s*=\\s*([0-9]+)\\s*;").matcher(header);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
+    }
+
+    static int searchHeaderApiVersion(String header) {
+        Matcher matcher = Pattern.compile("\\bkSearchApiVersion\\s*=\\s*([0-9]+)\\s*;").matcher(header);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
+    }
+
+    static int hostHeaderApiVersion(String header) {
+        Matcher matcher = Pattern.compile("\\bkHostApiVersion\\s*=\\s*([0-9]+)\\s*;").matcher(header);
         return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 

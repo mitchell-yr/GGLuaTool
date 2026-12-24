@@ -239,6 +239,125 @@ public class CppBuildInputsTest {
         assertArrayEquals(config, Files.readAllBytes(new File(project.dir, CppProject.CONFIG).toPath()));
     }
 
+    @Test public void proposedSearchHeaderJoinsDryRunZipAndDigestWithoutTouchingProject() throws Exception {
+        project.createHeader("ggui.h");
+        byte[] script = "#pragma once\n// script\n".getBytes(StandardCharsets.UTF_8);
+        byte[] search = "#pragma once\n// search\n".getBytes(StandardCharsets.UTF_8);
+        assertTrue(CppMemorySdk.installScriptHeader(project, script));
+        File searchFile = new File(project.includeDir, CppMemorySdk.SEARCH_SCRIPT);
+        assertFalse(searchFile.exists());
+
+        CppBuildInputs dry = CppBuildInputs.pack(project, main, null, search);
+        assertNotEquals(digest(), dry.digest);
+        assertFalse("dry run must not install the proposed header", searchFile.exists());
+        Map<String, byte[]> entries = new HashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(dry.zip))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; )
+                assertNull(entries.put(entry.getName(), zip.readAllBytes()));
+        }
+        assertArrayEquals(script, entries.get("include/ggtool.h"));
+        assertArrayEquals(search, entries.get("include/ggsearch.h"));
+        assertNotNull(entries.get("include/ggui.h"));
+        assertArrayEquals(Files.readAllBytes(project.source(main).toPath()), entries.get("src/plugin.cpp"));
+        assertEquals(4, entries.size());
+
+        assertTrue(CppMemorySdk.installSearchHeader(project, search));
+        assertEquals(dry.digest, digest());
+    }
+
+    @Test public void combinedProposedHeadersRejectCollisionAndEntryLimitBeforeWritingAnything() throws Exception {
+        project.createHeader("ggui.h");
+        project.createHeader(CppMemorySdk.SEARCH_SCRIPT);
+        IOException collision = assertThrows(IOException.class,
+                () -> CppBuildInputs.pack(project, main, null, new byte[]{1}));
+        assertTrue(collision.getMessage().contains("ggsearch.h"));
+
+        CppProject crowded = CppProject.open(tmp.newFolder());
+        crowded.createHeader("ggui.h");
+        for (int i = 0; i < 125; ++i) crowded.createHeader("h" + i + ".h");
+        assertEquals(126, crowded.headerFiles().length);
+        byte[] script = "#pragma once\ninline constexpr int kApiVersion = 2;\n".getBytes(StandardCharsets.UTF_8);
+        byte[] search = "#pragma once\ninline constexpr int kSearchApiVersion = 1;\n".getBytes(StandardCharsets.UTF_8);
+        IOException limit = assertThrows(IOException.class,
+                () -> CppMemorySdk.installHeaders(crowded, script, search));
+        assertTrue(limit.getMessage().contains("129"));
+        assertEquals("combined dry run must not write either header",
+                126, crowded.headerFiles().length);
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SCRIPT).exists());
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SEARCH_SCRIPT).exists());
+        File[] leftovers = crowded.includeDir.listFiles((dir, name) -> name.endsWith(".pending"));
+        assertNotNull(leftovers);
+        assertEquals(0, leftovers.length);
+    }
+
+    @Test public void proposedHostHeaderJoinsDryRunZipAndDigestAlongsideScriptAndSearch() throws Exception {
+        project.createHeader("ggui.h");
+        byte[] script = "#pragma once\n// script\n".getBytes(StandardCharsets.UTF_8);
+        byte[] search = "#pragma once\n// search\n".getBytes(StandardCharsets.UTF_8);
+        byte[] host = "#pragma once\n// host\n".getBytes(StandardCharsets.UTF_8);
+        String before = digest();
+        CppBuildInputs dry = CppBuildInputs.pack(project, main, script, search, host);
+        assertNotEquals(before, dry.digest);
+        File scriptFile = new File(project.includeDir, CppMemorySdk.SCRIPT);
+        File searchFile = new File(project.includeDir, CppMemorySdk.SEARCH_SCRIPT);
+        File hostFile = new File(project.includeDir, CppMemorySdk.HOST_SCRIPT);
+        assertFalse(scriptFile.exists());
+        assertFalse(searchFile.exists());
+        assertFalse(hostFile.exists());
+        Map<String, byte[]> entries = new HashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(dry.zip))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; )
+                assertNull(entries.put(entry.getName(), zip.readAllBytes()));
+        }
+        assertArrayEquals(script, entries.get("include/ggtool.h"));
+        assertArrayEquals(search, entries.get("include/ggsearch.h"));
+        assertArrayEquals(host, entries.get("include/gghost.h"));
+        assertNotNull(entries.get("include/ggui.h"));
+        assertEquals(5, entries.size());
+
+        CppMemorySdk.InstalledHeaders installed = CppMemorySdk.installHeaders(project, script, search, host);
+        assertTrue(installed.scriptInstalled);
+        assertTrue(installed.searchInstalled);
+        assertTrue(installed.hostInstalled);
+        assertEquals(dry.digest, digest());
+    }
+
+    @Test public void combinedProposedHostHeaderRejectsCollisionAndEntryLimitBeforeWritingAnything() throws Exception {
+        project.createHeader("ggui.h");
+        project.createHeader(CppMemorySdk.HOST_SCRIPT);
+        IOException collision = assertThrows(IOException.class,
+                () -> CppBuildInputs.pack(project, main, null, null, new byte[]{1}));
+        assertTrue(collision.getMessage().contains("gghost.h"));
+
+        CppProject crowded = CppProject.open(tmp.newFolder());
+        crowded.createHeader("ggui.h");
+        for (int i = 0; i < 123; ++i) crowded.createHeader("h" + i + ".h");
+        assertEquals(124, crowded.headerFiles().length);
+        byte[] script = "#pragma once\ninline constexpr int kApiVersion = 2;\n".getBytes(StandardCharsets.UTF_8);
+        byte[] search = "#pragma once\ninline constexpr int kSearchApiVersion = 1;\n".getBytes(StandardCharsets.UTF_8);
+        byte[] host = "#pragma once\ninline constexpr int kHostApiVersion = 1;\n".getBytes(StandardCharsets.UTF_8);
+        CppProject.Module crowdedMain = crowded.modules.get(0);
+        CppBuildInputs fits = CppBuildInputs.pack(crowded, crowdedMain, script, search, host);
+        assertTrue("three proposed headers still fit alongside 124 headers and the source entry",
+                fits.digest.startsWith("inputs-v1:"));
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SCRIPT).exists());
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SEARCH_SCRIPT).exists());
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.HOST_SCRIPT).exists());
+
+        crowded.createHeader("h123.h");
+        assertEquals(125, crowded.headerFiles().length);
+        IOException limit = assertThrows(IOException.class,
+                () -> CppMemorySdk.installHeaders(crowded, script, search, host));
+        assertTrue(limit.getMessage().contains("129"));
+        assertEquals(125, crowded.headerFiles().length);
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SCRIPT).exists());
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.SEARCH_SCRIPT).exists());
+        assertFalse(new File(crowded.includeDir, CppMemorySdk.HOST_SCRIPT).exists());
+        File[] leftovers = crowded.includeDir.listFiles((dir, name) -> name.endsWith(".pending"));
+        assertNotNull(leftovers);
+        assertEquals(0, leftovers.length);
+    }
+
     @Test public void noChangesIfProposedHeaderWouldExceedEntryLimit() throws Exception {
         project.createHeader("ggui.h");
         project.createHeader("ggmemory.h");

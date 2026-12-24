@@ -1342,6 +1342,7 @@ public final class InjectionOverlay implements Application.ActivityLifecycleCall
             } else if (ticker != null) {
                 ticker.cancel(false);
                 ticker = null;
+                ModuleRuntime.revokeHostSearch();
                 for (Module module : modules) {
                     module.nextDue = Long.MAX_VALUE;
                     if (module.enabled && !module.state.startsWith("失败"))

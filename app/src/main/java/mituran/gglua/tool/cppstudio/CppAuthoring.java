@@ -22,12 +22,17 @@ final class CppAuthoring {
     static final int RECIPE_VERSION = 1;
     static final String BASE_OFFSET = "base_offset";
     static final String VALUE_SEARCH = "value_search";
+    static final String VALUE_SEARCH_V2 = "value_search_v2";
+    static final String UNKNOWN_SEARCH = "unknown_search";
+    static final String BYTE_PATTERN = "byte_pattern";
+    static final String PATTERN_GROUP = "pattern_group";
     static final String CONTROL = "control";
     static final String SYMBOL = "symbol";
     static final String POINTER_CHAIN = "pointer_chain";
 
     static final Set<String> RECIPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            BASE_OFFSET, VALUE_SEARCH, CONTROL, SYMBOL, POINTER_CHAIN)));
+            BASE_OFFSET, VALUE_SEARCH, VALUE_SEARCH_V2, UNKNOWN_SEARCH, BYTE_PATTERN, PATTERN_GROUP,
+            CONTROL, SYMBOL, POINTER_CHAIN)));
 
     static final int MAX_PARAMETER_BYTES = 64 * 1024;
     static final int MAX_DEPTH = 8;
@@ -35,6 +40,12 @@ final class CppAuthoring {
     static final int MAX_ARRAY_ITEMS = 64;
     static final int MAX_KEY_CHARS = 64;
     static final int MAX_STRING_CHARS = 4096;
+    // A valid byte pattern is up to 65536 bytes: hex/AOB text can be ~196608
+    // chars and JSON escaping can grow it a little. Only the byte_pattern
+    // recipe opts into these wider bounds; all other authoring stays at the
+    // original limits above.
+    static final int MAX_BYTE_PATTERN_TEXT_CHARS = 256 * 1024;
+    static final int MAX_BYTE_PATTERN_PARAMETER_BYTES = 1024 * 1024;
 
     final String kind;
     final String recipe;
@@ -63,7 +74,8 @@ final class CppAuthoring {
         if (recipeVersion < 1 || recipeVersion > 1000000)
             throw new IOException("配方版本无效");
         if (parameters == null) throw new IOException("配方参数缺失");
-        validateJson(parameters, 0);
+        validateJson(parameters, 0, BYTE_PATTERN.equals(recipe)
+                ? MAX_BYTE_PATTERN_TEXT_CHARS : MAX_STRING_CHARS);
         if (!generatedSha256.matches("[0-9a-f]{64}"))
             throw new IOException("生成源码摘要无效");
     }
@@ -74,7 +86,8 @@ final class CppAuthoring {
         if (recipe == null || !RECIPES.contains(recipe))
             throw new IOException("不支持的配方标识");
         if (parameters == null || source == null) throw new IOException("配方数据不完整");
-        parameters = boundedParameters(parameters);
+        parameters = BYTE_PATTERN.equals(recipe)
+                ? boundedBytePatternParameters(parameters) : boundedParameters(parameters);
         JSONObject value = new JSONObject();
         value.put("kind", KIND_RECIPE);
         value.put("recipe", recipe);
@@ -153,10 +166,14 @@ final class CppAuthoring {
     }
 
     private static void validateJson(Object value, int depth) throws Exception {
+        validateJson(value, depth, MAX_STRING_CHARS);
+    }
+
+    private static void validateJson(Object value, int depth, int maxStringChars) throws Exception {
         if (depth > MAX_DEPTH) throw new IOException("配方参数嵌套过深");
         if (value == null || value == JSONObject.NULL || value instanceof Boolean) return;
         if (value instanceof String) {
-            if (((String) value).length() > MAX_STRING_CHARS)
+            if (((String) value).length() > maxStringChars)
                 throw new IOException("配方参数字符串过长");
             return;
         }
@@ -178,14 +195,14 @@ final class CppAuthoring {
                     char c = key.charAt(i);
                     if (c < 32 || c == 127) throw new IOException("配方参数键包含控制字符");
                 }
-                validateJson(object.get(key), depth + 1);
+                validateJson(object.get(key), depth + 1, maxStringChars);
             }
             return;
         }
         if (value instanceof JSONArray) {
             JSONArray array = (JSONArray) value;
             if (array.length() > MAX_ARRAY_ITEMS) throw new IOException("配方参数数组过长");
-            for (int i = 0; i < array.length(); ++i) validateJson(array.get(i), depth + 1);
+            for (int i = 0; i < array.length(); ++i) validateJson(array.get(i), depth + 1, maxStringChars);
             return;
         }
         throw new IOException("配方参数包含不支持的值");
@@ -193,9 +210,20 @@ final class CppAuthoring {
 
     /** Validates before serialization; bounded by an independent UTF-8 byte limit. */
     static JSONObject boundedParameters(JSONObject parameters) throws Exception {
+        return boundedParameters(parameters, MAX_STRING_CHARS, MAX_PARAMETER_BYTES);
+    }
+
+    /** Allows one full 65536-byte hex/AOB pattern in the byte_pattern recipe only. */
+    static JSONObject boundedBytePatternParameters(JSONObject parameters) throws Exception {
+        return boundedParameters(parameters, MAX_BYTE_PATTERN_TEXT_CHARS,
+                MAX_BYTE_PATTERN_PARAMETER_BYTES);
+    }
+
+    private static JSONObject boundedParameters(JSONObject parameters, int maxStringChars,
+                                                int maxParameterBytes) throws Exception {
         if (parameters == null) throw new IOException("配方参数缺失");
-        validateJson(parameters, 0);
-        if (parameters.toString().getBytes(StandardCharsets.UTF_8).length > MAX_PARAMETER_BYTES)
+        validateJson(parameters, 0, maxStringChars);
+        if (parameters.toString().getBytes(StandardCharsets.UTF_8).length > maxParameterBytes)
             throw new IOException("配方参数过大");
         return new JSONObject(parameters.toString());
     }

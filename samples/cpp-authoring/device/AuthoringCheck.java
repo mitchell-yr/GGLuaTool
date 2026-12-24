@@ -60,6 +60,11 @@ public final class AuthoringCheck extends Instrumentation {
             verify(app, "recipe", log);
             verify(app, "value_search", log);
             verify(app, "value_neighbors", log);
+            verify(app, "memory_search", log);
+            verifyUnknownSearch(app, log);
+            verifyBytePattern(app, log);
+            verifyPatternGroup(app, log);
+            verifyQuickFacade(app, log);
             verify(app, "periodic_write", log);
             for (String name : new String[]{"symbol", "symbol_write", "symbol_offset", "symbol_missing",
                     "pointer_chain", "pointer_chain_write"}) verify(app, name, log);
@@ -98,6 +103,8 @@ public final class AuthoringCheck extends Instrumentation {
             return;
         }
         if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
+        if (sample.startsWith("memory_search") && !CppMemorySdk.installSearchHeader(app, project))
+            throw new IllegalStateException("expected new search SDK");
         if ("ui_preview".equals(sample)) {
             module = CppMemorySdk.addPreview(app, project, sample);
         } else if ("script_minimal".equals(sample)) {
@@ -112,6 +119,14 @@ public final class AuthoringCheck extends Instrumentation {
                 if (!generated.equals(CppProject.readText(golden).replace("\r\n", "\n")))
                     throw new IllegalStateException("search recipe differs from golden");
             }
+            module = project.addSourceModule(p.name, generated);
+        } else if (sample.startsWith("memory_search")) {
+            CppMemorySearchRecipe.Params p = new CppMemorySearchRecipe.Params();
+            String generated = CppMemorySearchRecipe.generate(p);
+            File golden = new File(root, "golden.cpp");
+            copy(app, "memory_search.cpp", golden);
+            if (!generated.equals(CppProject.readText(golden).replace("\r\n", "\n")))
+                throw new IllegalStateException("memory_search recipe differs from golden");
             module = project.addSourceModule(p.name, generated);
         } else if (sample.startsWith("symbol") || sample.startsWith("pointer_")) {
             CppAddressRecipe a = new CppAddressRecipe(sample.startsWith("pointer_"));
@@ -226,6 +241,251 @@ public final class AuthoringCheck extends Instrumentation {
                 .append(" ms SHA256 ").append(module.sha256).append('\n');
     }
 
+    /**
+     * M4 real-runtime smoke: establish an unknown baseline over the fixture's own
+     * writable mappings through the host worker, let the independently compiled
+     * search writer change T0, then refine by Changed and verify only that
+     * one candidate remains. The unknown recipe itself must never write memory.
+     */
+    private static void verifyUnknownSearch(Context app, StringBuilder log) throws Exception {
+        CppUnknownSearchRecipe.Params p = new CppUnknownSearchRecipe.Params();
+        p.name = "unknown_search";
+        p.maxHits = Integer.toString(CppUnknownSearchRecipe.HARD_MAX_HITS);
+        p.deadlineMs = "10000";
+        String generated = CppUnknownSearchRecipe.generate(p);
+        File root = Files.createTempDirectory(app.getCacheDir().toPath(), "unknown-search-check-").toFile();
+        CppProject project = CppProject.open(root);
+        CppMemorySdk.ensureHeader(app, project);
+        if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
+        if (!CppMemorySdk.installSearchHeader(app, project)) throw new IllegalStateException("expected search SDK");
+        if (!CppMemorySdk.installHostHeader(app, project)) throw new IllegalStateException("expected host SDK");
+        CppProject.Module module = project.modules.get(0);
+        Files.write(project.source(module).toPath(), generated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        CppBuildInputs input = CppBuildInputs.pack(project, module);
+        CppBuilder.Output result = CppBuilder.compile(app, input.zip, null);
+        File output = new File(project.dir, "compiled-unknown-search.so");
+        Files.write(output.toPath(), result.library);
+        String problem = CppElfVerifier.check(output);
+        if (problem != null) throw new IllegalStateException("unknown_search: " + problem);
+        project.built(module, output, input.digest);
+        log.append("unknown_search COMPILE OK ").append(result.library.length).append(" bytes ")
+                .append(result.totalMs).append(" ms\n");
+
+        File modifier = new File(app.getExternalFilesDir(null), "last-memory_search.so");
+        if (!modifier.isFile()) throw new IllegalStateException("previous independent writer module missing");
+        // The app's dlopen namespace can load cache files but not external-storage
+        // files; keep the already compiled independent writer inside that namespace.
+        File localModifier = new File(app.getCacheDir(), "unknown-search-independent-writer.so");
+        Files.copy(modifier.toPath(), localModifier.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        NativeFixture.reset();
+        String before = NativeFixture.snapshot();
+        try {
+            String first = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!"unknown baseline queued rc=0".equals(first))
+                throw new IllegalStateException("unknown baseline start: " + first);
+            Thread.sleep(4000);
+            String changed = RuntimeCheck.invoke(localModifier.getAbsolutePath(), "overlay-on");
+            if (!"candidate 1, updated 1121 -> 12648430 rc=0".equals(changed))
+                throw new IllegalStateException("independent fixture change: " + changed);
+            String after = NativeFixture.snapshot();
+            if (!before.replace("target=1121,", "target=12648430,").equals(after))
+                throw new IllegalStateException("unexpected fixture change: " + before + " => " + after);
+            String queued = null;
+            String last = null;
+            for (int attempt = 0; attempt < 80; ++attempt) {
+                last = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+                if (last.contains("unknown baseline Partial") || last.contains("unknown search Failed")
+                        || last.contains("unknown search Cancelled"))
+                    throw new IllegalStateException(last);
+                if (last.startsWith("unknown baseline complete: candidates ")
+                        && last.endsWith("; refineChange queued rc=0")) {
+                    queued = last;
+                    break;
+                }
+                Thread.sleep(100);
+            }
+            if (queued == null) throw new IllegalStateException("baseline never completed: " + last);
+            String finished = null;
+            for (int attempt = 0; attempt < 100; ++attempt) {
+                last = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+                if (last.startsWith("unknown search complete: generation 2, candidates 1;")) {
+                    finished = last;
+                    break;
+                }
+                if (last.contains("unknown baseline Partial") || last.contains("unknown search Failed")
+                        || last.contains("unknown search Cancelled"))
+                    throw new IllegalStateException(last);
+                Thread.sleep(100);
+            }
+            if (finished == null) throw new IllegalStateException("unknown refine never completed: " + last);
+            if (!after.equals(NativeFixture.snapshot()))
+                throw new IllegalStateException("unknown search mutated fixture: " + NativeFixture.snapshot());
+            log.append(queued).append('\n').append(finished).append('\n');
+            log.append("unknown_search real async worker/refine observed exactly one changed candidate; no write PASS\n");
+        } finally {
+            NativeFixture.reset();
+        }
+    }
+
+    /**
+     * M5 real-runtime smoke: author text is compiled to bytes/mask in Java, the
+     * generated module searches the fixture's own writable mapping through the
+     * public beginBytes path, and reports exactly one 16-byte target sequence.
+     */
+    private static void verifyBytePattern(Context app, StringBuilder log) throws Exception {
+        CppBytePatternRecipe.Params p = new CppBytePatternRecipe.Params();
+        p.name = "byte_pattern_probe";
+        p.pattern = "61 04 00 00 2B 02 00 00 4F 00 00 00 78 03 00 00";
+        String generated = CppBytePatternRecipe.generate(p);
+        File root = Files.createTempDirectory(app.getCacheDir().toPath(), "byte-pattern-check-").toFile();
+        CppProject project = CppProject.open(root);
+        CppMemorySdk.ensureHeader(app, project);
+        if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
+        if (!CppMemorySdk.installSearchHeader(app, project)) throw new IllegalStateException("expected search SDK");
+        CppProject.Module module = project.modules.get(0);
+        Files.write(project.source(module).toPath(), generated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        CppBuildInputs input = CppBuildInputs.pack(project, module);
+        CppBuilder.Output result = CppBuilder.compile(app, input.zip, null);
+        File output = new File(project.dir, "compiled-byte-pattern.so");
+        Files.write(output.toPath(), result.library);
+        String problem = CppElfVerifier.check(output);
+        if (problem != null) throw new IllegalStateException("byte_pattern: " + problem);
+        project.built(module, output, input.digest);
+        log.append("byte_pattern COMPILE OK ").append(result.library.length).append(" bytes ")
+                .append(result.totalMs).append(" ms\n");
+
+        NativeFixture.reset();
+        String before = NativeFixture.snapshot();
+        try {
+            String first = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!"byte pattern complete: candidates 1; report only, not written rc=0".equals(first))
+                throw new IllegalStateException("byte pattern first run: " + first);
+            String again = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!first.equals(again) || !before.equals(NativeFixture.snapshot()))
+                throw new IllegalStateException("byte pattern repeat/report-only mismatch: " + again
+                        + " " + NativeFixture.snapshot());
+            log.append(first).append('\n');
+            log.append("byte_pattern real beginBytes found the 16-byte fixture window; read-only PASS\n");
+        } finally {
+            NativeFixture.reset();
+        }
+    }
+
+    /**
+     * M5 typed group smoke on the fixture: five tokens of three widths and
+     * multiple comparisons become real std::variant initializers, compile with
+     * the public header, and reach beginPattern through the normal plugin path.
+     */
+    private static void verifyPatternGroup(Context app, StringBuilder log) throws Exception {
+        CppPatternGroupRecipe.Params p = new CppPatternGroupRecipe.Params();
+        p.name = "pattern_group_probe";
+        p.pattern = "0:U32 = 1121\n4:U16 = 555\n6:U16 = 0\n8:U32 in 79 79\n12:U32 = 888";
+        String generated = CppPatternGroupRecipe.generate(p);
+        File root = Files.createTempDirectory(app.getCacheDir().toPath(), "pattern-group-check-").toFile();
+        CppProject project = CppProject.open(root);
+        CppMemorySdk.ensureHeader(app, project);
+        if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
+        if (!CppMemorySdk.installSearchHeader(app, project)) throw new IllegalStateException("expected search SDK");
+        CppProject.Module module = project.modules.get(0);
+        Files.write(project.source(module).toPath(), generated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        CppBuildInputs input = CppBuildInputs.pack(project, module);
+        CppBuilder.Output result = CppBuilder.compile(app, input.zip, null);
+        File output = new File(project.dir, "compiled-pattern-group.so");
+        Files.write(output.toPath(), result.library);
+        String problem = CppElfVerifier.check(output);
+        if (problem != null) throw new IllegalStateException("pattern_group: " + problem);
+        project.built(module, output, input.digest);
+        log.append("pattern_group COMPILE OK ").append(result.library.length).append(" bytes ")
+                .append(result.totalMs).append(" ms\n");
+
+        NativeFixture.reset();
+        String before = NativeFixture.snapshot();
+        try {
+            String first = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!"pattern group complete: candidates 1; report only, not written rc=0".equals(first))
+                throw new IllegalStateException("pattern group first run: " + first);
+            String again = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!first.equals(again) || !before.equals(NativeFixture.snapshot()))
+                throw new IllegalStateException("pattern group repeat/report-only mismatch: " + again
+                        + " " + NativeFixture.snapshot());
+            log.append(first).append('\n');
+            log.append("pattern_group real beginPattern matched five typed tokens; read-only PASS\n");
+        } finally {
+            NativeFixture.reset();
+        }
+    }
+
+    /**
+     * Round 5 ergonomic layer smoke on the fixture: findGroup with typed token
+     * builders, then typed read/patch at +8 bytes through Found. The wrapper
+     * must require one complete group hit, stay inside the same writable
+     * region, verify the old field and read back the written value.
+     */
+    private static void verifyQuickFacade(Context app, StringBuilder log) throws Exception {
+        String generated = String.join("\n",
+                "#include \"ggsearch.h\"",
+                "#include <cstdint>",
+                "#include <string>",
+                "namespace gg = ggtool::script;",
+                "namespace gs = ggtool::search;",
+                "gg::Result run(gg::Context&) {",
+                "    GG_TRY(library, gg::Library::find(\"libvmpfixture.so\"));",
+                "    GG_TRY(single, gg::memory::findUnique<std::uint32_t>(library, 1121u));",
+                "    GG_TRY(singleValue, single.read<std::uint32_t>());",
+                "    if (singleValue != 1121u) return gg::fail(gg::Code::UnexpectedValue, \"findUnique readback\");",
+                "    gg::memory::Options options;",
+                "    GG_TRY(hit, gg::memory::findGroup<std::uint32_t>(library, {",
+                "        gg::memory::eq<std::uint32_t>(0, 1121u),",
+                "        gg::memory::eq<std::uint16_t>(4, static_cast<std::uint16_t>(555)),",
+                "        gg::memory::eq<std::uint32_t>(8, 79u)",
+                "    }, options));",
+                "    GG_TRY(oldValue, hit.read<std::uint32_t>(8));",
+                "    GG_TRY(changed, hit.patch<std::uint32_t>(8, oldValue, 777u));",
+                "    return gg::ok(\"quick group updated \" + std::to_string(changed.before)",
+                "            + \" -> \" + std::to_string(changed.after));",
+                "}",
+                "GG_MODULE(run)",
+                "");
+        File root = Files.createTempDirectory(app.getCacheDir().toPath(), "quick-facade-check-").toFile();
+        CppProject project = CppProject.open(root);
+        CppMemorySdk.ensureHeader(app, project);
+        if (!CppMemorySdk.installScriptHeader(app, project)) throw new IllegalStateException("expected new SDK");
+        if (!CppMemorySdk.installSearchHeader(app, project)) throw new IllegalStateException("expected search SDK");
+        CppProject.Module module = project.modules.get(0);
+        Files.write(project.source(module).toPath(), generated.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        CppBuildInputs input = CppBuildInputs.pack(project, module);
+        CppBuilder.Output result = CppBuilder.compile(app, input.zip, null);
+        File output = new File(project.dir, "compiled-quick-facade.so");
+        Files.write(output.toPath(), result.library);
+        String problem = CppElfVerifier.check(output);
+        if (problem != null) throw new IllegalStateException("quick_facade: " + problem);
+        project.built(module, output, input.digest);
+        log.append("quick_facade COMPILE OK ").append(result.library.length).append(" bytes ")
+                .append(result.totalMs).append(" ms\n");
+
+        NativeFixture.reset();
+        String before = NativeFixture.snapshot();
+        try {
+            String first = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!"quick group updated 79 -> 777 rc=0".equals(first)
+                    || NativeFixture.read(0) != 1121 || NativeFixture.read(1) != 555
+                    || NativeFixture.read(2) != 777 || NativeFixture.read(3) != 888
+                    || before.equals(NativeFixture.snapshot()))
+                throw new IllegalStateException("quick facade offset write: " + first
+                        + " " + NativeFixture.snapshot());
+            String after = NativeFixture.snapshot();
+            String again = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+            if (!again.endsWith("rc=21") || !after.equals(NativeFixture.snapshot()))
+                throw new IllegalStateException("quick facade repeat: " + again
+                        + " " + NativeFixture.snapshot());
+            log.append(first).append('\n');
+            log.append("quick_facade findGroup + read/patch(8) updated only T2, repeat rc=21, read-back PASS\n");
+        } finally {
+            NativeFixture.reset();
+        }
+        if (!before.equals(NativeFixture.snapshot())) throw new IllegalStateException("quick facade reset failed");
+    }
+
     private static void compile(Context app, String sample, CppProject project, CppProject.Module module,
                                 StringBuilder log) throws Exception {
         CppBuildInputs input = CppBuildInputs.pack(project, module);
@@ -252,6 +512,22 @@ public final class AuthoringCheck extends Instrumentation {
             verifyPeriodicWrite(output.getAbsolutePath(), log);
         } else if (sample.startsWith("symbol") || sample.startsWith("pointer_")) {
             verifyAddress(sample, output.getAbsolutePath(), log);
+        } else if (sample.startsWith("memory_search")) {
+            NativeFixture.reset();
+            String before = NativeFixture.snapshot();
+            try {
+                String first = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+                String after = NativeFixture.snapshot();
+                if (!"candidate 1, updated 1121 -> 12648430 rc=0".equals(first)
+                        || NativeFixture.read(0) != 0x00C0FFEE
+                        || !after.equals(before.replace("target=1121,", "target=12648430,")))
+                    throw new IllegalStateException(first + " " + after);
+                String again = RuntimeCheck.invoke(output.getAbsolutePath(), "overlay-on");
+                if (!again.endsWith("rc=21") || !after.equals(NativeFixture.snapshot()))
+                    throw new IllegalStateException(again + " " + NativeFixture.snapshot());
+            } finally { NativeFixture.reset(); }
+            if (!before.equals(NativeFixture.snapshot())) throw new IllegalStateException("reset failed");
+            log.append("memory_search complete unique U32 updates T0, repeat rc=21, reset PASS\n");
         } else if (sample.startsWith("value_")) {
             NativeFixture.reset();
             String before = NativeFixture.snapshot();

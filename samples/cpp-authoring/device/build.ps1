@@ -31,12 +31,15 @@ $symbols = & (Join-Path (Split-Path $clang -Parent) 'llvm-nm.exe') -D --defined-
 if ($LASTEXITCODE -ne 0 -or -not ($symbols -match '^0*3b00\s+D\s+ggs_vmp_target$')) {
     throw 'Fixture layout differs from the recipe sample. T3 must be at 0x3B0C.'
 }
-Copy-Item -LiteralPath "$main\assets\cpp_sdk\ggui.h","$main\assets\cpp_sdk\ggmemory.h","$main\assets\cpp_sdk\ggtool.h" -Destination "$assets\cpp_sdk"
+Copy-Item -LiteralPath "$main\assets\cpp_sdk\ggui.h","$main\assets\cpp_sdk\ggmemory.h","$main\assets\cpp_sdk\ggtool.h","$main\assets\cpp_sdk\ggsearch.h","$main\assets\cpp_sdk\gghost.h" -Destination "$assets\cpp_sdk"
 Copy-Item -LiteralPath "$main\assets\cpp_sdk\examples\ui_preview.cpp" -Destination "$assets\cpp_sdk\examples"
 Copy-Item -LiteralPath "$root\samples\cpp-script-tutorial\hello.cpp","$PSScriptRoot\..\tests\fixture.h" -Destination $assets
 Copy-Item -LiteralPath "$PSScriptRoot\self_process.cpp" -Destination $assets
 Copy-Item -LiteralPath "$PSScriptRoot\..\recipe\base_offset.cpp" -Destination "$assets\recipe.cpp"
 Copy-Item -LiteralPath "$PSScriptRoot\..\recipe\value_search.cpp" -Destination "$assets\value_search.cpp"
+foreach ($name in 'memory_search','memory_search_range','memory_search_float') {
+    Copy-Item -LiteralPath "$PSScriptRoot\..\recipe\$name.cpp" -Destination "$assets\$name.cpp"
+}
 foreach ($name in 'symbol','symbol_write','pointer_chain','pointer_chain_write') {
     Copy-Item -LiteralPath "$PSScriptRoot\..\recipe\$name.cpp" -Destination $assets
 }
@@ -63,9 +66,10 @@ Invoke-CheckBuild $clang @('-std=c++17','-O2','-Wall','-Wextra','-Werror','-fPIC
 $sources = @("$PSScriptRoot\AuthoringCheck.java", "$PSScriptRoot\RuntimeCheck.java", "$main\inject-bridge\java\com\ggtool\inject\ModuleRuntime.java", "$generated\ICompileCallback.java", "$generated\ICompilerService.java")
 $sources += (Get-ChildItem "$main\java\com\ggtool\clang" -Recurse -File -Filter '*.java').FullName
 $sources += "$fixture\app\src\main\java\com\ggtool\vmpfixture\NativeFixture.java"
-foreach ($name in 'CppAuthoring','CppProject','CppOverlaySettings','CppMemorySdk','CppBuildInputs','CppBuilder','CppElfVerifier','CppBaseOffsetRecipe','CppValueSearchRecipe','CppAddressRecipe','CppControlRecipe','CppRecipeFiles') {
+foreach ($name in 'CppAuthoring','CppProject','CppOverlaySettings','CppMemorySdk','CppBuildInputs','CppBuilder','CppElfVerifier','CppBaseOffsetRecipe','CppValueSearchRecipe','CppMemorySearchRecipe','CppUnknownSearchRecipe','CppBytePatternParser','CppBytePatternRecipe','CppPatternGroupRecipe','CppAddressRecipe','CppControlRecipe','CppRecipeFiles') {
     $sources += "$main\java\mituran\gglua\tool\cppstudio\$name.java"
 }
+$sources += "$main\java\mituran\gglua\tool\storage\SafeFileWriter.java"
 Invoke-CheckBuild "$jdk\javac.exe" (@('-encoding','UTF-8','-classpath',$android,'-d',$classes) + $sources)
 Invoke-CheckBuild "$jdk\jar.exe" @('cf',"$work\check.jar",'-C',$classes,'.')
 Invoke-CheckBuild "$bt\d8.bat" @('--min-api','29','--lib',$android,'--output',$dex,"$work\check.jar")

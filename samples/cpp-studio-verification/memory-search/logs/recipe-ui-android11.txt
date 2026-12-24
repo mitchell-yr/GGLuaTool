@@ -1,0 +1,22 @@
+INSTRUMENTATION_RESULT: stream=
+cancel PASS
+failed save, header rollback and retry PASS
+field correction, recreate, save without build PASS
+build PASS d427284e3e45bc13ac8af6bf1d3688524c2e3862272cf841003b4160e6eb89dd
+build PASS cc9fd36588a106daba209bff22352db85b44032a9ec8c240ef3bf572341429c0
+kNewValue 0x12345678u -> 0x12345679u PASS
+three entries, confirmed overwrite, stale SO PASS
+build PASS 217ebc558c168ecef35f8ba5760ecdfacaaa15d9421af9e2a9dd35a8bc37b3ff
+Dword, Qword, value_search_v2 validation, switch drafts, recreate and compile PASS
+build PASS 25478db6d484a7a447d1f868d9e3fbffb133f6e0b347aea23247db0bb83e1db9
+build PASS 54e07fd03b47bc0092c80b821db1dc27470cc9b1e5f327e75dec0ebae7304330
+symbol write, chain read, validation, restore, save and compile PASS
+build PASS ad691aa4143578d426b74c815b0dd9e46081bfe001789adb42a6e1fddf8172e1
+unknown_search draft, recreate, save and compile PASS
+build PASS fa0712b5f8394313f907108b558b2f456e8691d3adda5dd33a83cc067277ef60
+byte_pattern draft, wildcard counts, recreate, save and compile PASS
+build PASS 2edccbc2a642c37dafac2de6c7a98a0a50aa5e41aa8c587faa709399524ae4a5
+pattern_group typed draft, summary, recreate, save and compile PASS
+RECIPE UI PASS
+
+INSTRUMENTATION_CODE: -1
