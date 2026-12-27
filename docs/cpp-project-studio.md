@@ -306,55 +306,14 @@ Round 6 把公共 SDK 收敛为三个 header-only C++17 头，旧 `ggui.h` 与 `
 
 这是**当前目标进程内**的 API：以目标应用自己的 UID/SELinux 权限访问自己的内存，不需要 root，也不提供跨进程附加、ptrace 或 GameGuardian 功能。所有地址、偏移和候选仍需调用者核对版本与业务语义；搜索 Partial 不能当成唯一命中用于写入。
 
-工具页“内存修改模板”会补齐 `include/ggtool.h` 并加入两个可编辑、可编译的 C++17 单次模板：
+工具页“内存修改模板 → 载入模板”会先询问**脚本模式**或**专业模式**，每次只新增一个可编辑、可编译的 C++17 模块，并自动补齐缺失的 `include/ggtool.h` 和 `include/ggsearch.h`：
 
-1. **模板1 · 唯一整数搜索修改**（`search_refine_write.cpp`）：调用 `gg::memory::replaceUnique<std::uint32_t>`，完整唯一检查、旧值复核和写后读回由 SDK 统一完成。
-2. **模板2 · 基址偏移修改**（`base_offset_write.cpp`）：`gg::Library::find` + `library.address<u32>` + 期望旧值校验的 `patch`。
+* **脚本模式**使用 `gg::Result run(gg::Context&)` + `GG_MODULE(run)`，由 SDK 统一处理输入、返回值、错误阶段和输出截断。
+* **专业模式**保留手写 `int gg_user_entry(const std::string&, std::string&)`，在入口里自行处理输入有效性和返回码。
+* 两者共用 `memory_all_methods.cpp` 的完整操作总览，模块名分别为“脚本模式 · 内存操作总览”“专业模式 · 内存操作总览”。源码顶部 `kAction` 默认 `Catalog`，只输出方式目录、不访问内存；改成某个 `Action` 并重新编译后，一次只演示该方式。
+* 总览覆盖：基址 + 偏移 `patch`、`writeVerified`、导出符号 + 偏移、多层指针链、`replaceUnique`、`findUnique` 后偏移 `read/patch`、`findGroup` 后偏移 `patch`，以及低层 `Session` 的已知值/条件 refine、未知值/变化条件、混合类型 `Pattern`、字节掩码、GG 式 group 联合搜索，并示例 `page/view/snapshot` 和完整性检查。默认参数只面向自有 VMP 靶场；需要跨多次 `run` 的异步接口仍在 `gghost.h`，见 [内存搜索 API](cpp-memory-search-api.md)。
 
 更多字段和操作回归由内置示例与验收日志保存；源码编辑器“插入代码模板”改为 `gg::Input`、`gg::Library` / `Address` 的读写示例。
-
-## 可选模拟测试（M4A）
-
-工具页新增“模拟测试”卡片（徽标“不接触真实进程”）和“打开模拟页面（非真机结果）”按钮。
-模拟页面是独立的 `CppSimulationActivity`，不读取项目路径，也不调用项目文件、编译、注入或
-导出代码。页面顶部固定显示“模拟测试 · 不是真机执行结果”，结果卡带“仅模拟 · 非真机”
-徽标，底部再次说明没有编译、注入、加载 SO 或访问真实进程内存。
-
-* **测试对象**：悬浮窗受保护写入、基址 + 偏移写入、搜索 + 唯一写入。它们直接复用 M1
-  主机拒绝测试的 `golden/*.cpp` 评审逻辑和 `review::Library` 隔离测试替身；并非运行
-  用户刚编辑的源码。
-* **报文与快照**：UI 示例可选择按钮事件、tick（无事件快照）、旧式 `overlay-on` 或损坏
-  JSON；可编辑 `id`、`event`、`speed`，选择安全开关 `arm` 为开（`true`）、关（`false`）、
-  缺失或无效（`1`），也可取消“快照包含 speed 字段”。页面实时显示构造出的 `ggui=2`
-  报文，不发送给任何目标。
-* **故障或前置条件**：无故障、读取失败、写入被拒、恢复失败、写后读回失败、写后读回不一致、
-  旧值不符、邻值读取失败、扫描失败、无候选、多候选、候选截断。每种示例只显示其 M1 测试
-  覆盖的选项；故障只改本次调用新建的测试数据。
-* **结果**：显示模拟返回值 `rc`、输出文本、错误阶段（输入/参数/定位/读取/写入/验证/拒绝等）、
-  实际模拟报文、业务函数调用次数、读写校验次数，以及本次调用内测试数组的变化。
-  `restore`、`verify`、`mismatch` 等会显示“值可能已变”的模拟数据变化，不承诺回滚。
-* **实现与隔离**：`tools/build_cpp_simulation.ps1` 用 NDK 27.3 将重命名后的三个 golden
-  `evaluate`、JNI 桥和 `sim_engine.h` 编译为 `app/src/main/jniLibs/arm64-v8a/libggtool_sim.so`
-  （612,424 bytes，SHA-256 `8D08E49BE76027081387468CA575BAC844E365870BBB67507AD6FFDECAAB7622`）。
-  该库只在用户打开模拟页并点运行时通过 `System.loadLibrary("ggtool_sim")` 加载，不进入
-  `src/plugin.cpp` 编译包、注入运行器或源码/SO 导出 ZIP；其他 ABI 缺少该库时页面提示
-  不可用，其余编辑、编译、注入和导出流程不受影响。`CppSimulationTest` 另以静态检查确认
-  模拟源码不引用项目/构建/注入/导出类且模拟库不在 `assets/cpp_sdk`。
-
-M4A 验收：新增 6 项 JVM 测试后全量为 45 suites / 282 tests，0 失败 0 错误 0 跳过；
-`samples/cpp-authoring/check.ps1` 主机新增 `M4A simulation cases: PASS (46)`，并重新通过
-全部原主机、严格编译和 `aarch64-linux-android29` NDK 编译（30 个单元）。MI 8 上
-`CppSimulationDeviceTest` 通过（`OK (1 test)`，0.023 s），实际加载 arm64 模拟库并核对
-三种示例正常路径、参数/输入/拒绝、11 类故障和阶段映射。用手工操作在 MI 8 的模拟页实测：
-默认 `arm=true, speed=75` 点击按钮得到 `rc=0 成功 / applied 75 / 无（成功） /
-word[1]: 555 → 75`；将 `arm` 选为 `false` 后得到 `rc=50 失败 / refused: arm is OFF /
-用户动作拒绝（refused）`，调用 1 次、读写校验均为 0、数组无变化；选择“恢复失败 · 值可能已变”
-后得到 `rc=32 失败 / write: restore failed; value may have changed / 写入（write）`；
-模拟显示写入 1 次、校验 0 次、数组 `word[1]: 555 → 75`。截图、原始 dump、日志、哈希和边界见
-[`samples/cpp-studio-verification/m4a-simulation/README.md`](../samples/cpp-studio-verification/m4a-simulation/README.md)。
-模拟页控件路径由手工操作核对；MIUI 12 会拦截 instrumentation 从后台进程用
-`FLAG_ACTIVITY_CLEAR_TASK` 启动 Activity，因此设备自动化只覆盖原生库，不把未执行的 UI
-自动化写成通过。该功能只证明内置评审分支可预览，不替代真实编译与注入；首次使用者真人实测已按用户指示移出本期验收范围。
 
 ## 内置 C++ 教程
 
@@ -468,11 +427,6 @@ MI 8（`e848a359`，Android 10/API 29，arm64）上的验收覆盖了：
   源码、目标包、截图、原始日志和验证边界见
   `samples/cpp-studio-verification/g3-full-chain/README.md`。App 内“安装”按钮进入 MIUI
   小米帐号验证分支后未继续，最终用 `adb install` 安装同一个生成包。
-* M4A 模拟测试（2026-12-23）：工具页“模拟测试”独立页面支持三种 M1 评审示例的 UI 报文、
-  tick、快照和 11 类故障/前置条件；结果明确标记“模拟测试 / 非真机”并显示 `rc`、输出、错误阶段、
-  调用计数和模拟数组变化。主机 46 个模拟用例、JVM 45 suites / 282 tests、MI 8 设备 JNI
-  用例通过；独立 `libggtool_sim.so` 只随 `arm64-v8a` 打包，不进入编译/导出路径。
-  截图、日志与边界见 `samples/cpp-studio-verification/m4a-simulation/README.md`。
 * 证据见 `samples/cpp-studio-verification/`。目标 APK 原始 SHA-256：
   `7bb8dbb0917bd3c9c25e34035db690f280db7f70261a8a76df3ceae86c3c6cd1`。
 

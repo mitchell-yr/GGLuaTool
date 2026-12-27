@@ -74,13 +74,11 @@ def main() -> None:
 - 指针链只读及修改：`samples/cpp-authoring/recipe/pointer_chain.cpp`、`pointer_chain_write.cpp`
 - 脚本模式最小示例：`samples/cpp-authoring/script_minimal.cpp`
 - 正式后端示例：`samples/cpp-authoring/native/`
-- 唯一整数搜索修改内置模板：`app/src/main/assets/cpp_sdk/examples/search_refine_write.cpp`
-- 基址+偏移内置模板：`app/src/main/assets/cpp_sdk/examples/base_offset_write.cpp`
+- 内存操作总览内置模板：`app/src/main/assets/cpp_sdk/examples/memory_all_methods.cpp`
 - 教程配套源码与运行说明：`samples/cpp-script-tutorial/`
 - 模板真机验收记录：`samples/cpp-studio-verification/templates/README.md`
 - 快捷搜索和控件写入教程示例：`samples/cpp-script-tutorial/quick_memory.cpp`、`quick_group_memory.cpp`、`ui_memory_demo.cpp`
 - 悬浮窗 v2 验收记录：`samples/cpp-studio-verification/overlay-v2/README.md`
-- 可选模拟测试验收记录：`samples/cpp-studio-verification/m4a-simulation/README.md`
 - 统一脚本 SDK：`app/src/main/assets/cpp_sdk/ggtool.h`
 - 同步搜索 SDK：`app/src/main/assets/cpp_sdk/ggsearch.h`；宿主异步句柄：`app/src/main/assets/cpp_sdk/gghost.h`
 - 内存搜索完整语义：`docs/cpp-memory-search-api.md`

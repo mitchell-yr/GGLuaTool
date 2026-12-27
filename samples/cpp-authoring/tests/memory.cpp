@@ -30,6 +30,10 @@ public:
 
     bool findModule(const std::string& name, gg::detail::Module& result,
                     std::string& error) override {
+        if (name == "ambiguous") {
+            error = "module name is ambiguous: ambiguous";
+            return false;
+        }
         if (name != "fixture") {
             error = "module is not loaded: " + name;
             return false;
@@ -106,6 +110,8 @@ int main() {
     FakeBackend backend;
     auto missing = gg::Library::find(backend, "missing");
     assert(!missing && missing.error().code == gg::Code::NotFound);
+    auto ambiguous = gg::Library::find(backend, "ambiguous");
+    assert(!ambiguous && ambiguous.error().code == gg::Code::AmbiguousModule);
 
     auto library = open(backend);
     assert(library.name() == "fixture" && library.path() == "/fixture.so");
@@ -116,6 +122,14 @@ int main() {
     assert(target.raw() == library.base() + 12);
     assert(target.read().value() == 888);
     assert(!target.offset(std::numeric_limits<std::uintptr_t>::max()));
+
+    // Address handles retain the library state across a Library move.
+    auto movedSource = open(backend);
+    auto heldResult = movedSource.address<gg::u32>(0);
+    assert(heldResult);
+    auto held = std::move(heldResult).value();
+    auto movedLibrary = std::move(movedSource);
+    assert(held.read().value() == 1121 && movedLibrary.base() == held.raw());
 
     auto oldMismatch = target.patch(1, 900);
     assert(!oldMismatch && oldMismatch.error().code == gg::Code::UnexpectedValue);

@@ -107,6 +107,8 @@ const gg::search::SearchSummary summary = search.summary();
 
 `search.refine(condition)` 只在当前候选地址上重读并按新条件过滤。没有新候选，也不会全盘复扫。若候选不再映射/读失败，它被淘汰并计数，不会使其他候选失败；如果所有仍映射的候选都读取失败，返回 `AllRegionsFailed`，原会话保持。
 
+每轮 `refine` 复用会话的 `maxBytes` 和 `deadline` 作为本轮预算。预算耗尽时返回 `PartialSession`，原代次保持不变，调用者可以缩小候选集或提高预算后重新发起筛选。
+
 ### 5.4 未知值搜索和变化条件
 
 同步 API：`gg::search::Session::beginUnknown(space, type, alignment, limits, cancel)`；`refine(ChangeCondition)`：
@@ -152,7 +154,7 @@ return gg::ok("updated " + std::to_string(change.before)
 - `findUnique<T>(library, value [, options])`：只读搜索 `T == value`（T 是十种受支持数值类型之一）。只接受完整、唯一结果：不完整返回 `PartialSession`，零个 `NoCandidate`，多个 `Multiple`；不写内存。`Found<T>` 提供 `address()`（命中绝对地址）和 `value()`（匹配时的类型化值，值快照不随后续写入变化）。
 - `Found<T>::read<U>([byteOffset])`：在命中地址加非负字节偏移后读取 U，默认偏移0。`Found<T>::patch<U>(byteOffset, expected, next)`：在同一地址复核 expected、写入并读回；另有 `patch(expected, next)` 改命中字段自身。偏移和 `sizeof(U)` 必须完整落在命中的同一个可写 region，越界或地址溢出在访问前返回 `InvalidOffset`；不跨映射链式写入。
 - `replaceUnique<T>`：仅 8 种整数类型可实例化，等价于 `findUnique<T>` 后以实际旧值 `patch`；内部仍要求完整、唯一，并保留旧值复核和写后读回。默认写入工作台配方现在直接生成这一便捷调用（32 行，原来是 58 行），读/范围/浮点报告仍用底层完整接口。
-- `findGroup<T>(library, { token... } [, options])`：便捷联合搜索。类型化构造器有 `eq/ne/lt/le/gt/ge/inRange/outOfRange/bitEq/bitNotEq<T>(offset, ...)`，也可用通用 `token<T>(offset, compare, first [, second])`。token 按 byteOffset 自动排序，首 token 必须偏移0且类型为 T；其余顺序/不重叠/64 token/65536 span 仍由核心 `validatePattern` 检查。只接受完整且唯一的组窗口，返回首地址的 `Found<T>`；可继续 `read<U>/patch<U>` 访问同区偏移字段。多个候选或 Partial 不返回可写句柄。
+- `findGroup<T>(library, { token... } [, options])`：固定偏移的便捷联合搜索。类型化构造器有 `eq/ne/lt/le/gt/ge/inRange/outOfRange/bitEq/bitNotEq<T>(offset, ...)`，也可用通用 `token<T>(offset, compare, first [, second])`。token 按 byteOffset 自动排序，首 token 必须偏移0且类型为 T；其余顺序/不重叠/64 token/65536 span 仍由核心 `validatePattern` 检查。只接受完整且唯一的组窗口，返回首地址的 `Found<T>`；可继续 `read<U>/patch<U>` 访问同区偏移字段。多个候选或 Partial 不返回可写句柄。GG 的 `值;值:范围` 语法用 5.7 节的 `parseGroup` + `Session::beginGroup`。
 
 ```cpp
 gg::SearchOptions options;
@@ -166,6 +168,78 @@ GG_TRY(hit, gg::memory::findGroup<std::uint32_t>(library, {
 GG_TRY(old, hit.read<std::uint16_t>(16));            // hit.address() + 16
 GG_TRY(done, hit.patch<std::uint16_t>(16, old, 888)); // 复核旧值、写入、读回
 ```
+
+### 5.7 GG 式联合搜索（group search）
+
+`gg::search::parseGroup(text, defaultType = ValueType::U32)` 把 GameGuardian
+的联合搜索文本解析为强类型 `GroupPattern { groupSize, ordered,
+std::vector<GroupToken> }`，不访问内存。`Session::beginGroup(space, group
+[, alignment [, stride]] , limits, cancel)` 执行只读搜索；`GroupPattern`
+也可以直接构造（每个 `GroupToken` 有 `type/compare/first/second/any`）。
+语义和 GG 101.1 的 `firstGroupSearch/firstOrderedGroupSearch` 对齐：
+
+- **语法**：`值1;值2;...;值N[:组大小]` 无序；`值1;值2;...;值N::组大小`
+  有序（`::` 即按顺序）。2–64 个值；组大小 2–65536，省略为 512。
+- **组大小是地址跨度上界（左闭右开）**：任意两个命中值的起始地址之差必须
+  严格小于 `groupSize`。相邻 DWORD 的地址差是 4，因此 GG 101.1 要写
+  `80;120:5` 才能命中（`:4` 命中 0 个）；本实现按实测行为实现，而不是把组大小
+  当作字节窗口长度。字段本身不要求完整落在 `[min, min+groupSize)` 内。
+- **类型后缀**：`B→U8`、`W→U16`、`D→U32`、`Q→U64`、`F→F32`、`E→F64`；
+  无后缀和 `A` 使用 `defaultType`。`X`（GG 的 XOR 类型）不支持并返回
+  `InvalidQuery`。范围两端可以带类型后缀，但两端必须一致。
+- **每项谓词**：精确值；`a~b` 闭区间（含两端）；`a~~b` 区间外；
+  `0~~0` 是任意值通配（占一个槽位，取值仍按该项类型对齐）。整数支持
+  十进制、`0x`、`h`（普通十六进制值，`11223344h == 0x11223344`）和
+  `r`（字节反向写法，`44332211r == 0x11223344`）；浮点支持十进制、指数、
+  `0x` 十六进制位模式加 `h/r`。
+- **无序**：每个 token 必须由不同的命中地址满足（`80;80` 需要两个 80 值），
+  token 的顺序无关。**有序**：命中地址按 token 输入顺序严格递增，允许中间
+  夹杂其它值；`0~~0` 在两种模式都能用作任意槽位。
+- **命中集合**与 GG 一致：对每个满足的地址窗口，输出窗口内**所有**满足任一
+  token 的值地址（并集、按地址升序、去重），不是只返回窗口起点。`Hit.type /
+  Hit.value` 是该地址实际匹配到的 token 类型和值；同一地址被多个 token
+  匹配时只保留一条。
+- **对齐作用于每个命中值地址**：`Natural` 要求该值绝对地址按其自身类型宽度
+  对齐（与 GG 默认 DWORD 搜索只命中原生对齐地址一致）；`Byte` 任意字节；
+  `Stride` 要求地址能被 `stride` 整除。默认 `Natural`。`SearchSpace` 仍可
+  `includeReadOnly()` 等。
+- `summary/page/snapshot`、`Alignment`、限额、取消及 Partial 语义和其它
+  `Session` 相同；`HitLimit` 时恰好保留 `maxHits` 条，状态为 Partial 且
+  `moreMatches=Yes`。组搜索的命中可能是混合类型，所以该会话的 `refine(...)`
+  和带 type/value 过滤的 `view(...)` 返回 `InvalidQuery`；`page/snapshot`
+  和仅按地址过滤的 `view` 正常。搜索仍不写内存。
+
+```cpp
+GG_TRY(group, gg::search::parseGroup("1121D;555W::17",
+                                     gg::search::ValueType::U32));
+auto space = gg::search::SearchSpace::module(library);
+GG_TRY(search, gg::search::Session::beginGroup(std::move(space), group.value()));
+const auto summary = search.summary();
+GG_TRY(page, search.page(0, summary.currentCount));
+for (const auto& hit : page.value().hits) {
+    // hit.address 是参与本次联合命中的成员地址；hit.type / hit.value 是该处匹配值
+}
+```
+
+工作台已有的 `pattern_group`“值组模式”仍是固定 `byteOffset` 的强类型
+`Pattern` 语法；GG 文本解析由 C++ 模块运行时调用 `parseGroup` 完成，两者并存。
+异步 `gghost.h` 目前仍没有 group 入口。
+
+### 5.8 进程内搜索的自匹配防护（2026-12-26）
+
+`Session::start` 与 `Session::startGroup` 在 `__ANDROID__` 真机上把扫描缓冲放在选好
+`SearchSpace` 之后新建的 `mmap` 区，不再借用已被选中的 `libc_malloc` 堆内存。扫描
+期间 `Hit::value` 是不匹配占位符，真实值编码暂存在 `Hit::serial`；扫描结束、group
+排序后再恢复类型化 `value` 和连续 `serial`。`Session` 析构和 `clear()` 会清零自己的
+命中缓冲；生命周期更长的调用方（例如 GGLua 兼容运行时的 `candidates_` / `loaded_`）
+应在下一次全内存扫描前清零旧 `Hit` 存储。GGLua `gglua_runtime.h` 还会在解析 group
+后把 tokens 的地址区间从扫描空间中排除，因为 tokens 自己在进程堆里且包含查询明文。
+
+API 形状没有变化，正常返回的 `Hit.value`、页和快照与之前相同。该防护覆盖单值/未知
+值初扫和 group 初扫；字节/模式窗口扫描虽然也换用了新映射缓冲，但命中值仍是扫描中
+的立即数，未纳入本次真机验收。主机合成后端回归与 MI 8 真机结果见
+[`cpp-authoring/tests/gglua_runtime.cpp`](../samples/cpp-authoring/tests/gglua_runtime.cpp)
+和 [`device-results/README.md`](../samples/gglua-to-cpp/device-results/README.md)。
 
 ## 6. 取消、超时与错误
 

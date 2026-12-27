@@ -217,12 +217,6 @@
             android:theme="@style/Theme.悠然GG助手"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".cppstudio.CppSimulationActivity"
-            android:label="模拟测试"
-            android:theme="@style/Theme.悠然GG助手"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
-        <activity
             android:name=".cppstudio.CppSourceEditorActivity"
             android:label="C++ 源码"
             android:theme="@style/Theme.悠然GG助手"

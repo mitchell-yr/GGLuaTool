@@ -14,10 +14,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <initializer_list>
@@ -26,13 +28,17 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #ifdef __ANDROID__
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 #endif
 
@@ -127,6 +133,7 @@ inline constexpr std::size_t kScanChunkBytes = 64 * 1024;
 inline constexpr std::size_t kMaxPageSize = 65536;
 inline constexpr std::size_t kMaxPatternTokens = 64;
 inline constexpr std::size_t kMaxPatternBytes = 65536;
+inline constexpr std::uint32_t kDefaultGroupSize = 512;
 
 struct SearchSpec : SearchOptions {
     ValueType type = ValueType::U32;
@@ -157,6 +164,14 @@ struct Hit {
     std::uint32_t regionId = 0;
     std::uint64_t serial = 0;
 };
+
+namespace detail {
+inline void wipeHitVector(std::vector<Hit>& hits) noexcept {
+    if (!hits.empty()) std::memset(static_cast<void*>(hits.data()), 0, hits.capacity() * sizeof(Hit));
+    hits.clear();
+}
+
+}  // namespace detail
 
 struct ViewFilter {
     std::optional<std::uintptr_t> addressMin;
@@ -195,6 +210,27 @@ struct Pattern {
 struct BytePattern {
     std::vector<std::uint8_t> bytes;
     std::vector<std::uint8_t> mask;
+};
+
+/**
+ * One typed value condition of a GG-style group search (union search).
+ *
+ * groupSize is exclusive: all matched value start addresses must differ by
+ * less than groupSize.  any=true matches every value of `type`; it is the
+ * "0~~0" wildcard supported by GG in (especially ordered) group searches.
+ */
+struct GroupToken {
+    ValueType type = ValueType::U32;
+    Compare compare = Compare::Eq;
+    Value first{};
+    std::optional<Value> second;
+    bool any = false;
+};
+
+struct GroupPattern {
+    std::uint32_t groupSize = kDefaultGroupSize;
+    bool ordered = false;
+    std::vector<GroupToken> tokens;
 };
 
 class CancellationToken {
@@ -266,6 +302,56 @@ inline Value decodeValue(ValueType type, const unsigned char* bytes) {
         case ValueType::F64: return Value(loadLittleEndian<double>(bytes));
     }
     return Value(std::int8_t(0));
+}
+
+// During a scan, hit values are kept obfuscated in Hit::serial.  A hit buffer
+// is itself process memory: storing plaintext values there lets a long search
+// find its own result pages again (especially with GG group searches).  The
+// session restores the typed values after scanning, before it publishes hits.
+inline constexpr std::uint64_t kScanValueMask = 0xa55a5ac33cc36969ull;
+
+template<class T>
+inline std::uint64_t scalarBits(T value) {
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(T));
+    return bits;
+}
+
+inline std::uint64_t scanValueBits(ValueType type, const Value& value) {
+    switch (type) {
+        case ValueType::I8: return scalarBits(std::get<std::int8_t>(value));
+        case ValueType::U8: return scalarBits(std::get<std::uint8_t>(value));
+        case ValueType::I16: return scalarBits(std::get<std::int16_t>(value));
+        case ValueType::U16: return scalarBits(std::get<std::uint16_t>(value));
+        case ValueType::I32: return scalarBits(std::get<std::int32_t>(value));
+        case ValueType::U32: return scalarBits(std::get<std::uint32_t>(value));
+        case ValueType::I64: return scalarBits(std::get<std::int64_t>(value));
+        case ValueType::U64: return std::get<std::uint64_t>(value);
+        case ValueType::F32: return scalarBits(std::get<float>(value));
+        case ValueType::F64: return scalarBits(std::get<double>(value));
+    }
+    return 0;
+}
+
+inline Value scanValueFromBits(ValueType type, std::uint64_t bits) {
+    unsigned char bytes[8] = {};
+    for (std::size_t i = 0; i < typeSize(type); ++i)
+        bytes[i] = static_cast<unsigned char>((bits >> (8 * i)) & 0xffu);
+    return decodeValue(type, bytes);
+}
+
+// A deliberately non-matching placeholder while the scan is in progress.
+// The real value is restored from Hit::serial after scanning has finished.
+inline Value placeholderHitValue() {
+    return Value(std::uint64_t(0x7ff8deadbeefcafeull));
+}
+
+inline void restoreScanValues(std::vector<Hit>& hits) {
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        Hit& hit = hits[index];
+        hit.value = scanValueFromBits(hit.type, hit.serial ^ kScanValueMask);
+        hit.serial = index;
+    }
 }
 
 inline bool validType(ValueType type) {
@@ -463,6 +549,460 @@ inline bool validatePattern(const Pattern& pattern) {
     return true;
 }
 
+inline bool validateGroup(const GroupPattern& group) {
+    if (group.groupSize < 2 || group.groupSize > kMaxPatternBytes) return false;
+    if (group.tokens.size() < 2 || group.tokens.size() > kMaxPatternTokens) return false;
+    for (const GroupToken& token : group.tokens) {
+        if (!validType(token.type)) return false;
+        if (token.any) continue;
+        if (!validateKnown(token.type,
+                Condition{token.compare, token.first, token.second})) return false;
+    }
+    return true;
+}
+
+inline std::string_view trimGroupText(std::string_view value) {
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front())))
+        value.remove_prefix(1);
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back())))
+        value.remove_suffix(1);
+    return value;
+}
+
+inline int groupHexDigit(char value) {
+    if (value >= '0' && value <= '9') return value - '0';
+    if (value >= 'a' && value <= 'f') return value - 'a' + 10;
+    if (value >= 'A' && value <= 'F') return value - 'A' + 10;
+    return -1;
+}
+
+inline bool parseGroupUnsigned(std::string_view digits, unsigned base,
+                               unsigned __int128& parsed) {
+    parsed = 0;
+    if (digits.empty()) return false;
+    const unsigned __int128 limit = ~static_cast<unsigned __int128>(0);
+    for (char value : digits) {
+        const int digit = groupHexDigit(value);
+        if (digit < 0 || static_cast<unsigned>(digit) >= base) return false;
+        if (parsed > (limit - static_cast<unsigned>(digit)) / base) return false;
+        parsed = parsed * base + static_cast<unsigned>(digit);
+    }
+    return true;
+}
+
+inline bool groupTypeForLetter(char value, ValueType fallback, ValueType& type) {
+    switch (std::toupper(static_cast<unsigned char>(value))) {
+        case 'B': type = ValueType::U8; return true;
+        case 'W': type = ValueType::U16; return true;
+        case 'D': type = ValueType::U32; return true;
+        case 'Q': type = ValueType::U64; return true;
+        case 'F': type = ValueType::F32; return true;
+        case 'E': type = ValueType::F64; return true;
+        case 'A': type = fallback; return true;
+        default: return false;
+    }
+}
+
+inline bool isGroupTypeLetter(char value) {
+    switch (std::toupper(static_cast<unsigned char>(value))) {
+        case 'B': case 'W': case 'D': case 'Q': case 'F': case 'E':
+        case 'X': case 'A':
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Split an optional GG type suffix (B/W/D/Q/F/E/A) from a literal and then
+ * the optional hex notation suffix (h/r).  "0x..." is a plain hex integer and
+ * never owns a type suffix.
+ */
+inline bool splitGroupLiteral(std::string_view text, ValueType fallback,
+                              std::string_view& number, ValueType& type,
+                              bool& explicitType, std::string& error) {
+    number = text;
+    type = fallback;
+    explicitType = false;
+    if (number.empty()) {
+        error = "empty group value";
+        return false;
+    }
+    const bool prefixed = number.size() > 1 && number[0] == '0'
+            && (number[1] == 'x' || number[1] == 'X');
+    if (!prefixed && isGroupTypeLetter(number.back())) {
+        const char suffix = number.back();
+        if (suffix == 'X' || suffix == 'x') {
+            error = "GG XOR value type is not available in C++ group search";
+            return false;
+        }
+        if (!groupTypeForLetter(suffix, fallback, type)) {
+            error = "unknown GG group value type suffix";
+            return false;
+        }
+        explicitType = suffix != 'A' && suffix != 'a';
+        number.remove_suffix(1);
+    }
+    if (number.empty()) {
+        error = "group value is missing before its type suffix";
+        return false;
+    }
+    return true;
+}
+
+inline Value groupIntegerValue(ValueType type, unsigned __int128 bits) {
+    switch (type) {
+        case ValueType::I8: return Value(static_cast<std::int8_t>(static_cast<std::uint8_t>(bits)));
+        case ValueType::U8: return Value(static_cast<std::uint8_t>(bits));
+        case ValueType::I16: return Value(static_cast<std::int16_t>(static_cast<std::uint16_t>(bits)));
+        case ValueType::U16: return Value(static_cast<std::uint16_t>(bits));
+        case ValueType::I32: return Value(static_cast<std::int32_t>(static_cast<std::uint32_t>(bits)));
+        case ValueType::U32: return Value(static_cast<std::uint32_t>(bits));
+        case ValueType::I64: return Value(static_cast<std::int64_t>(static_cast<std::uint64_t>(bits)));
+        case ValueType::U64: return Value(static_cast<std::uint64_t>(bits));
+        case ValueType::F32: case ValueType::F64: break;
+    }
+    return Value(static_cast<std::int8_t>(0));
+}
+
+inline bool groupValueIsZero(const Value& value) {
+    return std::visit([](const auto& item) -> bool {
+        using T = typename std::decay<decltype(item)>::type;
+        if constexpr (std::is_arithmetic<T>::value) return item == T(0);
+        return false;
+    }, value);
+}
+
+/** Parse B/W/Q/D integer literals (GG's usual signed/unsigned bit range). */
+inline bool parseGroupInteger(std::string_view number, ValueType type, Value& value,
+                              std::string& error) {
+    std::string_view digits = trimGroupText(number);
+    bool negative = false;
+    if (!digits.empty() && (digits.front() == '+' || digits.front() == '-')) {
+        negative = digits.front() == '-';
+        digits.remove_prefix(1);
+    }
+    if (digits.empty()) {
+        error = "empty integer literal";
+        return false;
+    }
+    bool hex = false;
+    bool reverseBytes = false;
+    if (digits.size() > 1 && (digits.back() == 'h' || digits.back() == 'H')) {
+        hex = true;
+        digits.remove_suffix(1);
+    } else if (digits.size() > 1 && (digits.back() == 'r' || digits.back() == 'R')) {
+        hex = true;
+        reverseBytes = true;
+        digits.remove_suffix(1);
+    } else if (digits.size() > 2 && digits[0] == '0'
+            && (digits[1] == 'x' || digits[1] == 'X')) {
+        hex = true;
+        digits.remove_prefix(2);
+    }
+    if (digits.empty()) {
+        error = "integer literal has no digits";
+        return false;
+    }
+    const unsigned bits = static_cast<unsigned>(typeSize(type)) * 8u;
+    if (bits != 8u && bits != 16u && bits != 32u && bits != 64u) {
+        error = "integer literal used with a floating-point group type";
+        return false;
+    }
+    const unsigned __int128 modulus = static_cast<unsigned __int128>(1) << bits;
+    const unsigned __int128 mask = modulus - 1;
+    unsigned __int128 parsed = 0;
+    if (reverseBytes) {
+        if (!hex || negative || (digits.size() & 1u) != 0) {
+            error = "GG r-hex needs an even number of hex digits without a sign";
+            return false;
+        }
+        for (std::size_t index = 0; index < digits.size(); index += 2) {
+            const int high = groupHexDigit(digits[index]);
+            const int low = groupHexDigit(digits[index + 1]);
+            if (high < 0 || low < 0) {
+                error = "invalid hex digit in r-hex literal";
+                return false;
+            }
+            parsed |= static_cast<unsigned __int128>(high * 16 + low) << (8 * (index / 2));
+            if (parsed > mask) {
+                error = "hex literal is wider than the selected group value type";
+                return false;
+            }
+        }
+    } else if (!parseGroupUnsigned(digits, hex ? 16u : 10u, parsed)) {
+        error = "invalid group integer literal";
+        return false;
+    }
+    if (negative) {
+        const unsigned __int128 widthLimit = static_cast<unsigned __int128>(1) << (bits - 1);
+        if (parsed > widthLimit) {
+            error = "negative group literal is outside the selected type width";
+            return false;
+        }
+        parsed = (modulus - parsed) & mask;
+    } else if (parsed > mask) {
+        error = "group literal is outside the selected type width";
+        return false;
+    }
+    value = groupIntegerValue(type, parsed & mask);
+    return true;
+}
+
+/** Parse F (float) and E (double) literals, including GG's h/r bit-pattern form. */
+inline bool parseGroupFloating(std::string_view number, ValueType type, Value& value,
+                               std::string& error) {
+    std::string text(trimGroupText(number));
+    if (text.empty()) {
+        error = "empty floating-point literal";
+        return false;
+    }
+    bool hexBits = false;
+    bool reverseBytes = false;
+    if (text.size() > 1 && (text.back() == 'h' || text.back() == 'H')) {
+        hexBits = true;
+        text.pop_back();
+    } else if (text.size() > 1 && (text.back() == 'r' || text.back() == 'R')) {
+        hexBits = true;
+        reverseBytes = true;
+        text.pop_back();
+    }
+    if (hexBits) {
+        unsigned __int128 parsed = 0;
+        if (!parseGroupUnsigned(text, 16u, parsed)) {
+            error = "invalid floating-point hex bit pattern";
+            return false;
+        }
+        const unsigned bits = type == ValueType::F32 ? 32u : 64u;
+        if (reverseBytes) {
+            unsigned __int128 reversed = 0;
+            for (unsigned index = 0; index < bits / 8u; ++index) {
+                const unsigned shift = (bits / 8u - 1u - index) * 8u;
+                reversed |= ((parsed >> shift) & 0xffu) << (index * 8u);
+            }
+            parsed = reversed;
+        }
+        if (type == ValueType::F32) {
+            if (parsed > 0xffffffffu) {
+                error = "float hex literal is wider than 32 bits";
+                return false;
+            }
+            const std::uint32_t bitsValue = static_cast<std::uint32_t>(parsed);
+            float result = 0.0f;
+            std::memcpy(&result, &bitsValue, sizeof(result));
+            value = Value(result);
+        } else {
+            const std::uint64_t bitsValue = static_cast<std::uint64_t>(parsed);
+            double result = 0.0;
+            std::memcpy(&result, &bitsValue, sizeof(result));
+            value = Value(result);
+        }
+        return true;
+    }
+    errno = 0;
+    char* end = nullptr;
+    if (type == ValueType::F32) {
+        const float parsed = std::strtof(text.c_str(), &end);
+        if (end != text.c_str() + text.size() || errno == ERANGE) {
+            error = "invalid float literal";
+            return false;
+        }
+        value = Value(parsed);
+    } else {
+        const double parsed = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() + text.size() || errno == ERANGE) {
+            error = "invalid double literal";
+            return false;
+        }
+        value = Value(parsed);
+    }
+    return true;
+}
+
+inline bool parseGroupLiteral(std::string_view number, ValueType type, Value& value,
+                              std::string& error) {
+    if (type == ValueType::F32 || type == ValueType::F64)
+        return parseGroupFloating(number, type, value, error);
+    return parseGroupInteger(number, type, value, error);
+}
+
+inline bool parseGroupTextToken(std::string_view piece, ValueType defaultType,
+                                GroupToken& token, std::string& error) {
+    std::string_view left = piece;
+    std::string_view right;
+    bool range = false;
+    bool outside = false;
+    const std::size_t doubleTilde = piece.find("~~");
+    if (doubleTilde != std::string_view::npos) {
+        if (piece.find("~~", doubleTilde + 2) != std::string_view::npos) {
+            error = "group value has more than one '~~' range operator";
+            return false;
+        }
+        left = trimGroupText(piece.substr(0, doubleTilde));
+        right = trimGroupText(piece.substr(doubleTilde + 2));
+        range = true;
+        outside = true;
+    } else {
+        const std::size_t tilde = piece.find('~');
+        if (tilde != std::string_view::npos) {
+            if (piece.find('~', tilde + 1) != std::string_view::npos) {
+                error = "group value has more than one '~' range operator";
+                return false;
+            }
+            left = trimGroupText(piece.substr(0, tilde));
+            right = trimGroupText(piece.substr(tilde + 1));
+            range = true;
+        }
+    }
+    if (left.empty() || (range && right.empty())) {
+        error = "range literal is missing one of its bounds";
+        return false;
+    }
+
+    std::string_view leftNumber;
+    std::string_view rightNumber;
+    ValueType leftType = defaultType;
+    ValueType rightType = defaultType;
+    bool leftExplicit = false;
+    bool rightExplicit = false;
+    if (!splitGroupLiteral(left, defaultType, leftNumber, leftType, leftExplicit, error))
+        return false;
+    if (range) {
+        if (!splitGroupLiteral(right, defaultType, rightNumber, rightType, rightExplicit, error))
+            return false;
+        if (leftExplicit && rightExplicit && leftType != rightType) {
+            error = "range bounds use different GG value types";
+            return false;
+        }
+    }
+    const ValueType type = leftExplicit ? leftType
+            : rightExplicit ? rightType : defaultType;
+    Value first{};
+    Value second{};
+    if (!parseGroupLiteral(leftNumber, type, first, error)) return false;
+    if (range && !parseGroupLiteral(rightNumber, type, second, error)) return false;
+
+    Compare compare = range ? (outside ? Compare::OutOfRange : Compare::InRange)
+                            : Compare::Eq;
+    Condition condition;
+    condition.compare = compare;
+    condition.first = first;
+    if (range) condition.second = second;
+    if (range) {
+        if (!validateKnown(type, condition)) {
+            if (!condition.second.has_value()) {
+                error = "range literal is missing one of its bounds";
+                return false;
+            }
+            Value swapped = condition.first;
+            condition.first = *condition.second;
+            condition.second = swapped;
+            if (!validateKnown(type, condition)) {
+                error = "range bounds are invalid for the selected GG value type";
+                return false;
+            }
+        }
+    } else if (!validateKnown(type, condition)) {
+        error = "group value is invalid for its GG value type";
+        return false;
+    }
+    token = GroupToken{};
+    token.type = type;
+    token.compare = condition.compare;
+    token.first = condition.first;
+    token.second = condition.second;
+    token.any = outside && groupValueIsZero(condition.first)
+            && groupValueIsZero(*condition.second);
+    return true;
+}
+
+/**
+ * Parse the GG "group search" text form:
+ *   value1;value2;...;valueN[:size]     unordered
+ *   value1;value2;...;valueN::size      ordered
+ * Values may use B/W/D/Q/F/E suffixes, ~ inclusive ranges, ~~ excluded ranges
+ * and the GG "0~~0" any-value wildcard.  A group has 2..64 values and its size
+ * is in 2..65536 (default 512).  All matched start addresses must differ by
+ * less than size, matching GameGuardian 101.1's group-search behaviour.
+ */
+inline ResultValue<GroupPattern> parseGroupText(std::string_view text, ValueType defaultType) {
+    if (!validType(defaultType))
+        return makeError(Code::InvalidQuery, "group default type is invalid");
+    const std::string_view input = trimGroupText(text);
+    if (input.empty()) return makeError(Code::InvalidQuery, "empty GG group search text");
+
+    bool ordered = false;
+    std::string_view body;
+    std::string_view sizeText;
+    const std::size_t orderedColon = input.find("::");
+    if (orderedColon != std::string_view::npos) {
+        ordered = true;
+        body = trimGroupText(input.substr(0, orderedColon));
+        sizeText = trimGroupText(input.substr(orderedColon + 2));
+        if (body.find("::") != std::string_view::npos || sizeText.find("::") != std::string_view::npos)
+            return makeError(Code::InvalidQuery, "GG group text has more than one '::'");
+        if (sizeText.find(':') != std::string_view::npos)
+            return makeError(Code::InvalidQuery, "GG ordered group size contains ':'");
+    } else {
+        const std::size_t colon = input.find(':');
+        if (colon != std::string_view::npos) {
+            body = trimGroupText(input.substr(0, colon));
+            sizeText = trimGroupText(input.substr(colon + 1));
+            if (sizeText.find(':') != std::string_view::npos)
+                return makeError(Code::InvalidQuery, "GG group text has more than one ':'");
+        } else {
+            body = input;
+        }
+    }
+
+    std::uint32_t groupSize = kDefaultGroupSize;
+    if (!sizeText.empty()) {
+        std::string_view sizeDigits = sizeText;
+        unsigned base = 10;
+        if (sizeDigits.size() > 2 && sizeDigits[0] == '0'
+                && (sizeDigits[1] == 'x' || sizeDigits[1] == 'X')) {
+            base = 16;
+            sizeDigits.remove_prefix(2);
+        }
+        unsigned __int128 parsedSize = 0;
+        if (!parseGroupUnsigned(sizeDigits, base, parsedSize)
+                || parsedSize < 2 || parsedSize > kMaxPatternBytes) {
+            return makeError(Code::InvalidQuery, "GG group size must be an integer in [2, 65536]");
+        }
+        groupSize = static_cast<std::uint32_t>(parsedSize);
+    }
+
+    std::vector<std::string_view> pieces;
+    std::size_t begin = 0;
+    while (true) {
+        const std::size_t next = body.find(';', begin);
+        pieces.push_back(trimGroupText(body.substr(begin,
+                next == std::string_view::npos ? std::string_view::npos : next - begin)));
+        if (next == std::string_view::npos) break;
+        begin = next + 1;
+    }
+    while (!pieces.empty() && pieces.back().empty()) pieces.pop_back();
+    if (pieces.size() < 2)
+        return makeError(Code::InvalidQuery, "GG group search needs at least two values");
+    if (pieces.size() > kMaxPatternTokens)
+        return makeError(Code::InvalidQuery, "GG group search supports at most 64 values");
+
+    GroupPattern pattern;
+    pattern.groupSize = groupSize;
+    pattern.ordered = ordered;
+    pattern.tokens.reserve(pieces.size());
+    for (std::string_view piece : pieces) {
+        if (piece.empty()) return makeError(Code::InvalidQuery, "GG group search has an empty value");
+        GroupToken token;
+        std::string error;
+        if (!parseGroupTextToken(piece, defaultType, token, error))
+            return makeError(Code::InvalidQuery, "invalid GG group value: " + error);
+        pattern.tokens.push_back(std::move(token));
+    }
+    if (!validateGroup(pattern)) return makeError(Code::InvalidQuery, "invalid GG group pattern");
+    return pattern;
+}
+
 inline bool validateBytePattern(const BytePattern& pattern) {
     return !pattern.bytes.empty() && pattern.bytes.size() <= kMaxPatternBytes
         && pattern.mask.size() == pattern.bytes.size();
@@ -574,6 +1114,47 @@ inline bool parseMaps(std::istream& input, std::vector<Region>& regions,
 struct ReadResult {
     std::size_t bytes = 0;
     int error = 0;
+};
+
+// Search chunk storage must not live in an already-selected heap range: the
+// buffer contains a copy of scanned bytes and would otherwise match itself on
+// a process-wide search.  On Android allocate it as a fresh mapping after the
+// caller selected SearchSpace; a map snapshot taken for that search does not
+// contain the new mapping.  Small host tests keep using the vector.
+class ScanBuffer {
+    std::size_t size_ = 0;
+    std::vector<unsigned char> fallback_;
+#ifdef __ANDROID__
+    unsigned char* mapped_ = nullptr;
+    std::size_t mappedBytes_ = 0;
+#endif
+public:
+    explicit ScanBuffer(std::size_t size) : size_(size) {
+#ifdef __ANDROID__
+        void* p = ::mmap(nullptr, size, PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (p != MAP_FAILED) {
+            mapped_ = static_cast<unsigned char*>(p);
+            mappedBytes_ = size;
+            return;
+        }
+#endif
+        fallback_.resize(size);
+    }
+    ScanBuffer(const ScanBuffer&) = delete;
+    ScanBuffer& operator=(const ScanBuffer&) = delete;
+    ~ScanBuffer() {
+#ifdef __ANDROID__
+        if (mapped_ != nullptr) ::munmap(mapped_, mappedBytes_);
+#endif
+    }
+    unsigned char* data() {
+#ifdef __ANDROID__
+        if (mapped_ != nullptr) return mapped_;
+#endif
+        return fallback_.data();
+    }
+    std::size_t size() const { return size_; }
 };
 
 class Backend {
@@ -884,12 +1465,27 @@ inline Limits normalizeLimits(const Limits& input, Error& error) {
     return output;
 }
 
-inline void validateAlignment(const SearchSpec& spec, Error& error) {
-    if (spec.alignment == Alignment::Stride && spec.stride == 0)
-        error = makeError(Code::InvalidQuery, "stride is zero");
+inline bool validAlignment(Alignment alignment) {
+    return static_cast<unsigned>(alignment) <= static_cast<unsigned>(Alignment::Stride);
 }
 
 } // namespace detail
+
+/**
+ * Parse GG-style group search text into a typed GroupPattern.
+ *
+ * Examples: "80;120:8", "80;120::8", "1121D;555W:17",
+ * "10~25;20~30::12", "7;0~~0;2::12", "44332211r;88776655r:8".
+ * `defaultType` is the GG search-dialog type used by values without a
+ * B/W/D/Q/F/E suffix (and by the A/Auto suffix).
+ *
+ * The returned pattern is consumed by Session::beginGroup().  The parser
+ * itself performs no memory access.
+ */
+inline ResultValue<GroupPattern> parseGroup(std::string_view text,
+                                            ValueType defaultType = ValueType::U32) {
+    return detail::parseGroupText(text, defaultType);
+}
 
 namespace detail { struct SessionFactory; }
 
@@ -899,9 +1495,11 @@ class Session {
     std::uint64_t startedAt_ = 0;
     std::vector<Hit> hits_;
     std::vector<Region> regions_;
+    Limits limits_{};
     SearchSummary summary_{};
     bool closed_ = true;
     bool partialOrigin_ = false;
+    bool group_ = false;
 
     Session(detail::Backend& backend, ValueType type, std::uint64_t startedAt);
     static ResultValue<Session> start(detail::Backend& backend, SearchSpace space,
@@ -919,6 +1517,10 @@ class Session {
                                            std::uint32_t stride,
                                            const Limits& limits,
                                            const CancellationToken& cancellation);
+    static ResultValue<Session> startGroup(detail::Backend& backend, SearchSpace space,
+                                           const GroupPattern& group, Alignment alignment,
+                                           std::uint32_t stride, const Limits& limits,
+                                           const CancellationToken& cancellation);
     template<class Matcher>
     static ResultValue<Session> scanWindows(detail::Backend& backend, SearchSpace space,
                                             ValueType hitType, Alignment alignment,
@@ -932,7 +1534,7 @@ public:
     Session& operator=(const Session&) = delete;
     Session(Session&&) noexcept = default;
     Session& operator=(Session&&) noexcept = default;
-    ~Session() = default;
+    ~Session() noexcept { detail::wipeHitVector(hits_); }
 
     static ResultValue<Session> begin(SearchSpace space, const SearchSpec& spec,
                                       const CancellationToken& cancellation = CancellationToken());
@@ -952,6 +1554,21 @@ public:
                                            const Limits& limits = Limits{},
                                            const CancellationToken& cancellation = CancellationToken());
     static ResultValue<Session> beginBytes(SearchSpace space, const BytePattern& pattern,
+                                           Alignment alignment, std::uint32_t stride,
+                                           const Limits& limits = Limits{},
+                                           const CancellationToken& cancellation = CancellationToken());
+    /**
+     * GG-style group search.  Each Hit is an address whose value participates
+     * in a matching group window; Hit.type/Hit.value describe the value at
+     * that address.  Alignment applies to every matched value address:
+     * Natural uses that value's own type width, Byte accepts every byte and
+     * Stride accepts addresses divisible by `stride`.
+     */
+    static ResultValue<Session> beginGroup(SearchSpace space, const GroupPattern& group,
+                                           Alignment alignment = Alignment::Natural,
+                                           const Limits& limits = Limits{},
+                                           const CancellationToken& cancellation = CancellationToken());
+    static ResultValue<Session> beginGroup(SearchSpace space, const GroupPattern& group,
                                            Alignment alignment, std::uint32_t stride,
                                            const Limits& limits = Limits{},
                                            const CancellationToken& cancellation = CancellationToken());
@@ -996,8 +1613,11 @@ inline ResultValue<Session> Session::start(detail::Backend& backend, SearchSpace
         return makeError(Code::ReaderUnavailable,
                     readinessError.empty() ? "safe block reader is unavailable" : readinessError);
     if (!validType(type)) return makeError(Code::InvalidQuery, "invalid value type");
+    if (!validAlignment(alignment)) return makeError(Code::InvalidQuery, "unknown alignment");
     if (alignment == Alignment::Stride && stride == 0)
         return makeError(Code::InvalidQuery, "stride is zero");
+    if (unknown && alignment == Alignment::Stride)
+        return makeError(Code::InvalidQuery, "unknown-value search does not accept Stride alignment");
     if (spec && !unknown) {
         if (!validateKnown(type, spec->condition))
             return makeError(Code::InvalidQuery, "condition is incompatible with the value type or bounds");
@@ -1027,12 +1647,13 @@ inline ResultValue<Session> Session::start(detail::Backend& backend, SearchSpace
 
     Session result(backend, type, started);
     result.regions_ = selected;
+    result.limits_ = effective;
     result.closed_ = false;
     result.summary_.regionsSelected = selected.size();
     result.summary_.generation = 1;
 
     const std::size_t width = typeSize(type);
-    std::vector<unsigned char> buffer(kScanChunkBytes + width + 1);
+    ScanBuffer buffer(kScanChunkBytes + width + 1);
     bool stopAll = false;
     bool hitLimit = false;
     bool cancelled = false;
@@ -1087,9 +1708,11 @@ inline ResultValue<Session> Session::start(detail::Backend& backend, SearchSpace
                     Hit hit;
                     hit.address = cursor + offset;
                     hit.type = type;
-                    hit.value = decoded;
+                    // No plaintext search value in the heap-resident result
+                    // while the process-wide scan is still in progress.
+                    hit.value = placeholderHitValue();
                     hit.regionId = region.id;
-                    hit.serial = result.hits_.size();
+                    hit.serial = scanValueBits(type, decoded) ^ kScanValueMask;
                     result.hits_.push_back(std::move(hit));
                 }
             }
@@ -1106,6 +1729,7 @@ inline ResultValue<Session> Session::start(detail::Backend& backend, SearchSpace
         if (regionComplete) ++scannedRegions;
     }
 
+    restoreScanValues(result.hits_);
     result.summary_.regionsScanned = scannedRegions;
     result.summary_.regionsSkipped = selected.size() - std::min(selected.size(), scannedRegions);
     result.summary_.bytesRead = bytesRead;
@@ -1139,6 +1763,7 @@ inline ResultValue<Session> Session::scanWindows(
                         readinessError.empty() ? "safe block reader is unavailable" : readinessError);
     if (!validType(hitType) || windowBytes == 0 || naturalWidth == 0)
         return makeError(Code::InvalidQuery, "invalid search window");
+    if (!validAlignment(alignment)) return makeError(Code::InvalidQuery, "unknown alignment");
     if (alignment == Alignment::Stride && stride == 0)
         return makeError(Code::InvalidQuery, "stride is zero");
     const auto selected = space.regions();
@@ -1164,11 +1789,12 @@ inline ResultValue<Session> Session::scanWindows(
             ? std::numeric_limits<std::uint64_t>::max() : deadline + budgetMicros;
     Session result(backend, hitType, started);
     result.regions_ = selected;
+    result.limits_ = effective;
     result.closed_ = false;
     result.summary_.regionsSelected = selected.size();
     result.summary_.generation = 1;
 
-    std::vector<unsigned char> buffer(kScanChunkBytes + windowBytes + 1);
+    ScanBuffer buffer(kScanChunkBytes + windowBytes + 1);
     bool stopAll = false, hitLimit = false, cancelledFlag = false, timedOut = false, byteLimit = false;
     std::size_t readErrors = 0, scannedRegions = 0;
     std::uint64_t bytesRead = 0;
@@ -1290,6 +1916,270 @@ inline ResultValue<Session> Session::startBytes(
     });
 }
 
+inline ResultValue<Session> Session::startGroup(
+        detail::Backend& backend, SearchSpace space, const GroupPattern& group,
+        Alignment alignment, std::uint32_t stride, const Limits& limits,
+        const CancellationToken& cancellation) {
+    using namespace detail;
+    std::string readinessError;
+    if (!backend.ready(readinessError))
+        return makeError(Code::ReaderUnavailable,
+                    readinessError.empty() ? "safe block reader is unavailable" : readinessError);
+    if (!validateGroup(group))
+        return makeError(Code::InvalidQuery, "invalid GG group pattern");
+    if (!validAlignment(alignment))
+        return makeError(Code::InvalidQuery, "unknown alignment");
+    if (alignment == Alignment::Stride && stride == 0)
+        return makeError(Code::InvalidQuery, "stride is zero");
+    const auto selected = space.regions();
+    if (selected.empty()) return makeError(Code::InvalidScope, "search space is empty");
+    for (const Region& region : selected) {
+        if (!isReadable(region) || region.end <= region.start)
+            return makeError(Code::InvalidScope, "search space contains an unreadable region");
+    }
+    Error limitError;
+    const Limits effective = normalizeLimits(limits, limitError);
+    if (!limitError.message.empty()) return limitError;
+    std::vector<Region> maps;
+    std::string mapError;
+    if (!backend.snapshot(maps, mapError))
+        return makeError(Code::SearchIoFailed, mapError.empty() ? "cannot read memory maps" : mapError);
+    if (!spaceStillReadable(space, maps))
+        return makeError(Code::InvalidScope,
+                "selected region is no longer readable or its identity changed");
+
+    const std::uint64_t started = backend.nowMicros();
+    const std::uint64_t budgetMicros =
+            static_cast<std::uint64_t>(effective.deadline.count()) * 1000ull;
+    const std::uint64_t deadline = budgetMicros > std::numeric_limits<std::uint64_t>::max() - started
+            ? std::numeric_limits<std::uint64_t>::max() : started + budgetMicros;
+    Session result(backend, group.tokens.front().type, started);
+    result.regions_ = selected;
+    result.limits_ = effective;
+    result.closed_ = false;
+    result.group_ = true;
+    result.summary_.regionsSelected = selected.size();
+    result.summary_.generation = 1;
+
+    const std::size_t tokenCount = group.tokens.size();
+    const std::size_t windowSize = group.groupSize;
+    const std::uintptr_t tokenBegin =
+            reinterpret_cast<std::uintptr_t>(group.tokens.data());
+    const std::uintptr_t tokenEnd =
+            tokenBegin + group.tokens.size() * sizeof(GroupToken);
+    ScanBuffer buffer(kScanChunkBytes + windowSize + 1);
+    std::unordered_set<std::uintptr_t> seen;
+    bool stopAll = false;
+    bool hitLimit = false;
+    bool cancelledFlag = false;
+    bool timedOut = false;
+    bool byteLimit = false;
+    std::size_t readErrors = 0;
+    std::size_t scannedRegions = 0;
+    std::uint64_t bytesRead = 0;
+
+    for (const Region& region : selected) {
+        if (stopAll) break;
+        if (cancellation.cancelled()) { cancelledFlag = true; break; }
+        if (backend.nowMicros() >= deadline) { timedOut = true; break; }
+        std::uintptr_t cursor = region.start;
+        bool regionComplete = true;
+        while (cursor < region.end) {
+            if (cancellation.cancelled()) {
+                cancelledFlag = true; stopAll = true; regionComplete = false; break;
+            }
+            if (backend.nowMicros() >= deadline) {
+                timedOut = true; stopAll = true; regionComplete = false; break;
+            }
+            const std::size_t remaining = static_cast<std::size_t>(region.end - cursor);
+            const std::size_t coreLength = std::min<std::size_t>(kScanChunkBytes, remaining);
+            const std::size_t wanted = std::min<std::size_t>(
+                    remaining, coreLength + windowSize - 1);
+            const std::uint64_t remainingBudget = effective.maxBytes > bytesRead
+                    ? effective.maxBytes - bytesRead : 0;
+            if (remainingBudget == 0) {
+                byteLimit = true; stopAll = true; regionComplete = false; break;
+            }
+            const std::size_t request = static_cast<std::size_t>(
+                    std::min<std::uint64_t>(wanted, remainingBudget));
+            const ReadResult read = backend.read(cursor, buffer.data(), request);
+            const std::size_t got = std::min(read.bytes, request);
+            bytesRead += got;
+
+            // For every token, collect the aligned start offsets whose value
+            // satisfies that token.  Gaps between token offsets are free and
+            // the same address may qualify for more than one token.
+            std::vector<std::vector<std::size_t>> occurrences(tokenCount);
+            for (std::size_t index = 0; index < tokenCount; ++index) {
+                const GroupToken& token = group.tokens[index];
+                const std::size_t width = typeSize(token.type);
+                if (got < width) continue;
+                const std::size_t step = alignment == Alignment::Natural ? width
+                        : alignment == Alignment::Stride ? static_cast<std::size_t>(stride) : 1u;
+                const std::uintptr_t remainder = cursor % step;
+                const std::size_t first = remainder == 0 ? 0
+                        : static_cast<std::size_t>(step - remainder);
+                if (first >= got) continue;
+                for (std::size_t offset = first; offset + width <= got; offset += step) {
+                    if (token.any) {
+                        occurrences[index].push_back(offset);
+                        continue;
+                    }
+                    const Value decoded = decodeValue(token.type, buffer.data() + offset);
+                    if (evaluateKnown(token.type, decoded,
+                            Condition{token.compare, token.first, token.second}))
+                        occurrences[index].push_back(offset);
+                }
+            }
+
+            // Any aligned occurrence can be the first address of a matching
+            // window [anchor, anchor + groupSize).  Window starts that are not
+            // occurrences cannot contain a complete group that an earlier
+            // occurrence-anchored window would not also contain.
+            const std::size_t anchorLimit = std::min<std::size_t>(coreLength, got);
+            std::vector<unsigned char> anchorMask(anchorLimit, 0);
+            for (const auto& list : occurrences) {
+                for (std::size_t offset : list) {
+                    if (offset >= anchorLimit) break;
+                    anchorMask[offset] = 1;
+                }
+            }
+
+            bool chunkStopped = false;
+            std::size_t anchorProbe = 0;
+            for (std::size_t anchor = 0; anchor < anchorLimit; ++anchor) {
+                if (!anchorMask[anchor]) continue;
+                ++anchorProbe;
+                if ((anchorProbe & 0xffu) == 0) {
+                    if (cancellation.cancelled()) {
+                        cancelledFlag = true; stopAll = true; regionComplete = false;
+                        chunkStopped = true; break;
+                    }
+                    if (backend.nowMicros() >= deadline) {
+                        timedOut = true; stopAll = true; regionComplete = false;
+                        chunkStopped = true; break;
+                    }
+                }
+                const std::size_t windowEnd = std::min<std::size_t>(
+                        got, anchor + windowSize);
+                bool matched = false;
+                if (group.ordered) {
+                    std::size_t previous = anchor;
+                    matched = true;
+                    for (std::size_t index = 0; index < tokenCount; ++index) {
+                        const auto& list = occurrences[index];
+                        auto it = std::lower_bound(list.begin(), list.end(), previous);
+                        if (it == list.end() || *it >= windowEnd) {
+                            matched = false;
+                            break;
+                        }
+                        previous = *it + 1;
+                    }
+                } else {
+                    // Distinct addresses are required for duplicate values
+                    // ("80;80" must find two separate DWORDs).  Kuhn's
+                    // augmenting-path matching keeps that exact.
+                    std::unordered_map<std::size_t, std::size_t> owner;
+                    std::unordered_set<std::size_t> visited;
+                    auto augment = [&](auto&& self, std::size_t index) -> bool {
+                        const auto& list = occurrences[index];
+                        auto it = std::lower_bound(list.begin(), list.end(), anchor);
+                        for (; it != list.end() && *it < windowEnd; ++it) {
+                            const std::size_t position = *it;
+                            if (!visited.insert(position).second) continue;
+                            const auto existing = owner.find(position);
+                            if (existing == owner.end()) {
+                                owner[position] = index;
+                                return true;
+                            }
+                            if (self(self, existing->second)) {
+                                owner[position] = index;
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
+                    matched = true;
+                    for (std::size_t index = 0; index < tokenCount; ++index) {
+                        visited.clear();
+                        if (!augment(augment, index)) {
+                            matched = false;
+                            break;
+                        }
+                    }
+                }
+                if (!matched) continue;
+
+                // GameGuardian-style results: every token-matching value in
+                // every matching window is reported (not just the window
+                // start), once per address, in ascending address order.
+                for (std::size_t index = 0; index < tokenCount && !hitLimit; ++index) {
+                    const auto& list = occurrences[index];
+                    auto it = std::lower_bound(list.begin(), list.end(), anchor);
+                    for (; it != list.end() && *it < windowEnd; ++it) {
+                        const std::size_t offset = *it;
+                        const std::uintptr_t address = cursor + offset;
+                        // Parsed group tokens live on this process's heap and
+                        // hold the search values.  Never let a result point at
+                        // the parser's own storage while we are still scanning.
+                        if (address >= tokenBegin && address < tokenEnd) continue;
+                        if (!seen.insert(address).second) continue;
+                        if (result.hits_.size() >= effective.maxHits) {
+                            hitLimit = true; stopAll = true;
+                            regionComplete = false; chunkStopped = true;
+                            break;
+                        }
+                        Hit hit;
+                        hit.address = address;
+                        hit.type = group.tokens[index].type;
+                        hit.value = placeholderHitValue();
+                        hit.regionId = region.id;
+                        hit.serial = scanValueBits(hit.type, decodeValue(hit.type, buffer.data() + offset))
+                                ^ kScanValueMask;
+                        result.hits_.push_back(std::move(hit));
+                    }
+                }
+                if (hitLimit) break;
+            }
+            if (chunkStopped || hitLimit) break;
+            if (got < request || read.error != 0) {
+                ++readErrors;
+                regionComplete = false;
+                break;
+            }
+            cursor += coreLength;
+            if (request < wanted) {
+                byteLimit = true; stopAll = true; regionComplete = false; break;
+            }
+        }
+        if (regionComplete) ++scannedRegions;
+    }
+
+    std::sort(result.hits_.begin(), result.hits_.end(),
+            [](const Hit& left, const Hit& right) { return left.address < right.address; });
+    restoreScanValues(result.hits_);
+    result.summary_.regionsScanned = scannedRegions;
+    result.summary_.regionsSkipped =
+            selected.size() - std::min(selected.size(), scannedRegions);
+    result.summary_.bytesRead = bytesRead;
+    result.summary_.readErrors = readErrors;
+    result.summary_.currentCount = result.hits_.size();
+    result.summary_.elapsedMicros = backend.nowMicros() - started;
+    if (hitLimit) result.summary_.moreMatches = MoreMatches::Yes;
+    if (hitLimit || byteLimit || timedOut || cancelledFlag || readErrors > 0
+            || scannedRegions != selected.size()) {
+        result.summary_.completeness = Completeness::Partial;
+        result.partialOrigin_ = true;
+        if (hitLimit) result.summary_.stopReason = StopReason::HitLimit;
+        else if (cancelledFlag) result.summary_.stopReason = StopReason::Cancelled;
+        else if (timedOut) result.summary_.stopReason = StopReason::Deadline;
+        else if (byteLimit) result.summary_.stopReason = StopReason::ByteLimit;
+        else result.summary_.stopReason = StopReason::ReadError;
+        if (!hitLimit) result.summary_.moreMatches = MoreMatches::Unknown;
+    }
+    return result;
+}
+
 inline ResultValue<Session> Session::begin(SearchSpace space, const SearchSpec& spec,
                                            const CancellationToken& cancellation) {
 #ifdef __ANDROID__
@@ -1362,9 +2252,34 @@ inline ResultValue<Session> Session::beginBytes(SearchSpace space, const BytePat
 #endif
 }
 
+inline ResultValue<Session> Session::beginGroup(SearchSpace space, const GroupPattern& group,
+                                               Alignment alignment, const Limits& limits,
+                                               const CancellationToken& cancellation) {
+#ifdef __ANDROID__
+    return startGroup(detail::defaultBackend(), std::move(space), group, alignment,
+                      1, limits, cancellation);
+#else
+    (void)space; (void)group; (void)alignment; (void)limits; (void)cancellation;
+    return makeError(Code::ReaderUnavailable, "safe Android reader is unavailable on this target");
+#endif
+}
+
+inline ResultValue<Session> Session::beginGroup(SearchSpace space, const GroupPattern& group,
+                                               Alignment alignment, std::uint32_t stride,
+                                               const Limits& limits,
+                                               const CancellationToken& cancellation) {
+#ifdef __ANDROID__
+    return startGroup(detail::defaultBackend(), std::move(space), group, alignment,
+                      stride, limits, cancellation);
+#else
+    (void)space; (void)group; (void)alignment; (void)stride; (void)limits; (void)cancellation;
+    return makeError(Code::ReaderUnavailable, "safe Android reader is unavailable on this target");
+#endif
+}
+
 inline void Session::clear() noexcept {
     closed_ = true;
-    hits_.clear();
+    detail::wipeHitVector(hits_);
     hits_.shrink_to_fit();
     regions_.clear();
     regions_.shrink_to_fit();
@@ -1376,6 +2291,8 @@ inline ResultValue<SearchSummary> Session::refine(const Condition& condition,
                                                   const CancellationToken& cancellation) {
     using namespace detail;
     if (closed_ || !backend_) return makeError(Code::SessionClosed, "search session is closed");
+    if (group_)
+        return makeError(Code::InvalidQuery, "refine is not available for a GG group search session");
     if (!validateKnown(type_, condition))
         return makeError(Code::InvalidQuery, "condition is incompatible with the value type or bounds");
     if (summary_.completeness == Completeness::Partial && policy != RefinePolicy::AllowPartialReadOnly)
@@ -1391,8 +2308,16 @@ inline ResultValue<SearchSummary> Session::refine(const Condition& condition,
     const std::size_t width = detail::typeSize(type_);
     std::size_t removedUnreadable = 0, removedMismatch = 0, readErrors = 0, readAttempts = 0, readSuccess = 0;
     std::uint64_t bytesReadRound = 0;
+    const std::uint64_t refineStarted = backend_->nowMicros();
+    const std::uint64_t refineBudgetMicros = static_cast<std::uint64_t>(limits_.deadline.count()) * 1000ull;
+    const std::uint64_t refineDeadline = refineBudgetMicros > std::numeric_limits<std::uint64_t>::max() - refineStarted
+            ? std::numeric_limits<std::uint64_t>::max() : refineStarted + refineBudgetMicros;
     for (const Hit& old : hits_) {
         if (cancellation.cancelled()) return makeError(Code::SearchCancelled, "search was cancelled");
+        if (backend_->nowMicros() >= refineDeadline)
+            return makeError(Code::PartialSession, "refine exceeded its deadline budget");
+        if (bytesReadRound > limits_.maxBytes || limits_.maxBytes - bytesReadRound < width)
+            return makeError(Code::PartialSession, "refine exceeded its byte budget");
         const Region* recorded = nullptr;
         for (const Region& region : regions_) if (region.id == old.regionId) { recorded = &region; break; }
         if (!recorded || old.address < recorded->start
@@ -1408,7 +2333,7 @@ inline ResultValue<SearchSummary> Session::refine(const Condition& condition,
         unsigned char bytes[8] = {};
         ++readAttempts;
         const detail::ReadResult read = backend_->read(old.address, bytes, width);
-        bytesReadRound += read.bytes;
+        bytesReadRound += std::min<std::size_t>(read.bytes, width);
         if (read.bytes != width || read.error != 0) {
             ++readErrors; ++removedUnreadable;
             continue;
@@ -1447,6 +2372,8 @@ inline ResultValue<SearchSummary> Session::refine(const ChangeCondition& conditi
                                                   const CancellationToken& cancellation) {
     using namespace detail;
     if (closed_ || !backend_) return makeError(Code::SessionClosed, "search session is closed");
+    if (group_)
+        return makeError(Code::InvalidQuery, "refine is not available for a GG group search session");
     if (!validateChange(type_, condition))
         return makeError(Code::InvalidQuery, "change condition is incompatible with the value type or bounds");
     if (summary_.completeness == Completeness::Partial && policy != RefinePolicy::AllowPartialReadOnly)
@@ -1462,8 +2389,16 @@ inline ResultValue<SearchSummary> Session::refine(const ChangeCondition& conditi
     const std::size_t width = detail::typeSize(type_);
     std::size_t removedUnreadable = 0, removedMismatch = 0, readErrors = 0, readAttempts = 0, readSuccess = 0;
     std::uint64_t bytesReadRound = 0;
+    const std::uint64_t refineStarted = backend_->nowMicros();
+    const std::uint64_t refineBudgetMicros = static_cast<std::uint64_t>(limits_.deadline.count()) * 1000ull;
+    const std::uint64_t refineDeadline = refineBudgetMicros > std::numeric_limits<std::uint64_t>::max() - refineStarted
+            ? std::numeric_limits<std::uint64_t>::max() : refineStarted + refineBudgetMicros;
     for (const Hit& old : hits_) {
         if (cancellation.cancelled()) return makeError(Code::SearchCancelled, "search was cancelled");
+        if (backend_->nowMicros() >= refineDeadline)
+            return makeError(Code::PartialSession, "refine exceeded its deadline budget");
+        if (bytesReadRound > limits_.maxBytes || limits_.maxBytes - bytesReadRound < width)
+            return makeError(Code::PartialSession, "refine exceeded its byte budget");
         const Region* recorded = nullptr;
         for (const Region& region : regions_) if (region.id == old.regionId) { recorded = &region; break; }
         if (!recorded || old.address < recorded->start
@@ -1479,7 +2414,7 @@ inline ResultValue<SearchSummary> Session::refine(const ChangeCondition& conditi
         unsigned char bytes[8] = {};
         ++readAttempts;
         const detail::ReadResult read = backend_->read(old.address, bytes, width);
-        bytesReadRound += read.bytes;
+        bytesReadRound += std::min<std::size_t>(read.bytes, width);
         if (read.bytes != width || read.error != 0) {
             ++readErrors; ++removedUnreadable;
             continue;
@@ -1531,6 +2466,9 @@ inline ResultValue<Page> Session::view(const ViewFilter& filter, std::size_t off
                                        std::size_t count) const {
     if (closed_) return makeError(Code::SessionClosed, "search session is closed");
     if (count > kMaxPageSize) return makeError(Code::InvalidQuery, "page size exceeds hard limit");
+    if (group_ && (filter.type.has_value() || filter.valueMin.has_value()))
+        return makeError(Code::InvalidQuery,
+                "type/value view filters are not available for a GG group search session");
     if (filter.type.has_value() && *filter.type != type_)
         return makeError(Code::InvalidQuery, "view type does not match the session type");
     if (filter.addressMin && filter.addressMax && *filter.addressMax < *filter.addressMin)
@@ -1584,8 +2522,8 @@ struct SessionFactory {
                                       bool unknown, const CancellationToken& cancellation) {
         const ValueType type = spec.type;
         return Session::start(backend, std::move(space), unknown ? nullptr : &spec, type,
-                              unknown ? Alignment::Natural : spec.alignment,
-                              unknown ? 1 : spec.stride, limits, unknown, cancellation);
+                              spec.alignment, unknown ? 1 : spec.stride,
+                              limits, unknown, cancellation);
     }
     static ResultValue<Session> pattern(Backend& backend, SearchSpace space,
                                         const Pattern& pattern, Alignment alignment,
@@ -1599,6 +2537,12 @@ struct SessionFactory {
                                       std::uint32_t stride,
                                       const Limits& limits, const CancellationToken& cancellation) {
         return Session::startBytes(backend, std::move(space), pattern, alignment, stride, limits, cancellation);
+    }
+    static ResultValue<Session> group(Backend& backend, SearchSpace space,
+                                      const GroupPattern& group, Alignment alignment,
+                                      std::uint32_t stride,
+                                      const Limits& limits, const CancellationToken& cancellation) {
+        return Session::startGroup(backend, std::move(space), group, alignment, stride, limits, cancellation);
     }
 };
 
@@ -1645,6 +2589,20 @@ inline ResultValue<Session> beginBytesWithBackend(SearchSpace space, const ByteP
                                                   const Limits& limits, Backend& backend,
                                                   const CancellationToken& cancellation = CancellationToken()) {
     return SessionFactory::bytes(backend, std::move(space), pattern, alignment, stride, limits, cancellation);
+}
+
+inline ResultValue<Session> beginGroupWithBackend(SearchSpace space, const GroupPattern& group,
+                                                  Alignment alignment, const Limits& limits,
+                                                  Backend& backend,
+                                                  const CancellationToken& cancellation = CancellationToken()) {
+    return SessionFactory::group(backend, std::move(space), group, alignment, 1, limits, cancellation);
+}
+
+inline ResultValue<Session> beginGroupWithBackend(SearchSpace space, const GroupPattern& group,
+                                                  Alignment alignment, std::uint32_t stride,
+                                                  const Limits& limits, Backend& backend,
+                                                  const CancellationToken& cancellation = CancellationToken()) {
+    return SessionFactory::group(backend, std::move(space), group, alignment, stride, limits, cancellation);
 }
 
 } // namespace detail
@@ -1722,7 +2680,7 @@ template<class T> struct FoundFactory;
 template<class T>
 class Found {
     static_assert(detail::IsSearchValue<T>::value, "unsupported gg::memory value type");
-    Library* library_ = nullptr;
+    Address<T> base_;
     std::uintptr_t address_ = 0;
     T value_{};
     std::uintptr_t regionStart_ = 0;
@@ -1730,7 +2688,7 @@ class Found {
 
     Found(Library& library, std::uintptr_t address, T value,
           std::uintptr_t regionStart, std::uintptr_t regionEnd)
-        : library_(&library), address_(address), value_(value),
+        : base_(library, address), address_(address), value_(value),
           regionStart_(regionStart), regionEnd_(regionEnd) {}
     friend struct detail::FoundFactory<T>;
 
@@ -1757,7 +2715,9 @@ public:
                 "read<U> requires a non-const trivially copyable type");
         auto at = target(byteOffset, sizeof(U));
         if (!at) return at.error();
-        return Address<U>(*library_, at.value()).read();
+        auto shifted = base_.template as<U>().offset(byteOffset);
+        if (!shifted) return shifted.error();
+        return std::move(shifted).value().read();
     }
 
     /**
@@ -1770,7 +2730,9 @@ public:
                 "patch<U> requires a non-const trivially copyable type");
         auto at = target(byteOffset, sizeof(U));
         if (!at) return at.error();
-        return Address<U>(*library_, at.value()).patch(expected, next);
+        auto shifted = base_.template as<U>().offset(byteOffset);
+        if (!shifted) return shifted.error();
+        return std::move(shifted).value().patch(expected, next);
     }
 
     /** Overload for patching the matched field itself (byteOffset == 0). */

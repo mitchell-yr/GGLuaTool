@@ -75,19 +75,11 @@ schema 2。期间发现并修复“配方选项”同时设置说明与列表导
 `1ea41e893c755cb009c01248d41e9dd278d677fbf2e01f7e013d568e98d42223`。完整记录见
 [M4B 持久化配方验收](../cpp-studio-verification/m4b-recipes/README.md)。
 
-## M4A 模拟核心的主机回归
+## M4A 模拟核心的主机回归（已移除）
 
-[simulation.cpp](tests/simulation.cpp) 与 Android 的 M4A 模拟库共用
-[sim_engine.h](simulation/sim_engine.h) 和同一批 `golden/*.cpp`、`review::Library` 测试替身。
-`check.ps1` 将三个 golden 的入口符号重命名后编译进同一可执行文件，逐项核对 46 个场景的
-返回码、输出、错误阶段、业务调用/读取/写入/校验次数和模拟数组变化。主机场输出
-`M4A simulation cases: PASS (46)`；本轮重新执行完整脚本退出码 0，包含原有 refusal
-8/17/12 个场景、严格编译与 NDK `aarch64-linux-android29` 的 30 个单元。
-
-测试替身 [fixture.h](tests/fixture.h) 新增只在显式选择时触发的 `Fault::Scan`，原有默认
-路径与断言不变。`check.ps1` 对三个**预期失败**的语法拒绝用例改用 `Start-Process`
-捕获编译器 stderr，避免 Windows PowerShell 把预期的 `NativeCommandError` 当成脚本终止。
-设备侧截图与结果见 [M4A 验收记录](../cpp-studio-verification/m4a-simulation/README.md)。
+M4A 模拟页面、专用模拟核心、JNI 库及主机/设备用例已按用户要求移除，不再包含在工作台、
+App 或 `check.ps1` 中。原验收记录仅作静态历史归档，见
+[M4A 验收记录](../cpp-studio-verification/m4a-simulation/README.md)。
 
 ## 导出符号与固定指针链
 

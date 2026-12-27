@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mituran.gglua.tool.storage.SafeFileWriter;
 
-/** Installs the in-process memory headers and two editable real-write C++ templates. */
+/** Installs the in-process memory headers and editable C++ memory-operation templates. */
 final class CppMemorySdk {
     private CppMemorySdk() {}
     static final String SCRIPT = "ggtool.h";
@@ -546,17 +546,25 @@ final class CppMemorySdk {
         CppProject.writeText(target, new String(scriptHeader(context), StandardCharsets.UTF_8));
     }
 
-    static void addTemplates(Context context, CppProject project) throws Exception {
-        ensureHeader(context, project);
-        String sourceA = new String(asset(context, "cpp_sdk/examples/search_refine_write.cpp"), StandardCharsets.UTF_8);
-        String sourceB = new String(asset(context, "cpp_sdk/examples/base_offset_write.cpp"), StandardCharsets.UTF_8);
-        CppProject.Module a = project.addSourceModule("模板1 · 搜索改善修改");
-        CppProject.writeText(project.source(a), sourceA);
-        a.intervalMs = 0;
-        CppProject.Module b = project.addSourceModule("模板2 · 基址偏移修改");
-        CppProject.writeText(project.source(b), sourceB);
-        b.intervalMs = 0;
-        project.save();
+    enum TemplateMode { SCRIPT, PROFESSIONAL }
+
+    static CppProject.Module addTemplate(Context context, CppProject project, TemplateMode mode)
+            throws Exception {
+        return addTemplate(project, mode, asset(context, "cpp_sdk/examples/memory_all_methods.cpp"),
+                scriptHeader(context), searchHeader(context));
+    }
+
+    /** Pure save path used by tests; installs missing headers atomically through CppRecipeFiles. */
+    static CppProject.Module addTemplate(CppProject project, TemplateMode mode, byte[] template,
+                                         byte[] scriptSdk, byte[] searchSdk) throws Exception {
+        if (mode == null) throw new IOException("缺少模板模式");
+        String source = new String(template, StandardCharsets.UTF_8);
+        if (mode == TemplateMode.PROFESSIONAL) {
+            source = "#define GG_TEMPLATE_PROFESSIONAL 1\n" + source;
+        }
+        String name = mode == TemplateMode.PROFESSIONAL
+                ? "专业模式 · 内存操作总览" : "脚本模式 · 内存操作总览";
+        return CppRecipeFiles.save(project, name, source, null, null, scriptSdk, searchSdk);
     }
 
     private static byte[] asset(Context context, String name) throws Exception {

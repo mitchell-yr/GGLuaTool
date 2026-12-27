@@ -28,32 +28,12 @@ $examples = @('base_offset','ui','unique') | ForEach-Object {
 }
 $examples += Get-Item -LiteralPath "$PSScriptRoot\ui_preview.cpp"
 $tutorial = Join-Path $root 'samples\cpp-script-tutorial'
-$hostCases = @("$tests\contract.cpp", "$tests\fixture.cpp", "$tests\memory.cpp", "$tests\search.cpp", "$tests\names.cpp", "$tutorial\tests\ui_flow_test.cpp")
+$hostCases = @("$tests\contract.cpp", "$tests\fixture.cpp", "$tests\memory.cpp", "$tests\search.cpp", "$tests\gglua_runtime.cpp", "$tests\names.cpp", "$tutorial\tests\ui_flow_test.cpp")
 foreach ($source in $hostCases) {
     $exe = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($source) + '.exe')
     Invoke-CheckedTool 'g++' ($flags + @($source, '-o', $exe))
     Invoke-CheckedTool $exe @()
 }
-
-# M4A: the on-device simulation library and this host test link the very same
-# golden examples and review::Library test double. Rename the three copy-only
-# entry points so all three evaluate functions can coexist in one binary.
-$simulationObjects = @()
-foreach ($simulationCase in @(
-        @('base_offset', 'ggtool_sim_base'),
-        @('unique', 'ggtool_sim_unique'),
-        @('ui', 'ggtool_sim_ui'))) {
-    $object = Join-Path $out ("sim-" + $simulationCase[0] + '.o')
-    $renames = @(
-        "-Devaluate=$($simulationCase[1])_evaluate",
-        "-Drun=$($simulationCase[1])_run",
-        "-Dgg_user_entry=$($simulationCase[1])_entry")
-    Invoke-CheckedTool 'g++' ($flags + @('-c', "$PSScriptRoot\golden\$($simulationCase[0]).cpp", '-o', $object) + $renames)
-    $simulationObjects += $object
-}
-$simulationExe = Join-Path $out 'simulation.exe'
-Invoke-CheckedTool 'g++' ($flags + @("$tests\simulation.cpp", '-o', $simulationExe) + $simulationObjects)
-Invoke-CheckedTool $simulationExe @()
 
 foreach ($example in ($examples + (Get-Item -LiteralPath "$tutorial\hello.cpp"))) {
     $exe = Join-Path $out ($example.BaseName + '.exe')
@@ -96,6 +76,12 @@ if (-not $HostOnly) {
         if ($source -eq "$tests\mixed.cpp") { $targetFlags += '-fno-exceptions' }
         Invoke-CheckedTool $clang ($flags + $targetFlags)
         Write-Output ("android29 strict: PASS " + [IO.Path]::GetFileName($source))
+        if ([IO.Path]::GetFileName($source) -eq 'memory_all_methods.cpp') {
+            $templateMode = Join-Path $out 'memory_all_methods_professional.o'
+            Invoke-CheckedTool $clang ($flags + @('-fPIC','-c',$source,'-o',$templateMode,
+                    '-DGG_TEMPLATE_PROFESSIONAL=1'))
+            Write-Output "android29 strict: PASS memory_all_methods.cpp (professional)"
+        }
         if ($source -in $examples.FullName -or $source -eq "$tests\mixed.cpp") {
             $symbols = & $nm -C --defined-only $object
             if ($LASTEXITCODE -ne 0 -or @($symbols | Where-Object { $_ -match ' T gg_user_entry\(' }).Count -ne 1) {

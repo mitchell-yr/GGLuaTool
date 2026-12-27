@@ -7,8 +7,6 @@
 3. 用 `gg::Library` / `gg::Address<T>` 做受检的直接读写，按当前值搜索时用 `ggsearch.h` 的 `gg::memory` 查找、限定并修改目标；
 4. 知道什么时候该拒绝写入，以及如何定位一个没按预期运行的模块。
 
-如果只想先看事件、tick、快照或故障分支的返回码和错误阶段，可以在工作台“工具 → 模拟测试”打开独立模拟页；它只运行内置评审示例和隔离测试替身，不是真机执行，也不会修改你的项目源码。
-
 > 对应版本：`GGTool Clang 0.5.0+`、脚本 SDK API v2、`ggsearch.h` 搜索 API v1、宿主 API v1、悬浮窗输入协议 `ggui=2`。
 > 文中默认目标都是仓库中的**自有 VMP 靶场** `libvmpfixture.so`，不要把这些固定名称、数值和偏移直接用于其他应用。内存操作只允许用于你有权修改且用于测试的进程。
 >
@@ -212,6 +210,8 @@ GG_MODULE(run)
 
 所有输入在作者层解析并检查，生成的 C++ 使用强类型 `std::variant::emplace<T>`，不嵌入原始文本，也不拼接要执行的表达式；预览显示条件数、span 与首个 token 的类型。默认按 Natural 对齐并只搜库的可读写映射，可切 Byte 或带显式步长的 Stride、包含只读映射和调整 `maxHits/maxBytes/deadlineMs`。命中值的类型取首个 token；它只报告候选，不提供写入入口，Partial 不继续唯一性结论。
 
+如果手里已有 GameGuardian 的联合搜索文本（例如 `80;120:5`、`1121D;555W::17`、`10~25;20~~30`），手写模块可以直接 `gg::search::parseGroup("80;120:5", gg::search::ValueType::U32)`，再把得到的 `GroupPattern` 交给 `gg::search::Session::beginGroup(space, group)`。它保留 GG 的 `;`、`::`、`~`、`~~`、B/W/D/Q/F/E 类型后缀和 `0~~0` 任意槽位；组大小是命中起始地址差的上界（严格小于），相邻 DWORD 要写 `:5` 才命中。`beginGroup` 和 `beginPattern` 一样只读，`page()` 返回窗口内全部满足条件的成员地址（升序去重），不是只给一个起点；混合类型的命中不要再用单类型 `refine`。完整语义见 [C++ 内存搜索 API](cpp-memory-search-api.md) 的 5.7 节。
+
 ### 知道公开的数据名称时选「导出符号」
 
 用自有靶场的数组 `ggs_vmp_target` 练习，选择 Dword 并保留下标 `3`。下标从 0 开始，因此读到第 4 项，初值为 `888`。改成下标 `2` 和附加偏移 `4` 字节，也指向同一项。下标会按类型换算，附加偏移始终按字节填写。遇到 `check exported data symbol`，检查库名、数据名称的大小写和该数据是否已导出。
@@ -302,10 +302,11 @@ int gg_user_entry(const std::string &input, std::string &output);
 ### 0.3 第一次运行的前置步骤
 
 1. 确认安装过与 GGtool **同签名、0.5.0 或更高版本**的 GGTool Clang 插件并打开过一次；工作台显示编译环境就绪。
-2. 在工具页点「内存修改模板 → 载入模板」可直接得到两个可编辑示例；也可以新建标准 C++ 项目，再在项目里「新建源码模块」。载入模板会补齐 `include/ggtool.h`；手写第 2.5 节的 `gg::memory` 还需兼容搜索 API v1 的 `include/ggsearch.h`。新建模块时保存一张需要搜索 SDK 的配方（例如默认的值搜索）会自动补入；异步搜索再补 `gghost.h`。已有头文件不会被静默覆盖。
-3. 在源码编辑器里修改并点「保存并编译」，或回到项目页对模块点「编译」。成功后会得到当前模块的 `.so`；显示「源码已变更」的旧产物不能代表当前源码。
-4. 到悬浮窗样式编辑器添加控件，保存方案。**修改控件或方案后必须重新生成并安装注入包**，已安装的包不会自动更新。
-5. 工作台点「选择目标 APK 并自动注入」，选要包含的模块，生成包后在手机上确认安装。打开目标应用并允许悬浮窗权限，单击图标展开，打开顶部总开关。
+2. 在工具页点「内存修改模板 → 载入模板」，先选择**脚本模式**或**专业模式**；每次只新增一个「内存操作总览」模块，并自动补齐缺失的 `include/ggtool.h` 和 `include/ggsearch.h`。脚本模式用 `gg::Result run(gg::Context&)` + `GG_MODULE(run)`；专业模式保留手写 `int gg_user_entry(const std::string&, std::string&)`。两者共用同一份操作总览：源码顶部的 `kAction` 默认是 `Catalog`，只返回目录、不读写内存；改成下面的动作并重新编译，即可查看对应写法。
+3. 总览包含：按模块基址 + 偏移修改（`Address::patch`）、`Address::writeVerified`；导出符号 + 偏移；多层指针链；`replaceUnique`、`findUnique` 后按偏移 `read/patch`、`findGroup` 后改相邻字段；低层 `Session` 的已知值、refine、未知值/变化条件、混合类型 `Pattern`、字节掩码和 GG 式联合搜索。低层搜索还演示了 `page/view/snapshot` 与完整性检查；修改动作只有在完整唯一、旧值匹配且写后读回成功时才报告成功。默认参数面向自有 VMP 靶场，换目标先改顶部参数并自行核对范围、类型和旧值。需要跨多次 `run` 的异步 `gghost.h` 接口见 `docs/cpp-memory-search-api.md` 第 8 节。也可以新建标准 C++ 项目，再在项目里「新建源码模块」。已有头文件不会被静默覆盖。
+4. 在源码编辑器里修改并点「保存并编译」，或回到项目页对模块点「编译」。成功后会得到当前模块的 `.so`；显示「源码已变更」的旧产物不能代表当前源码。
+5. 到悬浮窗样式编辑器添加控件，保存方案。**修改控件或方案后必须重新生成并安装注入包**，已安装的包不会自动更新。
+6. 工作台点「选择目标 APK 并自动注入」，选要包含的模块，生成包后在手机上确认安装。打开目标应用并允许悬浮窗权限，单击图标展开，打开顶部总开关。
 
 自动注入当前只支持独立的 `arm64-v8a` APK，不处理 split APK / App Bundle。注入包会重签，可能无法覆盖安装异签名原应用，先在一份可丢弃的测试副本上操作。
 
@@ -750,39 +751,6 @@ int gg_user_entry(const std::string &input, std::string &output) {
 
 验证范围：这份新示例已用 `aarch64-linux-android29-clang++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC` 严格编译通过，并通过主机侧协议分支测试（记录见 `samples/cpp-script-tutorial/README.md`）。它是按已验证的 `ggtool.h` 和运行器协议组合而成，但**没有重新生成一个包含本示例的注入包做新一轮真机运行**；上文的运行结果是流程示例。两个内置模板的真机原始日志和截图仍在 `samples/cpp-studio-verification/templates/README.md`。
 
-### 4.4 可选模拟测试：先预览分支，再接真机
-
-工作台“工具 → 模拟测试 → 打开模拟页面（非真机结果）”提供一个独立页面。它用 M1 主机
-测试同样的三个评审示例（`golden/ui.cpp`、`golden/base_offset.cpp`、`golden/unique.cpp`）
-和隔离的 `review::Library` 测试替身，让你不用编译或注入就看报文怎样被解析、哪条保护
-先拒绝、返回哪个 `rc` 和错误阶段。**它不运行你正在编辑的源码，也不是真机结果。**
-
-1. 选“测试对象”：悬浮窗受保护写入、基址 + 偏移写入或搜索 + 唯一写入。
-2. 对悬浮窗示例选“报文类型”：按钮事件、tick（无事件快照）、旧式 `overlay-on` 或损坏
-   JSON。按钮事件可改 `id`/`event`；可改快照里的 `speed` 字符串，选择安全开关 `arm`
-   为开（`true`）、关（`false`）、缺失或无效（`1`），也可取消“快照包含 speed 字段”。
-   页面下方的“模拟报文”会即时显示将交给内置解析器的 JSON；`tick` 没有事件名，
-   `overlay-on` 是合法旧格式而不是坏 JSON。
-3. 在“故障或前置条件”下拉里选择要预览的分支。UI 示例可选无故障、读取失败、写入被拒、
-   恢复失败、写后读回失败、读回不一致；基址示例另有旧值不符；搜索示例另有邻值读取失败、
-   扫描失败、无候选、多候选和候选截断。
-4. 点“运行模拟（不会执行真实模块）”。结果框显示模拟 `rc`（0 为成功）、输出文本、错误阶段、
-   本次报文、业务函数调用次数、读取/写入/校验次数，以及本次调用内测试数组的变化。
-
-例如默认选“悬浮窗受保护写入”，`id=apply`、`event=click`、`arm=true`、`speed=75`
-会得到 `rc=0`、`applied 75`、错误阶段“无（成功）”、`word[1]: 555 → 75`；把 `arm` 改为
-“关（false）”重跑，则是 `rc=50`、`refused: arm is OFF`、阶段“用户动作拒绝（refused）”，
-业务函数调用 1 次但读写校验均为 0，数组无变化。若选择“恢复失败 · 值可能已变”，会得到
-`rc=32`、`write: restore failed; value may have changed`、阶段“写入（write）”，
-并显示 `word[1]: 555 → 75`——**模拟写入已经发生，失败文本不表示自动回滚**；真实目标上
-同样需要自己读回确认。
-
-边界：模拟页始终带“模拟测试 · 不是真机执行结果”和“仅模拟 · 非真机”标记，不编译、
-不注入、不加载 SO、不读写真实进程，也不修改项目、导出包或 SDK 头。每次运行都从全新的
-测试替身开始，不保存参数或结果。模拟库仅随 `arm64-v8a` 打包；其他 ABI 或删除该可选库时
-页面会提示不可用，而编辑、编译、注入和导出不受影响。它只覆盖内置评审示例，不能据此
-判断你修改后的源码或真实目标的行为；编译与真机验证仍走前面的流程。
-
 ## 5. 调试、边界与检查表
 
 ### 5.1 推荐的排错顺序
@@ -851,13 +819,11 @@ int gg_user_entry(const std::string &input, std::string &output) {
 - 指针链只读及修改：`samples/cpp-authoring/recipe/pointer_chain.cpp`、`pointer_chain_write.cpp`
 - 脚本模式最小示例：`samples/cpp-authoring/script_minimal.cpp`
 - 正式后端示例：`samples/cpp-authoring/native/`
-- 唯一整数搜索修改内置模板：`app/src/main/assets/cpp_sdk/examples/search_refine_write.cpp`
-- 基址+偏移内置模板：`app/src/main/assets/cpp_sdk/examples/base_offset_write.cpp`
+- 内存操作总览内置模板：`app/src/main/assets/cpp_sdk/examples/memory_all_methods.cpp`
 - 教程配套源码与运行说明：`samples/cpp-script-tutorial/`
 - 模板真机验收记录：`samples/cpp-studio-verification/templates/README.md`
 - 快捷搜索和控件写入教程示例：`samples/cpp-script-tutorial/quick_memory.cpp`、`quick_group_memory.cpp`、`ui_memory_demo.cpp`
 - 悬浮窗 v2 验收记录：`samples/cpp-studio-verification/overlay-v2/README.md`
-- 可选模拟测试验收记录：`samples/cpp-studio-verification/m4a-simulation/README.md`
 - 统一脚本 SDK：`app/src/main/assets/cpp_sdk/ggtool.h`
 - 同步搜索 SDK：`app/src/main/assets/cpp_sdk/ggsearch.h`；宿主异步句柄：`app/src/main/assets/cpp_sdk/gghost.h`
 - 内存搜索完整语义：`docs/cpp-memory-search-api.md`

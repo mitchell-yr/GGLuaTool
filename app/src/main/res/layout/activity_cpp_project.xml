@@ -117,13 +117,15 @@
             android:id="@+id/cpp_tools"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:overScrollMode="ifContentScrolls"
             android:visibility="gone">
             <LinearLayout
                 android:id="@+id/cpp_tools_content"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp" />
+                android:paddingBottom="24dp" />
         </ScrollView>
     </FrameLayout>
     <include layout="@layout/cpp_console" />

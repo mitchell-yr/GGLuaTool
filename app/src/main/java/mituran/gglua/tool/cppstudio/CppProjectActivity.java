@@ -1,9 +1,11 @@
 package mituran.gglua.tool.cppstudio;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -12,13 +14,15 @@ import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Space;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,19 +35,28 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.tabs.TabLayout;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 import mituran.gglua.tool.R;
 import mituran.gglua.tool.SheetBuilder;
+import mituran.gglua.tool.cppstudio.GgLuaCppConverter.Conversion;
+import mituran.gglua.tool.cppstudio.GgLuaCppConverter.Function;
 
 /** C++ project workbench: modules, artifacts, compilation, exports and in-app injection. */
 public final class CppProjectActivity extends AppCompatActivity {
@@ -51,13 +64,16 @@ public final class CppProjectActivity extends AppCompatActivity {
     private static final int REQ_TARGET_APK = 702;
     private static final int REQ_SOURCE_EDITOR = 703;
     private static final int REQ_RECIPE = 704;
+    private static final int REQ_LUA_SOURCE = 705;
     private static final int MAX_SO = 64 * 1024 * 1024;
     private static final long MAX_APK = 768L * 1024 * 1024;
+    private static final int MAX_LUA_SOURCE = 4 * 1024 * 1024;
 
     private File projectDir;
     private CppProject project;
     private TextView environment;
     private Button examples, recipeButton, inject;
+    private Button luaImportButton;
     private LinearLayout overlayStyle;
     private TextView overlaySummary;
     private CppFileList files;
@@ -67,7 +83,7 @@ public final class CppProjectActivity extends AppCompatActivity {
     private EditText search;
     private ImageButton searchButton;
     private CppConsole console;
-    private boolean building, injecting, exporting, installingSdk;
+    private boolean building, injecting, exporting, installingSdk, luaTask;
     private String buildingId, revealKey;
     private final Parcelable[] positions = new Parcelable[2];
 
@@ -163,7 +179,7 @@ public final class CppProjectActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (project == null || building || exporting || injecting || installingSdk) return;
+        if (project == null || building || exporting || injecting || installingSdk || luaTask) return;
         try {
             project.reload();
             CppMemorySdk.ensureHeader(this, project);
@@ -342,127 +358,144 @@ public final class CppProjectActivity extends AppCompatActivity {
 
     private void buildTools() {
         LinearLayout content = findViewById(R.id.cpp_tools_content);
-        // A quiet utility index: two sibling cards, one clear action each, and
-        // the overlay preset presented as a tappable summary rather than a
-        // third full-width button in a wall of buttons.
-        LinearLayout examplesCard = CppUi.card(this);
-        LinearLayout examplesHead = CppUi.row(this);
-        examplesHead.addView(CppUi.text(this, "内存修改模板", 15, CppUi.INK, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView exampleBadge = CppUi.text(this, "2 个模板", 10.5f, CppUi.OK, true);
-        exampleBadge.setGravity(android.view.Gravity.CENTER);
-        exampleBadge.setPadding(CppUi.dp(this, 9), CppUi.dp(this, 3), CppUi.dp(this, 9), CppUi.dp(this, 3));
-        exampleBadge.setBackground(CppUi.chip(this, CppUi.OK));
-        examplesHead.addView(exampleBadge);
-        examplesCard.addView(examplesHead);
-        TextView examplesHint = CppUi.text(this,
-                "两个可编辑的实战骨架：搜索→改善搜索→修改，以及按模块基址+偏移定位后修改。默认参数可对本机靶场直接编译验证。",
-                12, CppUi.MUTED, false);
-        examplesHint.setLineSpacing(0, 1.12f);
-        examplesHint.setPadding(0, CppUi.dp(this, 5), 0, CppUi.dp(this, 10));
-        examplesCard.addView(examplesHint);
-        examples = CppUi.button(this, "载入模板", false);
-        examples.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        examples.setContentDescription("载入内存修改模板（2 个模板）");
-        examples.setOnClickListener(v -> addMemoryTemplates());
-        recipeButton = CppUi.button(this, "新建功能模块", true);
+        content.setBackgroundColor(CppUi.BG);
+
+        LinearLayout intro = new LinearLayout(this);
+        intro.setOrientation(LinearLayout.VERTICAL);
+        intro.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 22), CppUi.dp(this, 20), CppUi.dp(this, 16));
+        TextView eyebrow = CppUi.text(this, "当前工程 · 辅助操作", 12, CppUi.ACCENT, true);
+        intro.addView(eyebrow);
+        TextView heading = CppUi.text(this, "工具", 27, CppUi.INK, true);
+        heading.setPadding(0, CppUi.dp(this, 3), 0, CppUi.dp(this, 2));
+        intro.addView(heading);
+        TextView summary = CppUi.text(this, "从源码生成到 APK 注入，常用入口集中在这里。", 13, CppUi.MUTED, false);
+        intro.addView(summary);
+        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+
+        luaImportButton = toolAction("选择文件", true);
+        luaImportButton.setContentDescription("从 Lua 文件转换 C++ 模块并加入当前工程");
+        luaImportButton.setOnClickListener(v -> pickFile(REQ_LUA_SOURCE, "*/*"));
+
+        examples = toolAction("载入模板", false);
+        examples.setContentDescription("载入内存操作总览模板，可选脚本或专业模式");
+        examples.setOnClickListener(v -> chooseMemoryTemplate());
+
+        recipeButton = toolAction("新建", false);
         recipeButton.setContentDescription("新建功能模块，选择简易配方");
         recipeButton.setOnClickListener(v -> openRecipe(null));
-        examplesCard.addView(recipeButton, new LinearLayout.LayoutParams(-1, CppUi.dp(this, 42)));
-        TextView recipeHint = CppUi.text(this, "按基址偏移、值搜索、导出符号或指针链生成源码。预览后再保存。", 11, CppUi.MUTED, false);
-        recipeHint.setPadding(0, CppUi.dp(this, 5), 0, CppUi.dp(this, 8));
-        examplesCard.addView(recipeHint);
-        examplesCard.addView(examples, new LinearLayout.LayoutParams(CppUi.dp(this, 116), CppUi.dp(this, 42)));
-        TextView headerLine = CppUi.text(this, "内置 ggtool.h、ggsearch.h 与 gghost.h", 11, CppUi.MUTED, false);
-        headerLine.setPadding(0, CppUi.dp(this, 10), 0, 0);
-        examplesCard.addView(headerLine);
-        content.addView(examplesCard, CppUi.marginParams(-1, -2, 0, 0, 0, CppUi.dp(this, 10)));
 
-        LinearLayout injectionCard = CppUi.card(this);
-        LinearLayout injectionTop = CppUi.row(this);
-        injectionTop.addView(CppUi.text(this, "悬浮窗与注入", 15, CppUi.INK, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView local = CppUi.text(this, "设备内完成", 10.5f, CppUi.ACCENT, true);
-        local.setGravity(android.view.Gravity.CENTER);
-        local.setPadding(CppUi.dp(this, 9), CppUi.dp(this, 3), CppUi.dp(this, 9), CppUi.dp(this, 3));
-        local.setBackground(CppUi.chip(this, CppUi.ACCENT));
-        injectionTop.addView(local);
-        injectionCard.addView(injectionTop);
-        TextView injectionHint = CppUi.text(this,
-                "选择目标 APK 和要注入的模块，在手机内打包、签名。运行后先显示一个可替换的图标，展开即是分页调试台。",
-                12, CppUi.MUTED, false);
-        injectionHint.setLineSpacing(0, 1.12f);
-        injectionHint.setPadding(0, CppUi.dp(this, 5), 0, CppUi.dp(this, 10));
-        injectionCard.addView(injectionHint);
+        addToolSection(content, "创建模块",
+                toolRow(R.drawable.bp_filecode, "Lua 转 C++", "从 .lua 顶层函数生成可编译模块", luaImportButton),
+                toolRow(R.drawable.bp_box, "内存修改模板", "载入脚本或专业模式的示例模块", examples),
+                toolRow(R.drawable.bp_hammer, "功能配方", "按基址、搜索、符号或指针链生成源码", recipeButton));
 
-        overlayStyle = new LinearLayout(this);
-        overlayStyle.setOrientation(LinearLayout.HORIZONTAL);
-        overlayStyle.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        overlayStyle.setMinimumHeight(CppUi.dp(this, 68));
-        overlayStyle.setPadding(CppUi.dp(this, 12), CppUi.dp(this, 9), CppUi.dp(this, 8), CppUi.dp(this, 9));
-        GradientDrawable block = CppUi.rounded(Color.rgb(245, 248, 255), CppUi.dp(this, 13),
-                Color.rgb(209, 220, 248), CppUi.dp(this, 1));
-        overlayStyle.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18073FFD), block, null));
-        overlayStyle.setClickable(true);
-        overlayStyle.setContentDescription("自定义悬浮窗样式");
-        LinearLayout presetText = new LinearLayout(this);
-        presetText.setOrientation(LinearLayout.VERTICAL);
-        presetText.addView(CppUi.text(this, "悬浮窗方案 · 点击自定义", 11, CppUi.ACCENT, true));
-        overlaySummary = CppUi.text(this, "", 12, CppUi.INK, true);
-        overlaySummary.setPadding(0, CppUi.dp(this, 3), 0, CppUi.dp(this, 2));
-        overlaySummary.setLineSpacing(0, 1.08f);
-        presetText.addView(overlaySummary);
-        presetText.addView(CppUi.text(this, "页面 · 控件 · 图标 · 配色 · 实时预览", 11, CppUi.MUTED, false));
-        overlayStyle.addView(presetText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        ImageButton styleMore = new ImageButton(this);
-        styleMore.setImageResource(R.drawable.bp_chevronright);
-        styleMore.setColorFilter(CppUi.ACCENT);
-        styleMore.setBackground(null);
-        styleMore.setPadding(CppUi.dp(this, 8), CppUi.dp(this, 8), CppUi.dp(this, 8), CppUi.dp(this, 8));
-        styleMore.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        overlayStyle.addView(styleMore, new LinearLayout.LayoutParams(CppUi.dp(this, 36), CppUi.dp(this, 44)));
-        overlayStyle.setOnClickListener(v -> {
+        overlayStyle = createOverlayToolRow();
+        inject = toolAction("选择 APK", true);
+        inject.setContentDescription("选择目标 APK 并自动注入");
+        inject.setOnClickListener(v -> pickFile(REQ_TARGET_APK, "*/*"));
+        addToolSection(content, "运行与注入", overlayStyle,
+                toolRow(R.drawable.bp_fileinput, "注入到 APK", "选择目标 APK，在设备内打包并签名", inject));
+
+        TextView limits = CppUi.text(this, "仅支持独立 APK · arm64-v8a；异签名覆盖安装需先卸载原应用（会丢数据）。",
+                11, CppUi.WARN, false);
+        limits.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 1), CppUi.dp(this, 20), CppUi.dp(this, 18));
+        content.addView(limits, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView sdk = CppUi.text(this, "C++ SDK  ·  ggtool.h  ·  ggsearch.h  ·  gghost.h", 11, CppUi.MUTED, false);
+        sdk.setGravity(android.view.Gravity.CENTER);
+        sdk.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 4), CppUi.dp(this, 20), CppUi.dp(this, 16));
+        content.addView(sdk, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addToolSection(LinearLayout content, String title, LinearLayout... rows) {
+        TextView label = CppUi.text(this, title, 12, CppUi.MUTED, true);
+        label.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 8), CppUi.dp(this, 20), CppUi.dp(this, 8));
+        content.addView(label, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackgroundColor(Color.WHITE);
+        for (int i = 0; i < rows.length; i++) {
+            group.addView(rows[i], new LinearLayout.LayoutParams(-1, CppUi.dp(this, 78)));
+            if (i + 1 < rows.length) group.addView(CppUi.divider(this));
+        }
+        content.addView(group, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(new Space(this), new LinearLayout.LayoutParams(1, CppUi.dp(this, 12)));
+    }
+
+    private LinearLayout toolRow(int icon, String title, String description, View action) {
+        LinearLayout row = CppUi.row(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 10), CppUi.dp(this, 16), CppUi.dp(this, 10));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x12073FFD),
+                CppUi.rounded(Color.TRANSPARENT, 0, 0, 0), null));
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageResource(icon);
+        iconView.setPadding(CppUi.dp(this, 9), CppUi.dp(this, 9), CppUi.dp(this, 9), CppUi.dp(this, 9));
+        iconView.setBackground(CppUi.rounded(CppUi.SOFT, CppUi.dp(this, 12), 0, 0));
+        row.addView(iconView, new LinearLayout.LayoutParams(CppUi.dp(this, 40), CppUi.dp(this, 40)));
+
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        copy.setPadding(CppUi.dp(this, 14), 0, CppUi.dp(this, 10), 0);
+        copy.addView(CppUi.text(this, title, 15, CppUi.INK, true));
+        TextView hint = CppUi.text(this, description, 12, CppUi.MUTED, false);
+        hint.setMaxLines(1);
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        copy.addView(hint);
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        if (action != null) row.addView(action, new LinearLayout.LayoutParams(-2, CppUi.dp(this, 38)));
+        return row;
+    }
+
+    private LinearLayout createOverlayToolRow() {
+        LinearLayout row = CppUi.row(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(CppUi.dp(this, 20), CppUi.dp(this, 10), CppUi.dp(this, 12), CppUi.dp(this, 10));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x12073FFD),
+                CppUi.rounded(Color.TRANSPARENT, 0, 0, 0), null));
+        row.setClickable(true);
+        row.setContentDescription("自定义悬浮窗样式");
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageResource(R.drawable.bp_layoutpaneltop);
+        iconView.setPadding(CppUi.dp(this, 9), CppUi.dp(this, 9), CppUi.dp(this, 9), CppUi.dp(this, 9));
+        iconView.setBackground(CppUi.rounded(CppUi.SOFT, CppUi.dp(this, 12), 0, 0));
+        row.addView(iconView, new LinearLayout.LayoutParams(CppUi.dp(this, 40), CppUi.dp(this, 40)));
+
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        copy.setPadding(CppUi.dp(this, 14), 0, CppUi.dp(this, 8), 0);
+        copy.addView(CppUi.text(this, "悬浮窗样式", 15, CppUi.INK, true));
+        overlaySummary = CppUi.text(this, "读取当前方案…", 12, CppUi.MUTED, false);
+        overlaySummary.setMaxLines(1);
+        overlaySummary.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        copy.addView(overlaySummary);
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView action = CppUi.text(this, "设置", 13, CppUi.ACCENT, true);
+        action.setGravity(android.view.Gravity.CENTER);
+        action.setPadding(CppUi.dp(this, 6), 0, CppUi.dp(this, 2), 0);
+        row.addView(action, new LinearLayout.LayoutParams(CppUi.dp(this, 42), CppUi.dp(this, 38)));
+        row.setOnClickListener(v -> {
             if (busy()) return;
             startActivity(new Intent(this, CppOverlaySettingsActivity.class)
                     .putExtra("path", projectDir.getAbsolutePath()));
         });
-        injectionCard.addView(overlayStyle, CppUi.marginParams(-1, -2, 0, 0, 0, CppUi.dp(this, 11)));
+        return row;
+    }
 
-        inject = CppUi.button(this, "选择目标 APK 并自动注入", true);
-        injectionCard.addView(inject, new LinearLayout.LayoutParams(-1, CppUi.dp(this, 44)));
-        inject.setOnClickListener(v -> pickFile(REQ_TARGET_APK, "*/*"));
-        TextView limits = CppUi.text(this,
-                "仅支持独立 APK、arm64-v8a。重签名后不能覆盖安装异签名原应用；需先卸载原应用（会丢数据）。",
-                11, CppUi.WARN, false);
-        limits.setLineSpacing(0, 1.08f);
-        limits.setPadding(CppUi.dp(this, 2), CppUi.dp(this, 9), CppUi.dp(this, 2), 0);
-        injectionCard.addView(limits);
-        content.addView(injectionCard, CppUi.marginParams(-1, -2, 0, 0, 0, CppUi.dp(this, 8)));
-
-        LinearLayout simulationCard = CppUi.card(this);
-        LinearLayout simulationTop = CppUi.row(this);
-        simulationTop.addView(CppUi.text(this, "模拟测试", 15, CppUi.INK, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView simulationBadge = CppUi.text(this, "不接触真实进程", 10.5f, CppUi.WARN, true);
-        simulationBadge.setGravity(android.view.Gravity.CENTER);
-        simulationBadge.setPadding(CppUi.dp(this, 9), CppUi.dp(this, 3),
-                CppUi.dp(this, 9), CppUi.dp(this, 3));
-        simulationBadge.setBackground(CppUi.chip(this, CppUi.WARN));
-        simulationTop.addView(simulationBadge);
-        simulationCard.addView(simulationTop);
-        TextView simulationHint = CppUi.text(this,
-                "用内置评审示例和隔离测试替身预览 UI 报文、tick、快照与故障分支。"
-                        + "只显示模拟返回值、输出文本和错误阶段，不会编译、注入或导出。",
-                12, CppUi.MUTED, false);
-        simulationHint.setLineSpacing(0, 1.12f);
-        simulationHint.setPadding(0, CppUi.dp(this, 5), 0, CppUi.dp(this, 10));
-        simulationCard.addView(simulationHint);
-        Button simulationButton = CppUi.button(this, "打开模拟页面（非真机结果）", false);
-        simulationButton.setContentDescription("打开模拟测试页面，不接触真实进程");
-        simulationButton.setOnClickListener(v ->
-                startActivity(new Intent(this, CppSimulationActivity.class)));
-        simulationCard.addView(simulationButton, new LinearLayout.LayoutParams(-1, CppUi.dp(this, 42)));
-        content.addView(simulationCard, CppUi.marginParams(-1, -2, 0, 0, 0, CppUi.dp(this, 8)));
+    private Button toolAction(String label, boolean primary) {
+        Button button = CppUi.button(this, label, primary);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        button.setMinHeight(CppUi.dp(this, 36));
+        button.setMinimumHeight(CppUi.dp(this, 36));
+        button.setPadding(CppUi.dp(this, 11), 0, CppUi.dp(this, 11), 0);
+        button.setStateListAnimator(null);
+        return button;
     }
 
     private void renderModules() {
@@ -470,9 +503,10 @@ public final class CppProjectActivity extends AppCompatActivity {
         environment.setText(plugin == 2 ? "Clang 已就绪  ·  C++17" : plugin == 1 ? "Clang 需更新" : "未安装 Clang");
         environment.setTextColor(plugin == 2 ? CppUi.MUTED : CppUi.WARN);
         CppFileList.dot(environment, plugin == 2 ? CppUi.OK : CppUi.WARN);
-        boolean idle = !building && !injecting && !exporting && !installingSdk;
+        boolean idle = !building && !injecting && !exporting && !installingSdk && !luaTask;
         CppFileList.enable(examples, idle);
         CppFileList.enable(recipeButton, idle);
+        CppFileList.enable(luaImportButton, idle);
         CppFileList.enable(exportButton, idle);
         CppFileList.enable(inject, idle && hasAnyArtifact());
         CppFileList.enable(overlayStyle, idle);
@@ -601,15 +635,186 @@ public final class CppProjectActivity extends AppCompatActivity {
                 .showSoftInput(input, InputMethodManager.SHOW_IMPLICIT));
     }
 
+    private static final class LuaSourceSnapshot {
+        final String fileName;
+        final List<Function> functions;
+
+        LuaSourceSnapshot(String fileName, List<Function> functions) {
+            this.fileName = fileName;
+            this.functions = functions;
+        }
+    }
+
+    private void openLuaSource(Uri uri) {
+        runLuaTask(() -> {
+            String fileName = displayName(uri);
+            byte[] bytes;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("无法打开所选文件");
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[16384];
+                int total = 0;
+                for (int count; (count = input.read(buffer)) != -1; ) {
+                    total += count;
+                    if (total > MAX_LUA_SOURCE) throw new IOException("Lua 文件超过 4 MiB 大小限制");
+                    output.write(buffer, 0, count);
+                }
+                bytes = output.toByteArray();
+            }
+            final String source;
+            try {
+                source = StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes)).toString();
+            } catch (CharacterCodingException failure) {
+                throw new IOException("“" + fileName + "”不是有效的 UTF-8 文本", failure);
+            }
+            return new LuaSourceSnapshot(fileName, GgLuaCppConverter.findFunctions(source));
+        }, snapshot -> {
+            if (snapshot.functions.isEmpty()) {
+                new SheetBuilder(this).setTitle("没有可转换的 Lua 函数")
+                        .setMessage("在「" + snapshot.fileName + "」中没有找到顶层函数。\n\n"
+                                + "转换器只接受完整的顶层函数定义；请编辑 .lua 文件后重试。")
+                        .setNegativeButton("关闭", null).show();
+                return;
+            }
+            chooseLuaFunction(snapshot.fileName, snapshot.functions);
+        });
+    }
+
+    private void chooseLuaFunction(String fileName, List<Function> functions) {
+        String[] choices = new String[functions.size()];
+        for (int i = 0; i < functions.size(); i++) choices[i] = functions.get(i).toString();
+        new SheetBuilder(this).setTitle("选择要转换的 Lua 函数 · " + fileName)
+                .setItems(choices, (dialog, which) -> runLuaTask(
+                        () -> GgLuaCppConverter.convert(functions.get(which)),
+                        result -> previewLuaConversion(fileName, functions, result)))
+                .setNegativeButton("取消", null).show();
+    }
+
+    private void previewLuaConversion(String fileName, List<Function> functions, Conversion result) {
+        if (result.canRedirectToast()) {
+            new SheetBuilder(this).setTitle("将提示改为模块输出？")
+                    .setMessage(result.function() + "\n函数末尾的 gg.toast 需要界面。转换后只返回提示文字，不显示弹窗。")
+                    .setNegativeButton("重选函数", (dialog, which) -> chooseLuaFunction(fileName, functions))
+                    .setPositiveButton("改为输出并预览", (dialog, which) -> runLuaTask(
+                            result::redirectToast,
+                            redirected -> previewLuaConversion(fileName, functions, redirected)))
+                    .show();
+            return;
+        }
+        if (!result.runnable()) {
+            new SheetBuilder(this).setTitle(result.function().name() + " 无法转换")
+                    .setMessage(result.report())
+                    .setNegativeButton("重选函数", (dialog, which) -> chooseLuaFunction(fileName, functions))
+                    .setNeutralButton("复制诊断", (dialog, which) -> copyLuaText("转换诊断", result.report()))
+                    .setPositiveButton("关闭", null).show();
+            return;
+        }
+        TextView code = new TextView(this);
+        int pad = CppUi.dp(this, 18);
+        code.setPadding(pad, pad, pad, pad);
+        code.setTextColor(getColor(R.color.ink));
+        code.setTypeface(Typeface.MONOSPACE);
+        code.setTextSize(14);
+        code.setTextIsSelectable(true);
+        code.setText(result.reportForCurrentProject() + "\n\n" + result.cppSource());
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(code);
+        new SheetBuilder(this).fullScreen().setTitle("C++ 源码预览 · 加入当前工程")
+                .setView(scroll)
+                .setNegativeButton("重选函数", (dialog, which) -> chooseLuaFunction(fileName, functions))
+                .setNeutralButton("复制源码", (dialog, which) -> copyLuaText("C++ 源码", result.cppSource()))
+                .setPositiveButton("添加到当前工程", (dialog, which) -> addConvertedLua(result))
+                .show();
+    }
+
+    private void addConvertedLua(Conversion result) {
+        runLuaTask(() -> LuaCppModuleInstaller.add(project, result, this::readBundledHeader), module -> {
+            if (searching()) closeSearch();
+            if (tabs.getSelectedTabPosition() != 0) tabs.selectTab(tabs.getTabAt(0));
+            renderModules();
+            int position = files.reveal(module.id);
+            if (position >= 0) list.scrollToPosition(position);
+            toast("已添加模块「" + module.name + "」");
+            boolean memory = result.cppSource().contains("\"gglua_runtime.h\"");
+            new SheetBuilder(this).setTitle("已添加到当前工程")
+                    .setMessage("模块「" + module.name + "」\n源码：src/" + module.source + "\n\n"
+                            + (memory ? "ggtool.h、ggsearch.h、gglua_runtime.h 中缺失的头文件已补齐，"
+                            + "已有同名文件不覆盖。\n" : "")
+                            + "尚未自动编译。")
+                    .setNegativeButton("完成", null)
+                    .setPositiveButton("查看源码", (dialog, which) -> editModule(module)).show();
+        });
+    }
+
+    private byte[] readBundledHeader(String name) throws Exception {
+        try (InputStream input = getAssets().open("cpp_sdk/" + name)) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int count; (count = input.read(buffer)) != -1; ) {
+                if (output.size() + count > 1024 * 1024) throw new IOException("内置 C++ SDK 文件过大");
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
+        }
+    }
+
+    private void copyLuaText(String label, String text) {
+        try {
+            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            toast("已复制" + label);
+        } catch (RuntimeException failure) {
+            toast("无法复制，请检查剪贴板权限或文本大小");
+        }
+    }
+
+    private <T> void runLuaTask(Callable<T> work, Consumer<T> done) {
+        if (luaTask) return;
+        luaTask = true;
+        renderModules();
+        Thread worker = new Thread(() -> {
+            try {
+                T value = work.call();
+                runOnUiThread(() -> finishLuaTask(() -> done.accept(value)));
+            } catch (Exception failure) {
+                runOnUiThread(() -> finishLuaTask(() -> showLuaFailure(failure)));
+            }
+        }, "cpp-lua-conversion");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void finishLuaTask(Runnable next) {
+        if (isFinishing() || isDestroyed()) return;
+        luaTask = false;
+        renderModules();
+        next.run();
+    }
+
+    private void showLuaFailure(Exception failure) {
+        String message = failure.getMessage();
+        if (message == null || message.isEmpty()) message = failure.toString();
+        if (failure instanceof GgLuaCppConverter.ParseFailure) {
+            message = "第 " + ((GgLuaCppConverter.ParseFailure) failure).line() + " 行：" + message;
+        }
+        new SheetBuilder(this).setTitle("无法转换 Lua").setMessage(message)
+                .setNegativeButton("关闭", null).show();
+    }
+
     void addSourceModule() {
         if (busy()) return;
         new SheetBuilder(this).setTitle("新建源码模块 · 选择起点")
                 .setItems(new String[]{
+                        "从 Lua 函数转换 · 选择 .lua 文件",
                         "简易模式 · 选择功能配方",
                         "脚本模式 · ggtool.h 最小业务函数",
                         "专业模式 · 手写原始入口"}, (dialog, which) -> {
-                    if (which == 0) openRecipe(null);
-                    else if (which == 1) addMinimalScriptModule();
+                    if (which == 0) pickFile(REQ_LUA_SOURCE, "*/*");
+                    else if (which == 1) openRecipe(null);
+                    else if (which == 2) addMinimalScriptModule();
                     else addProfessionalModule();
                 }).setNegativeButton("取消", null).show();
     }
@@ -658,21 +863,31 @@ public final class CppProjectActivity extends AppCompatActivity {
         startActivityForResult(intent, REQ_RECIPE);
     }
 
-    private void addMemoryTemplates() {
+    private void chooseMemoryTemplate() {
         if (busy()) return;
-        new AlertDialog.Builder(this).setTitle("载入内存修改模板")
-                .setMessage("添加两个可编辑的 C++17 源码模板：\n\n"
-                        + "模板1 · 普通搜索 → 改善搜索 → 修改：按当前值初筛，再用相邻值过滤候选，唯一命中后写入并校验。\n"
-                        + "模板2 · 基址 + 偏移修改：findModule 得到加载基址，加 ELF 符号偏移后直接读写固定字段。\n\n"
-                        + "默认参数针对本机已安装的 libvmpfixture.so，可直接编译验证；用于其他目标时先改源码顶部参数区，并保留唯一命中/范围检查。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("载入模板", (d, w) -> {
-                    try {
-                        CppMemorySdk.addTemplates(this, project);
-                        renderModules();
-                        toast("已载入两个模板，按注释修改参数后点击编译");
-                    } catch (Exception e) { toast("添加失败：" + e.getMessage()); }
-                }).show();
+        new SheetBuilder(this).setTitle("载入模板 · 选择模块模式（只载入一个模块）")
+                .setItems(new String[]{
+                        "脚本模式 · 内存操作总览\n使用 gg::Result run(gg::Context&) 和 GG_MODULE(run)，由 SDK 处理输入输出。",
+                        "专业模式 · 内存操作总览\n手写 int gg_user_entry(input, output)，自行处理返回码和输出。"
+                }, (dialog, which) -> loadMemoryTemplate(which == 1))
+                .setNegativeButton("取消", null).show();
+    }
+
+    private void loadMemoryTemplate(boolean professional) {
+        try {
+            CppProject.Module module = CppMemorySdk.addTemplate(this, project,
+                    professional ? CppMemorySdk.TemplateMode.PROFESSIONAL
+                            : CppMemorySdk.TemplateMode.SCRIPT);
+            if (searching()) closeSearch();
+            if (tabs.getSelectedTabPosition() != 0) tabs.selectTab(tabs.getTabAt(0));
+            renderModules();
+            int position = files.reveal(module.id);
+            if (position >= 0) list.scrollToPosition(position);
+            toast("已载入" + (professional ? "专业" : "脚本")
+                    + "模式模板（1 个模块），在源码顶部选择方式后编译");
+        } catch (Exception failure) {
+            toast("添加失败：" + failure.getMessage());
+        }
     }
 
     private View wrapDialogView(View child) {
@@ -996,6 +1211,11 @@ public final class CppProjectActivity extends AppCompatActivity {
             }
             return;
         }
+        if (request == REQ_LUA_SOURCE) {
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            openLuaSource(data.getData());
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (request != REQ_IMPORT_SO && request != REQ_TARGET_APK) return;
@@ -1179,7 +1399,10 @@ public final class CppProjectActivity extends AppCompatActivity {
     }
 
     private boolean busy() {
-        if (building || injecting || exporting || installingSdk) { toast("当前有任务正在执行，请稍候"); return true; }
+        if (building || injecting || exporting || installingSdk || luaTask) {
+            toast("当前有任务正在执行，请稍候");
+            return true;
+        }
         return false;
     }
 

@@ -1,11 +1,11 @@
 # GGtool C++ 简易脚本编写：产品与工程设计
 
-> 文档状态：**G1、G3、G4（M4A 可选模拟页面）已通过。M2a、M2b、M3 编辑器增强、M4A 与 M4B（模式 B 持久化配方）的工程内容均已完成；M2b 的 UI 原生示例与独立事件/周期控件配方已补做插件/运行器消息级真机回归，并用真实悬浮窗触摸和冷启动补齐安全开关历史恢复、OFF 停止调度及真实点击写入证据。M4B 已按用户 2026-12-24 指令重新立项并完成 schema 2、迁移备份、参数恢复、手工修改保护和脱离的真机流程。2026-12-24 用户明确指示将首次使用者实测从本期验收范围移除，G2a/G2b 的真人样本、新手任务记录与相关发布门槛不再适用；其余工程项按清单核对。**
+> 文档状态：**G1、G3 已通过；M4A 可选模拟页面曾完成验收，但页面、原生模拟库、实现与专用测试已按用户要求移除，下文 M4A 内容仅作历史记录。M2a、M2b、M3 编辑器增强与 M4B（模式 B 持久化配方）的工程内容均已完成；M2b 的 UI 原生示例与独立事件/周期控件配方已补做插件/运行器消息级真机回归，并用真实悬浮窗触摸和冷启动补齐安全开关历史恢复、OFF 停止调度及真实点击写入证据。M4B 已按用户 2026-12-24 指令重新立项并完成 schema 2、迁移备份、参数恢复、手工修改保护和脱离的真机流程。2026-12-24 用户明确指示将首次使用者实测从本期验收范围移除，G2a/G2b 的真人样本、新手任务记录与相关发布门槛不再适用；其余工程项按清单核对。**
 > 适用对象：产品、Android 客户端、C++ SDK、运行器、测试与文档维护者  
 > 设计范围：C++ 项目工作台、内置 C++ SDK、悬浮窗控件绑定、参数化模板与开发体验  
 > 实施顺序：先用三个手写示例验证最小 SDK，再用首个配方验证生成、编译、预览和受保护执行流程。通过后扩展到五类配方。
 >
-> 当前可在“编译环境”添加 [ggtool.h](../app/src/main/assets/cpp_sdk/ggtool.h) 并创建[控件回显示例](../samples/cpp-authoring/ui_preview.cpp)。[离线教程的源文档](cpp-scripting-tutorial.md)含 SDK 速查、排错与模拟测试用法。MI 8 上已通过插件编译、SO 校验、内置示例、正式后端与旧运行器回归，以及 G3 生成→编译→注入→导出的全链路验收，详见[验证记录](../samples/cpp-authoring/README.md)与[G3 记录](../samples/cpp-studio-verification/g3-full-chain/README.md)。UI 原生示例与事件/周期控件配方的 30 条消息级真机回归见[M2b UI 记录](../samples/cpp-studio-verification/m2b-ui-device/README.md)。真实悬浮窗点击、控制值跨进程恢复、总开关 OFF 和周期节拍见[悬浮窗历史恢复与调度记录](../samples/cpp-studio-verification/overlay-history/README.md)。工具页的 M4A 模拟测试只使用内置评审示例与隔离测试替身，不接触真实进程，见[模拟测试验收记录](../samples/cpp-studio-verification/m4a-simulation/README.md)。
+> 当前可在“编译环境”添加 [ggtool.h](../app/src/main/assets/cpp_sdk/ggtool.h) 并创建[控件回显示例](../samples/cpp-authoring/ui_preview.cpp)。[离线教程的源文档](cpp-scripting-tutorial.md)含 SDK 速查与排错。MI 8 上已通过插件编译、SO 校验、内置示例、正式后端与旧运行器回归，以及 G3 生成→编译→注入→导出的全链路验收，详见[验证记录](../samples/cpp-authoring/README.md)与[G3 记录](../samples/cpp-studio-verification/g3-full-chain/README.md)。UI 原生示例与事件/周期控件配方的 30 条消息级真机回归见[M2b UI 记录](../samples/cpp-studio-verification/m2b-ui-device/README.md)。真实悬浮窗点击、控制值跨进程恢复、总开关 OFF 和周期节拍见[悬浮窗历史恢复与调度记录](../samples/cpp-studio-verification/overlay-history/README.md)。
 
 ---
 
@@ -972,7 +972,7 @@ api_manifest.json
 - [x] SDK 内部错误若包含 Clang 用户调用注记则映射到对应源码调用位置，否则仍定位 SDK 头文件。
 - [x] 无法解析的诊断仍保留原始日志入口。
 
-### 9.3 主机测试与模拟页面分期
+### 9.3 主机测试与模拟页面分期（历史）
 
 #### M0 定义接口，M1 提供最小测试替身（Fake）
 
@@ -981,7 +981,7 @@ api_manifest.json
 - [x] 主机测试复用固定报文和预期结果。测试替身遵循生产接口，不引入全局可变后端或跨模块共享状态。 [验证记录](../samples/cpp-authoring/README.md#正式内存接口与隔离-fake)
 - [x] 正式模块始终使用真实后端，正式模块产物和源码导出都不含测试替身。M1 验收不依赖 Android 模拟页面。 [验证记录](../samples/cpp-authoring/README.md#mi-8-正式后端与旧运行器闭环最新)
 
-#### M4A 可选模拟页面
+#### M4A 可选模拟页面（已移除，历史记录）
 
 - [x] 复用 M1 的测试报文、断言和测试替身，提供事件、tick、快照和故障场景选择。模拟库直接链接主机拒绝测试使用的同一批 `golden/*.cpp` 与 `review::Library` 测试替身；页面可构造按钮事件、tick、旧式 `overlay-on`、损坏报文及 `arm/speed` 快照，并提供 11 类故障/前置条件。 [验证记录](../samples/cpp-studio-verification/m4a-simulation/README.md)
 - [x] 展示模拟返回值、输出文本和错误阶段。显著标记“模拟测试”，不把模拟结果显示为真机执行成功。页面顶部横幅写有“模拟测试 · 不是真机执行结果”，结果卡带“仅模拟 · 非真机”徽标，底部再次说明全部由隔离测试替身计算。 [验证记录](../samples/cpp-studio-verification/m4a-simulation/README.md)
@@ -1260,7 +1260,7 @@ M2-15 首次使用者任务实测已按用户 2026-12-24 指示移出本期范�
 
 ### M4：独立评估的可选功能
 
-#### M4A：可选模拟页面
+#### M4A：可选模拟页面（已移除，历史记录）
 
 - [x] M4A-01 复用 M1 已隔离的测试替身，验证模拟页面与正式编译、导出路径隔离。`libggtool_sim.so` 只链接 `golden/` 和 `review::Library` 测试替身；模拟类不引用项目/构建/注入/导出代码，`CppSimulationTest.simulationScreenIsIsolatedFromProjectBuildInjectionAndExport` 与 APK 内容检查覆盖隔离，原 276 项 JVM 与主机测试保持通过。 [验证记录](../samples/cpp-studio-verification/m4a-simulation/README.md)
 - [x] M4A-02 实现 UI 报文构造与运行逻辑预览。工具页新增“模拟测试”卡片，独立页面可选三种示例，构造按钮事件/tick/`overlay-on`/损坏 JSON、编辑 id/event、选择 `arm` 开/关/缺失/无效、编辑 speed、切换是否发送字段，并实时显示报文与结果。 [截图](../samples/cpp-studio-verification/m4a-simulation/screenshots/01-top.png)

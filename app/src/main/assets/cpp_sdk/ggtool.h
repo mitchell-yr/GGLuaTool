@@ -16,6 +16,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <system_error>
@@ -26,6 +27,7 @@
 
 #ifdef __ANDROID__
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -489,6 +491,14 @@ public:
                        std::string& error) = 0;
 };
 
+// Shared immutable identity for a loaded library.  Address handles retain this
+// state so moving a Library after creating an Address cannot leave a dangling
+// Library pointer behind.
+struct LibraryState {
+    Backend* backend = nullptr;
+    Module module;
+};
+
 inline bool addOffset(std::uintptr_t base, std::uintptr_t offset,
                       std::uintptr_t& result) {
     if (offset > std::numeric_limits<std::uintptr_t>::max() - base) return false;
@@ -498,6 +508,9 @@ inline bool addOffset(std::uintptr_t base, std::uintptr_t offset,
 
 #ifdef __ANDROID__
 class ProcessBackend final : public Backend {
+    int readFd_ = -1;
+    int writeFd_ = -1;
+
     struct Mapping {
         std::uintptr_t start = 0;
         std::uintptr_t end = 0;
@@ -573,7 +586,72 @@ class ProcessBackend final : public Backend {
         if (mapping.permissions.size() > 2 && mapping.permissions[2] == 'x') prot |= PROT_EXEC;
         return prot;
     }
+
+    static bool validFileOffset(std::uintptr_t address, std::string& error) {
+        if (address > static_cast<std::uintptr_t>(std::numeric_limits<off_t>::max())) {
+            error = "address is outside the process memory file range";
+            return false;
+        }
+        return true;
+    }
+
+    bool readBytes(std::uintptr_t address, void* output, std::size_t size,
+                   std::string& error) const {
+        const int fd = readFd_ >= 0 ? readFd_ : writeFd_;
+        if (fd < 0) {
+            error = "safe process memory reader is unavailable";
+            return false;
+        }
+        if (!validFileOffset(address, error)) return false;
+        ssize_t received = -1;
+        do {
+            received = ::pread(fd, output, size, static_cast<off_t>(address));
+        } while (received < 0 && errno == EINTR);
+        if (received < 0) {
+            error = std::string("/proc/self/mem read failed: ") + std::strerror(errno);
+            return false;
+        }
+        if (static_cast<std::size_t>(received) != size) {
+            error = "short read from /proc/self/mem";
+            return false;
+        }
+        return true;
+    }
+
+    bool writeBytes(std::uintptr_t address, const void* input, std::size_t size,
+                    std::string& error) const {
+        if (writeFd_ >= 0) {
+            if (!validFileOffset(address, error)) return false;
+            ssize_t written = -1;
+            do {
+                written = ::pwrite(writeFd_, input, size, static_cast<off_t>(address));
+            } while (written < 0 && errno == EINTR);
+            if (written < 0) {
+                error = std::string("/proc/self/mem write failed: ") + std::strerror(errno);
+                return false;
+            }
+            if (static_cast<std::size_t>(written) != size) {
+                error = "short write to /proc/self/mem";
+                return false;
+            }
+            return true;
+        }
+        // Some Android builds permit checked in-process writes but reject an
+        // O_RDWR descriptor for /proc/self/mem.  Keep that compatibility path
+        // only after the mapping and range checks above have succeeded.
+        std::memcpy(reinterpret_cast<void*>(address), input, size);
+        return true;
+    }
 public:
+    ProcessBackend()
+        : readFd_(::open("/proc/self/mem", O_RDONLY | O_CLOEXEC)),
+          writeFd_(::open("/proc/self/mem", O_RDWR | O_CLOEXEC)) {}
+
+    ~ProcessBackend() override {
+        if (readFd_ >= 0) ::close(readFd_);
+        if (writeFd_ >= 0) ::close(writeFd_);
+    }
+
     bool findModule(const std::string& name, Module& result, std::string& error) override {
         result = Module();
         std::vector<Mapping> maps;
@@ -584,6 +662,12 @@ public:
             const bool matches = name.find('/') != std::string::npos
                     ? mapping.path == name : baseName(mapping.path) == name;
             if (!matches) continue;
+            if (name.find('/') == std::string::npos && !result.path.empty()
+                    && result.path != mapping.path) {
+                result = Module();
+                error = "module name is ambiguous: " + name;
+                return false;
+            }
             if (result.path.empty()) result.path = mapping.path;
             if (mapping.start >= mapping.offset)
                 lowest = std::min(lowest, mapping.start - mapping.offset);
@@ -645,8 +729,7 @@ public:
             error = "target mapping is not readable";
             return false;
         }
-        std::memcpy(output, reinterpret_cast<const void*>(address), size);
-        return true;
+        return readBytes(address, output, size, error);
     }
 
     bool write(std::uintptr_t address, const void* input, std::size_t size,
@@ -663,22 +746,36 @@ public:
             return false;
         }
         if (mapping.permissions.size() > 1 && mapping.permissions[1] == 'w') {
-            std::memcpy(reinterpret_cast<void*>(address), input, size);
-            return true;
+            return writeBytes(address, input, size, error);
         }
         const long pageSizeValue = ::sysconf(_SC_PAGESIZE);
         const std::size_t pageSize = pageSizeValue > 0 ? static_cast<std::size_t>(pageSizeValue) : 4096;
+        if (address > std::numeric_limits<std::uintptr_t>::max() - size
+                || address + size > std::numeric_limits<std::uintptr_t>::max() - (pageSize - 1)) {
+            error = "write range overflows address space";
+            return false;
+        }
         const std::uintptr_t begin = address & ~(static_cast<std::uintptr_t>(pageSize) - 1);
         const std::uintptr_t finish = (address + size + pageSize - 1)
                 & ~(static_cast<std::uintptr_t>(pageSize) - 1);
+        if (begin < mapping.start || finish > mapping.end) {
+            error = "write range crosses a page mapping boundary";
+            return false;
+        }
         const int original = protectionOf(mapping);
         if (::mprotect(reinterpret_cast<void*>(begin), finish - begin,
                        original | PROT_READ | PROT_WRITE) != 0) {
             error = std::string("mprotect(+w) failed: ") + std::strerror(errno);
             return false;
         }
-        std::memcpy(reinterpret_cast<void*>(address), input, size);
-        if (::mprotect(reinterpret_cast<void*>(begin), finish - begin, original) != 0) {
+        const bool written = writeBytes(address, input, size, error);
+        const int restoreError = ::mprotect(reinterpret_cast<void*>(begin), finish - begin, original);
+        if (!written) {
+            if (restoreError != 0)
+                error += std::string("; mprotect(restore) failed: ") + std::strerror(errno);
+            return false;
+        }
+        if (restoreError != 0) {
             error = std::string("mprotect(restore) failed: ") + std::strerror(errno);
             return false;
         }
@@ -707,21 +804,27 @@ template<class T>
 class Address {
     static_assert(std::is_trivially_copyable<T>::value && !std::is_const<T>::value,
                   "Address requires a non-const trivially copyable type");
-    Library* library_;
+    std::shared_ptr<detail::LibraryState> state_;
     std::uintptr_t address_;
 
     ResultValue<Change<T>> update(const T* expected, T next) const;
 public:
     // Advanced escape hatch. The address is still checked by the memory backend.
-    Address(Library& library, std::uintptr_t address)
-        : library_(&library), address_(address) {}
+    Address(Library& library, std::uintptr_t address);
+
+private:
+    Address(std::shared_ptr<detail::LibraryState> state, std::uintptr_t address)
+        : state_(std::move(state)), address_(address) {}
+    template<class> friend class Address;
+
+public:
 
     std::uintptr_t raw() const { return address_; }
     ResultValue<Address<T>> offset(std::uintptr_t bytes) const {
         std::uintptr_t result = 0;
         if (!detail::addOffset(address_, bytes, result))
             return fail(Code::InvalidOffset, "address overflow");
-        return Address<T>(*library_, result);
+        return Address<T>(state_, result);
     }
     ResultValue<T> read() const;
 
@@ -737,26 +840,34 @@ public:
         const auto target = std::move(result).value();
         if (target == 0) return fail(Code::NotFound,
             "null pointer at layer " + std::to_string(layer));
-        return Address<std::uintptr_t>(*library_, target);
+        return Address<std::uintptr_t>(state_, target);
     }
 
     template<class U>
-    Address<U> as() const { return Address<U>(*library_, address_); }
+    Address<U> as() const { return Address<U>(state_, address_); }
 
     ResultValue<Change<T>> patch(T expected, T next) const { return update(&expected, next); }
     ResultValue<Change<T>> writeVerified(T next) const { return update(nullptr, next); }
 };
 
 class Library {
-    detail::Backend* backend_;
-    detail::Module module_;
+    std::shared_ptr<detail::LibraryState> state_;
     Library(detail::Backend& backend, detail::Module module)
-        : backend_(&backend), module_(std::move(module)) {}
+        : state_(std::make_shared<detail::LibraryState>()) {
+        state_->backend = &backend;
+        state_->module = std::move(module);
+    }
+    template<class> friend class Address;
 public:
     static ResultValue<Library> find(detail::Backend& backend, const std::string& name) {
         detail::Module module;
         std::string error;
-        if (!backend.findModule(name, module, error) || !module.valid())
+        if (!backend.findModule(name, module, error)) {
+            const Code code = error.rfind("module name is ambiguous:", 0) == 0
+                    ? Code::AmbiguousModule : Code::NotFound;
+            return fail(code, error.empty() ? "module not loaded: " + name : error);
+        }
+        if (!module.valid())
             return fail(Code::NotFound, error.empty() ? "module not loaded: " + name : error);
         return Library(backend, std::move(module));
     }
@@ -767,16 +878,16 @@ public:
     }
 #endif
 
-    const std::string& name() const { return module_.name; }
-    const std::string& path() const { return module_.path; }
-    std::uintptr_t base() const { return module_.base; }
-    detail::Backend& backend() const { return *backend_; }
-    const detail::Module& module() const { return module_; }
+    const std::string& name() const { return state_->module.name; }
+    const std::string& path() const { return state_->module.path; }
+    std::uintptr_t base() const { return state_->module.base; }
+    detail::Backend& backend() const { return *state_->backend; }
+    const detail::Module& module() const { return state_->module; }
 
     template<class T>
     ResultValue<Address<T>> address(std::uintptr_t bytes) & {
         std::uintptr_t result = 0;
-        if (!detail::addOffset(module_.base, bytes, result))
+        if (!detail::addOffset(state_->module.base, bytes, result))
             return fail(Code::InvalidOffset, "module address overflow");
         return Address<T>(*this, result);
     }
@@ -784,7 +895,7 @@ public:
     template<class T>
     ResultValue<Address<T>> symbol(const char* name) & {
         std::string error;
-        const auto address = backend_->resolveExport(module_, name, error);
+        const auto address = state_->backend->resolveExport(state_->module, name, error);
         if (!address) return fail(Code::NotFound,
             error.empty() ? std::string("symbol not found: ") + (name ? name : "") : error);
         return Address<T>(*this, address);
@@ -792,10 +903,15 @@ public:
 };
 
 template<class T>
+Address<T>::Address(Library& library, std::uintptr_t address)
+    : state_(library.state_), address_(address) {}
+
+template<class T>
 ResultValue<T> Address<T>::read() const {
     T value{};
     std::string error;
-    if (!library_->backend().read(address_, &value, sizeof(T), error))
+    if (!state_ || !state_->backend
+            || !state_->backend->read(address_, &value, sizeof(T), error))
         return fail(Code::ReadFailed, error.empty() ? "memory read failed" : error);
     return value;
 }
@@ -808,7 +924,8 @@ ResultValue<Change<T>> Address<T>::update(const T* expected, T next) const {
     if (expected && before != *expected)
         return fail(Code::UnexpectedValue, "unexpected old value");
     std::string error;
-    if (!library_->backend().write(address_, &next, sizeof(T), error)) {
+    if (!state_ || !state_->backend
+            || !state_->backend->write(address_, &next, sizeof(T), error)) {
         if (error.empty()) error = "memory write failed";
         if (error.find("value may have changed") == std::string::npos)
             error += "; value may have changed";
@@ -816,7 +933,8 @@ ResultValue<Change<T>> Address<T>::update(const T* expected, T next) const {
     }
     T after{};
     error.clear();
-    if (!library_->backend().read(address_, &after, sizeof(T), error))
+    if (!state_ || !state_->backend
+            || !state_->backend->read(address_, &after, sizeof(T), error))
         return fail(Code::VerifyFailed,
             (error.empty() ? "read-back failed" : error) + std::string("; value may have changed"));
     if (after != next)

@@ -543,6 +543,29 @@ void testChangeKindsAndUnknown() {
                                   gg::search::RefinePolicy::AllowPartialReadOnly);
     require(allowed && allowed.value().completeness == gg::search::Completeness::Partial, "allowed partial stays partial");
     require(allowed.value().moreMatches == gg::search::MoreMatches::Unknown, "allowed partial more unknown");
+
+    // Unknown-value searches must preserve Byte alignment.  This exercises an
+    // unaligned baseline that Natural alignment is unable to report.
+    TestBackend byteBackend;
+    gg::search::Region& byteRegion = byteBackend.add(5);
+    byteBackend.put(0, 1, static_cast<std::uint32_t>(0xAABBCCDDu));
+    auto byteBaseline = gg::search::detail::beginUnknownWithBackend(
+            gg::search::SearchSpace::fromRegions({byteRegion}), gg::search::ValueType::U32,
+            gg::Alignment::Byte, gg::Limits{16, 4096, std::chrono::milliseconds(5000)}, byteBackend);
+    require(byteBaseline, "unknown byte-aligned baseline");
+    auto byteSession = std::move(byteBaseline).value();
+    auto bytePage = byteSession.page(0, 16);
+    require(bytePage, "unknown byte-aligned page");
+    bool foundUnaligned = false;
+    for (const auto& hit : bytePage.value().hits)
+        if (hit.address == byteRegion.start + 1) foundUnaligned = true;
+    require(foundUnaligned, "unknown byte alignment preserves unaligned candidate");
+
+    auto invalid = spec(gg::search::ValueType::U32, eq(1u));
+    invalid.alignment = static_cast<gg::Alignment>(99);
+    auto invalidResult = begin(byteBackend, {byteRegion}, invalid);
+    require(!invalidResult && invalidResult.error().code == gg::Code::InvalidQuery,
+            "invalid alignment rejected before scan");
 }
 
 void testViewClearAndMappingLoss() {
@@ -989,6 +1012,299 @@ void testPatternsAndBytes() {
             "zero typed-pattern stride rejected");
 }
 
+void testGgGroupSearch() {
+    namespace gs = gg::search;
+    using gs::ValueType;
+    using gs::Compare;
+
+    // ---- GG text parser: syntax, types, ranges, hex forms and errors. ----
+    auto simple = gs::parseGroup("80;120:8");
+    require(simple && simple.value().groupSize == 8 && !simple.value().ordered
+            && simple.value().tokens.size() == 2
+            && simple.value().tokens[0].type == ValueType::U32
+            && simple.value().tokens[1].type == ValueType::U32
+            && same(simple.value().tokens[0].first, std::uint32_t(80))
+            && same(simple.value().tokens[1].first, std::uint32_t(120)),
+            "GG group parser unordered defaults");
+    auto typed = gs::parseGroup("1121D;555w::17", ValueType::F64);
+    require(typed && typed.value().ordered && typed.value().groupSize == 17
+            && typed.value().tokens[0].type == ValueType::U32
+            && typed.value().tokens[1].type == ValueType::U16
+            && same(typed.value().tokens[0].first, std::uint32_t(1121))
+            && same(typed.value().tokens[1].first, std::uint16_t(555)),
+            "GG group parser mixed value suffix types");
+    auto ranges = gs::parseGroup("10~25;20~30::12", ValueType::U32);
+    require(ranges && ranges.value().tokens[0].compare == Compare::InRange
+            && ranges.value().tokens[1].compare == Compare::InRange
+            && same(ranges.value().tokens[0].first, std::uint32_t(10))
+            && same(*ranges.value().tokens[0].second, std::uint32_t(25)),
+            "GG group parser inclusive ranges");
+    auto outside = gs::parseGroup("5~~15;20~~30:12", ValueType::U32);
+    require(outside && outside.value().tokens[0].compare == Compare::OutOfRange
+            && outside.value().tokens[1].compare == Compare::OutOfRange,
+            "GG group parser outside ranges");
+    auto any = gs::parseGroup("7;0~~0;2::12", ValueType::U32);
+    require(any && any.value().tokens.size() == 3 && any.value().tokens[1].any
+            && !any.value().tokens[0].any && !any.value().tokens[2].any,
+            "GG group parser any wildcard");
+    auto hexH = gs::parseGroup("11223344h;55667788h:8", ValueType::U32);
+    require(hexH && same(hexH.value().tokens[0].first, std::uint32_t(0x11223344u))
+            && same(hexH.value().tokens[1].first, std::uint32_t(0x55667788u)),
+            "GG group parser h hex");
+    auto hexR = gs::parseGroup("44332211r;88776655r:8", ValueType::U32);
+    require(hexR && same(hexR.value().tokens[0].first, std::uint32_t(0x11223344u))
+            && same(hexR.value().tokens[1].first, std::uint32_t(0x55667788u)),
+            "GG group parser r reversed hex");
+    auto floats = gs::parseGroup("1.5F;2F:8", ValueType::U32);
+    require(floats && floats.value().tokens[0].type == ValueType::F32
+            && floats.value().tokens[1].type == ValueType::F32
+            && same(floats.value().tokens[0].first, 1.5f)
+            && same(floats.value().tokens[1].first, 2.0f),
+            "GG group parser F suffix resolves float values");
+    auto floatExponent = gs::parseGroup("1e3;2e3:8", ValueType::F32);
+    require(floatExponent && same(floatExponent.value().tokens[0].first, 1000.0f)
+            && same(floatExponent.value().tokens[1].first, 2000.0f),
+            "GG group parser float exponent with default FP type");
+    auto floatRange = gs::parseGroup("1.0~2.0;3.0:8", ValueType::F32);
+    require(floatRange && floatRange.value().tokens[0].compare == Compare::InRange
+            && same(floatRange.value().tokens[1].first, 3.0f),
+            "GG group parser float range");
+    auto fallback = gs::parseGroup("80;120A:8", ValueType::U32);
+    require(fallback && fallback.value().tokens[1].type == ValueType::U32,
+            "GG group parser A uses the concrete default type");
+    auto defaultSize = gs::parseGroup("80;120::");
+    require(defaultSize && defaultSize.value().ordered && defaultSize.value().groupSize == 512,
+            "GG group parser default ordered group size");
+    auto hexSize = gs::parseGroup("80;120:0x8");
+    require(hexSize && hexSize.value().groupSize == 8, "GG group parser hex group size");
+    require(!gs::parseGroup(""), "GG group rejects empty text");
+    require(!gs::parseGroup("80"), "GG group needs two values");
+    require(!gs::parseGroup("80;120:1"), "GG group rejects size 1");
+    require(!gs::parseGroup("80;120:65537"), "GG group rejects size above 65536");
+    require(!gs::parseGroup("80;120::8:9"), "GG group rejects extra ordered colon");
+    require(!gs::parseGroup("80;120~:8"), "GG group rejects missing range bound");
+    require(!gs::parseGroup("80~~120~130;1:8"), "GG group rejects mixed range operators");
+    require(!gs::parseGroup("80D~20W;1:8"), "GG group rejects mismatched bound types");
+    require(!gs::parseGroup("80X;120:8"), "GG group rejects XOR type");
+    require(!gs::parseGroup("80;120:abc"), "GG group rejects non-numeric size");
+    std::string tooMany;
+    for (int i = 0; i < 65; ++i) tooMany += (i ? ";" : "") + std::string("1");
+    require(!gs::parseGroup(tooMany, ValueType::U32), "GG group rejects more than 64 values");
+
+    // ---- Results mirror GG 101.1: every token occurrence in each matching
+    // window is reported (union of addresses, ascending), not just one anchor.
+    TestBackend p1;
+    gs::Region& a1 = p1.add(0x100);
+    const std::uint32_t layout[] = {120, 4, 80, 120, 120, 34, 120, 120, 80};
+    for (std::size_t index = 0; index < 9; ++index)
+        p1.put(0, index * 4, layout[index]);
+    gs::Limits limits{256, 1024 * 1024, std::chrono::milliseconds(5000)};
+    auto addresses = [](const gs::Session& session) {
+        std::vector<std::uintptr_t> out;
+        auto snapshot = session.snapshot();
+        if (!snapshot) throw std::runtime_error("group snapshot failed");
+        for (const auto& hit : snapshot.value().hits) out.push_back(hit.address);
+        return out;
+    };
+    auto run = [&](TestBackend& backend, gs::Region& area, const char* text,
+                   gs::Alignment alignment = gs::Alignment::Natural,
+                   gs::Limits use = gs::Limits{256, 1024 * 1024, std::chrono::milliseconds(5000)},
+                   std::uint32_t stride = 1) {
+        auto parsedGroup = gs::parseGroup(text, ValueType::U32);
+        if (!parsedGroup) throw std::runtime_error("test group did not parse");
+        return gs::detail::beginGroupWithBackend(
+                gs::SearchSpace::fromRegions({area}), parsedGroup.value(), alignment,
+                stride, use, backend);
+    };
+
+    auto size4 = run(p1, a1, "80;120:4");
+    require(size4 && size4.value().summary().currentCount == 0,
+            "GG group size is exclusive: adjacent DWORD gap 4 needs size 5");
+    auto size5 = run(p1, a1, "80;120:5");
+    require(size5 && size5.value().summary().currentCount == 4,
+            "GG group size 5 includes adjacent DWORDs");
+    require(addresses(size5.value()) == std::vector<std::uintptr_t>{
+            a1.start + 8, a1.start + 12, a1.start + 28, a1.start + 32},
+            "GG group emits all matching member addresses for size 5");
+    auto size8 = run(p1, a1, "80;120:8");
+    require(size8 && size8.value().summary().currentCount == 4,
+            "GG group size 8 still finds only the adjacent pairs");
+    auto size9 = run(p1, a1, "80;120:9");
+    require(size9 && size9.value().summary().currentCount == 7,
+            "GG group size 9 adds distance-8 pairs");
+    require(addresses(size9.value()) == std::vector<std::uintptr_t>{
+            a1.start, a1.start + 8, a1.start + 12, a1.start + 16,
+            a1.start + 24, a1.start + 28, a1.start + 32},
+            "GG group size 9 emits the union of all matching member addresses");
+    auto sizeDefault = run(p1, a1, "80;120");
+    require(sizeDefault && sizeDefault.value().summary().currentCount == 7,
+            "GG group default size is 512");
+    auto ordered = run(p1, a1, "80;120::8");
+    require(ordered && ordered.value().summary().currentCount == 2,
+            "GG ordered group only accepts the query order");
+    require(addresses(ordered.value()) == std::vector<std::uintptr_t>{
+            a1.start + 8, a1.start + 12}, "GG ordered group emits both members");
+    auto orderedReverse = run(p1, a1, "120;80::8");
+    require(orderedReverse && addresses(orderedReverse.value()) == std::vector<std::uintptr_t>{
+            a1.start + 28, a1.start + 32}, "GG ordered reverse group");
+    auto ordered12 = run(p1, a1, "80;120::12");
+    require(ordered12 && addresses(ordered12.value()) == std::vector<std::uintptr_t>{
+            a1.start + 8, a1.start + 12, a1.start + 16},
+            "GG ordered group uses the same address span rule");
+    auto snapshot9 = size9.value().snapshot();
+    require(snapshot9, "GG group snapshot");
+    for (const auto& hit : snapshot9.value().hits) {
+        require(hit.type == ValueType::U32, "GG group hit type is the matched token type");
+        if (hit.address == a1.start + 8 || hit.address == a1.start + 32)
+            require(same(hit.value, std::uint32_t(80)), "GG group 80 hit value");
+        else
+            require(same(hit.value, std::uint32_t(120)), "GG group 120 hit value");
+    }
+    require(snapshot9.value().summary.completeness == gs::Completeness::Complete
+            && snapshot9.value().summary.moreMatches == gs::MoreMatches::No,
+            "GG group complete summary");
+
+    // ---- Adjacent-gap boundary, duplicate values need distinct addresses,
+    // and ordered windows may contain gaps. ----
+    TestBackend gap;
+    gs::Region& ag = gap.add(0x40);
+    gap.put(0, 0, 80u);
+    gap.put(0, 8, 120u);
+    auto gap8 = run(gap, ag, "80;120:8");
+    require(gap8 && gap8.value().summary().currentCount == 0, "GG group gap needs size > 8");
+    auto gap9 = run(gap, ag, "80;120:9");
+    require(gap9 && addresses(gap9.value()) == std::vector<std::uintptr_t>{
+            ag.start, ag.start + 8}, "GG group gap 8 matches at size 9");
+    auto gapOrdered = run(gap, ag, "80;120::9");
+    require(gapOrdered && gapOrdered.value().summary().currentCount == 2,
+            "GG ordered group allows gaps inside its address span");
+
+    TestBackend duplicate;
+    gs::Region& adup = duplicate.add(0x40);
+    duplicate.put(0, 0, 80u);
+    duplicate.put(0, 4, 80u);
+    auto dup = run(duplicate, adup, "80;80:8");
+    require(dup && addresses(dup.value()) == std::vector<std::uintptr_t>{
+            adup.start, adup.start + 4}, "GG duplicate tokens need distinct occurrences");
+    TestBackend single80;
+    gs::Region& asingle = single80.add(0x40);
+    single80.put(0, 0, 80u);
+    auto dupOne = run(single80, asingle, "80;80:8");
+    require(dupOne && dupOne.value().summary().currentCount == 0,
+            "GG duplicate tokens cannot reuse one occurrence");
+
+    // ---- Mixed-width typed tokens, range conditions, and any-value slots. ----
+    TestBackend mixed;
+    gs::Region& am = mixed.add(0x40);
+    mixed.put(0, 0, 1121u);
+    mixed.put(0, 16, std::uint16_t(555));
+    auto mix16 = run(mixed, am, "1121D;555W:16");
+    require(mix16 && mix16.value().summary().currentCount == 0,
+            "GG group mixed-width span is exclusive");
+    auto mix17 = run(mixed, am, "1121D;555W:17");
+    require(mix17 && mix17.value().summary().currentCount == 2,
+            "GG group mixed-width typed values match");
+    auto mixSnap = mix17.value().snapshot();
+    require(mixSnap && mixSnap.value().hits[0].type == ValueType::U32
+            && mixSnap.value().hits[1].type == ValueType::U16
+            && same(mixSnap.value().hits[0].value, std::uint32_t(1121))
+            && same(mixSnap.value().hits[1].value, std::uint16_t(555)),
+            "GG mixed group records each member type and value");
+    auto mixOrdered = run(mixed, am, "1121D;555W::17");
+    require(mixOrdered && mixOrdered.value().summary().currentCount == 2,
+            "GG ordered mixed-width group");
+    auto mixOrderedBad = run(mixed, am, "555W;1121D::17");
+    require(mixOrderedBad && mixOrderedBad.value().summary().currentCount == 0,
+            "GG ordered mixed-width group rejects reverse order");
+
+    TestBackend rangeBackend;
+    gs::Region& ar = rangeBackend.add(0x40);
+    rangeBackend.put(0, 0, 10u);
+    rangeBackend.put(0, 4, 20u);
+    rangeBackend.put(0, 8, 30u);
+    auto rangesOk = run(rangeBackend, ar, "10~25;20~30::12");
+    require(rangesOk && rangesOk.value().summary().currentCount == 3,
+            "GG range tokens match inclusive bounds");
+    auto outsideOnly = run(rangeBackend, ar, "5~~15;20~~30::12");
+    require(outsideOnly, "GG outside-range group runs");
+
+    TestBackend wildcard;
+    gs::Region& aw = wildcard.add(0x40);
+    wildcard.put(0, 0, 7u);
+    wildcard.put(0, 4, 1u);
+    wildcard.put(0, 8, 2u);
+    auto anyOk = run(wildcard, aw, "7;0~~0;2::12");
+    require(anyOk && anyOk.value().summary().currentCount == 3,
+            "GG 0~~0 any slot matches a value of the slot type");
+    auto anyValues = anyOk.value().snapshot();
+    require(anyValues && same(anyValues.value().hits[1].value, std::uint32_t(1)),
+            "GG any slot records the observed value");
+    auto anyUnordered = run(wildcard, aw, "7;0~~0;2:12");
+    require(anyUnordered && anyUnordered.value().summary().currentCount == 3,
+            "GG any slot also works in an unordered group");
+
+    // ---- Alignment is per matched value address. ----
+    TestBackend aligned;
+    gs::Region& aa = aligned.add(0x400);
+    std::memset(aligned.area(0).storage.get() + 0x201, 0, 8);
+    aligned.area(0).storage[0x201] = 0x44;
+    aligned.area(0).storage[0x202] = 0x33;
+    aligned.area(0).storage[0x203] = 0x22;
+    aligned.area(0).storage[0x204] = 0x11;
+    aligned.area(0).storage[0x205] = 0x88;
+    aligned.area(0).storage[0x206] = 0x77;
+    aligned.area(0).storage[0x207] = 0x66;
+    aligned.area(0).storage[0x208] = 0x55;
+    auto unalignedNatural = run(aligned, aa, "287454020;1432778632:6");
+    require(unalignedNatural && unalignedNatural.value().summary().currentCount == 0,
+            "GG group Natural alignment rejects unaligned DWORDs");
+    auto unalignedByte = run(aligned, aa, "287454020;1432778632:6", gs::Alignment::Byte);
+    require(unalignedByte && addresses(unalignedByte.value()) == std::vector<std::uintptr_t>{
+            aa.start + 0x201, aa.start + 0x205}, "GG group Byte alignment finds unaligned DWORDs");
+
+    // A group window that crosses the internal 64 KiB read-boundary must not
+    // lose either member or report it twice.
+    TestBackend crossing;
+    gs::Region& ac = crossing.add(gs::kScanChunkBytes + 0x20);
+    crossing.put(0, gs::kScanChunkBytes - 4, 80u);
+    crossing.put(0, gs::kScanChunkBytes, 120u);
+    auto crossGroup = run(crossing, ac, "80;120:9");
+    require(crossGroup && addresses(crossGroup.value()) == std::vector<std::uintptr_t>{
+            ac.start + gs::kScanChunkBytes - 4, ac.start + gs::kScanChunkBytes},
+            "GG group crossing the read chunk boundary");
+    require(crossGroup.value().summary().completeness == gs::Completeness::Complete,
+            "GG group crossing chunk boundary stays complete");
+
+    // ---- Limits and unsupported post-refine operations on heterogeneous hits. ----
+    gs::Limits tiny{2, 1024 * 1024, std::chrono::milliseconds(5000)};
+    auto limited = run(p1, a1, "80;120:9", gs::Alignment::Natural, tiny);
+    require(limited && limited.value().summary().currentCount == 2
+            && limited.value().summary().completeness == gs::Completeness::Partial
+            && limited.value().summary().moreMatches == gs::MoreMatches::Yes
+            && limited.value().summary().stopReason == gs::StopReason::HitLimit,
+            "GG group hit limit becomes Partial with more matches");
+    gs::Condition someValue{gs::Compare::Eq, gs::Value(std::uint32_t(80)), std::nullopt};
+    auto refineGroup = limited.value().refine(someValue, gs::RefinePolicy::AllowPartialReadOnly);
+    require(!refineGroup && refineGroup.error().code == gs::Code::InvalidQuery,
+            "GG mixed group session rejects homogeneous refine");
+    gs::ViewFilter typeFilter;
+    typeFilter.type = ValueType::U32;
+    auto viewGroup = limited.value().view(typeFilter, 0, 10);
+    require(!viewGroup && viewGroup.error().code == gs::Code::InvalidQuery,
+            "GG group session rejects homogeneous type view filter");
+    require(limited.value().page(0, 10), "GG group page still works");
+
+    const std::size_t readsBeforeInvalid = p1.readCalls;
+    auto badGroup = gs::parseGroup("80;120:8");
+    require(badGroup, "GG group valid for invalid-case copy");
+    badGroup.value().groupSize = 1;
+    auto invalidGroup = gs::detail::beginGroupWithBackend(
+            gs::SearchSpace::fromRegions({a1}), badGroup.value(), gs::Alignment::Natural, limits, p1);
+    require(!invalidGroup && invalidGroup.error().code == gs::Code::InvalidQuery
+            && p1.readCalls == readsBeforeInvalid,
+            "invalid GG group is rejected before touching memory");
+}
+
 void testChangeEdgeSemantics() {
     TestBackend unsignedWrap;
     gg::search::Region& u = unsignedWrap.add(8);
@@ -1092,6 +1408,8 @@ int main() {
         std::cout << "failure edges: PASS\n";
         testPatternsAndBytes();
         std::cout << "patterns/bytes: PASS\n";
+        testGgGroupSearch();
+        std::cout << "gg group search: PASS\n";
         testChangeEdgeSemantics();
         std::cout << "change edges: PASS\n";
         std::cout << "SEARCH CORE TESTS PASS\n";

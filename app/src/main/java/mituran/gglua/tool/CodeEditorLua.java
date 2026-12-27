@@ -70,6 +70,7 @@ public class CodeEditorLua extends AppCompatActivity {
     private LinearLayout symbolContainer;
 
     private LuaDiagnostics diagnostics;
+    private LuaCppConversionSheet cppConversion;
     private LuaNavigation navigation;
     private LuaFunctionSearchPopup searchPopup;
     private List<Template> templates;
@@ -175,6 +176,7 @@ public class CodeEditorLua extends AppCompatActivity {
         initSymbolBar();
         initTemplates();
         diagnostics = new LuaDiagnostics(this, codeEditor);
+        cppConversion = new LuaCppConversionSheet(this, codeEditor, diagnostics);
         navigation = new LuaNavigation(this, codeEditor, diagnostics);
         codeEditor.setHighlightBracketPair(true);
         codeEditor.getProps().highlightMatchingDelimiters = true;
@@ -335,6 +337,7 @@ public class CodeEditorLua extends AppCompatActivity {
         popupMenu.getMenu().add(0, 7, 0, "跳转到行");
         popupMenu.getMenu().add(0, 8, 0, "格式化代码");
         popupMenu.getMenu().add(0, 9, 0, "语法检查");
+        popupMenu.getMenu().add(0, 10, 0, "转换为 C++ 模块");
 
         popupMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
@@ -358,6 +361,9 @@ public class CodeEditorLua extends AppCompatActivity {
                         break;
                     case 9:
                         diagnostics.show();
+                        break;
+                    case 10:
+                        cppConversion.show();
                         break;
                 }
                 return true;
@@ -1137,6 +1143,7 @@ public class CodeEditorLua extends AppCompatActivity {
         DebugProject.unregister(this);
         if (logSheet != null) logSheet.dismiss();
         if (diagnostics != null) diagnostics.close();
+        if (cppConversion != null) cppConversion.close();
         if (navigation != null) navigation.close();
         super.onDestroy();
         if (autoSaveHandler != null && autoSaveRunnable != null) {
